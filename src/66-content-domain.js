@@ -23,6 +23,7 @@ function contentMetadata(pack) {
   return Object.fromEntries(["format", "schemaVersion", "id", "name", "description", "version", "author", "sources", "dependencies"].map((key) => [key, pack[key]]));
 }
 function catalogIdentity(table, id) {
+  requireThat(Object.hasOwn(tables, table), "Неизвестный справочник " + table);
   return tables[table][1] + " / " + id;
 }
 function preserveRuntimeFields(table, old, incoming, resetMarket = false) {
