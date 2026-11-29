@@ -174,13 +174,14 @@ function localBoard(questId = null, companion = null, terms = "") {
 function errandRewardSummary(entry, hero) {
   const labels = (entry?.rewards || []).filter((row) => !player || !row.secret && (!row.hero_id || row.hero_id === hero))
     .map((row) => {
-      if (row.type === "gold") return goldText(row.amount) + (row.recipient === "company" ? " в казну" : "");
+      if (row.type === "gold") return esc(goldText(row.amount) + (row.recipient === "company" ? " в казну" : ""));
       const target = errandRewardTargets[row.type];
       const record = target && target[1](S).find((item) => item.id === row[target[0]]);
       if (player && target && (!record || record.hidden)) return "";
-      return [row.type === "item" && row.quantity ? row.quantity + " ×" : "",record?.name || record?.title || errandRewardLabels[row.type]].filter(Boolean).join(" ");
+      const label = [row.type === "item" && row.quantity ? row.quantity + " ×" : "",record?.name || record?.title || errandRewardLabels[row.type]].filter(Boolean).join(" ");
+      return rewardItemIcon(row) + esc(label);
     }).filter(Boolean);
-  return labels.length ? '<p class="success">Награды · ' + esc(labels.join(" · ")) + '</p>' : "";
+  return labels.length ? '<p class="success quest-reward-summary">Награды · ' + labels.join(" · ") + '</p>' : "";
 }
 function localErrandDialog(q,o,hero,companion,cost,terms) {
   const mode = errandMode(o), key = crypto.randomUUID();

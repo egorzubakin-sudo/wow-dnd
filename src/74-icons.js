@@ -14,18 +14,18 @@ function libraryIconSrc(record, defaultId) {
     safeImage(record?.image) ||
     safeImage(record?.icon) ||
     iconPath(record?.iconId) ||
+    (installedIconIds.has(record?.autoIconId) && iconPath(record.autoIconId)) ||
     iconPath(defaultId)
   );
 }
 function libraryIcon(record, defaultId, fallback = "◆") {
-  const src = libraryIconSrc(record, defaultId);
-  return (
-    '<span class="kit-iconbox" aria-hidden="true">' +
-    (src
-      ? '<img src="' + esc(src) + '" alt="">'
-      : esc(record?.icon || fallback)) +
-    "</span>"
-  );
+  const src = libraryIconSrc(record,defaultId);
+  return '<span class="kit-iconbox" aria-hidden="true">' + libraryIconImage(src,record,fallback) + "</span>";
+}
+function libraryIconImage(src, record, fallback = "") {
+  const ref = catalogImageRef(record);
+  return src ? '<img src="' + esc(src) + '" alt=""' + (ref ? ' data-catalog-icon="' + esc(ref) + '"' : "") + '>' :
+    esc(record?.icon || fallback);
 }
 function professionIcon(profession) {
   return libraryIcon(
@@ -34,13 +34,27 @@ function professionIcon(profession) {
     "⚒",
   );
 }
+function itemDefaultIcon(item) {
+  return iconDefaults.items[item?.item_id || item?.id] || itemFallbackIcon(item);
+}
 function itemIcon(item) {
-  return libraryIcon(item, iconDefaults.items[item?.item_id || item?.id]);
+  return libraryIcon(item, itemDefaultIcon(item));
+}
+function recipeIcon(recipe, item = S.engine.items.find((row) => row.id === recipe?.item_id)) {
+  if (!itemHasCustomIcon(recipe)) return item ? itemIcon(item) : libraryIcon(null,iconDefaults.itemCategories["Рецепты"]);
+  const inherited = libraryIconSrc(item,itemDefaultIcon(item));
+  const source = libraryIconSrc(recipe) || inherited;
+  return '<span class="kit-iconbox" aria-hidden="true">' + libraryIconImage(source,recipe) + '</span>';
 }
 function stackIconSrc(stack, catalog = S.engine.items.find((item) => item.id === stack.item_id)) {
-  return safeImage(stack.image) || safeImage(stack.icon) || safeImage(catalog?.image) ||
-    safeImage(catalog?.icon) || iconPath(stack.iconId) || iconPath(catalog?.iconId) ||
-    iconPath(iconDefaults.items[stack.item_id]);
+  return safeImage(stack.image) || safeImage(stack.icon) || iconPath(stack.iconId) ||
+    libraryIconSrc(catalog) || (installedIconIds.has(stack.autoIconId) && iconPath(stack.autoIconId)) || iconPath(itemDefaultIcon(catalog || stack));
+}
+function rewardItemIcon(reward) {
+  const item = S.engine.items.find((row) => row.id === reward.item_id && (!player || !row.hidden));
+  const recipe = S.engine.recipes.find((row) => row.id === reward.recipe_id && (!player || !row.hidden));
+  if (recipe) return recipeIcon(recipe);
+  return reward.type === "item" ? itemIcon(reward.image ? {...item,...reward} : item || reward) : "";
 }
 function uiIcon(name) {
   return libraryIcon(
@@ -264,7 +278,7 @@ function pickProfessionIcon(id) {
 function pickRecipeItemIcon(id) {
   if (player) return;
   const item = S.engine.items.find((x) => x.id === id);
-  pickRecordIcon(item, itemIconCategory(item), iconDefaults.items[id]);
+  pickRecordIcon(item, itemIconCategory(item), item?.autoIconId || itemDefaultIcon(item));
 }
 function itemIconCategory(item) {
   const categories = {
@@ -317,7 +331,7 @@ function pickPortalIcon(kind, id, category) {
 function pickInventoryIcon(id) {
   if (player) return;
   const stack = S.company.inventory.find((row) => row.id === id);
-  if (stack) pickRecordIcon(stack, itemIconCategory(stack), iconDefaults.items[stack.item_id]);
+  if (stack) pickRecordIcon(stack, itemIconCategory(stack), S.engine.items.find((item) => item.id === stack.item_id)?.autoIconId || itemDefaultIcon(stack));
 }
 function pickQuestIcon(id) {
   if (player) return;

@@ -195,12 +195,12 @@ function activityDialog(hero, profession, stay, companion = null, terms = "") {
         return item ? "<li>"+itemIcon(item)+esc(item.name)+" × "+esc(row.qty)+(row.rare ? " · Редкая находка" : "")+"</li>" : "";
       }).join("");
       openModal(profession.name,rollCard(roll,true) +
-        (loot ? "<ul>"+loot+"</ul>" : "<p>"+esc(result?.result || "Добычи не оказалось.")+"</p>")+
+        (loot ? '<ul class="atlas-gather-loot">'+loot+"</ul>" : "<p>"+esc(result?.result || "Добычи не оказалось.")+"</p>")+
         "<p>Потрачено "+timeLabel(result?.hours)+"</p>");
-      $("modalBody").append(
-        button("Открыть сумки", bagPage),
-        button("К занятиям", closeModal),
-      );
+      const actions = document.createElement("div");
+      actions.className = "actions atlas-gather-actions";
+      actions.append(button("Открыть сумки",bagPage),button("К занятиям",closeModal));
+      $("modalBody").append(actions);
     },
     "Отправиться на вылазку",
   );

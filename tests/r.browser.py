@@ -17,6 +17,7 @@ btn('Повторить условный сигнал')
 btn('Выполнить')
 page.get_by_text('Дозор отвечает и возвращается к броду.',exact=True).wait_for()
 assert page.get_by_text('Награды · 1 × Жетон дозора',exact=True).is_visible()
+assert page.locator('.quest-reward-summary img[src^="assets/icons/"]').count()==1
 assert page.evaluate("S.company.inventory.find((row)=>row.item_id==='demo.ford.badge').owner===''")
 page.keyboard.press('Escape')
 page.set_viewport_size({'width':390,'height':850})

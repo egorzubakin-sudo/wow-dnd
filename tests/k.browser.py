@@ -50,6 +50,7 @@ page.locator('#craftQty').fill('7')
 btn('Создать')
 page.wait_for_function("(id)=>S.company.inventory.some(x=>x.item_id===id&&x.owner==='member:'+chosen()&&x.qty===7)",arg=bar_recipe['item_id'])
 btn('Торговля')
+assert page.locator('.trade-offer img[src^="assets/icons/"]').count() >= 1
 page.locator('#craftBody button').filter(has_text='Партия ремонтных инструментов').click()
 page.locator('#craftQty').fill('3')
 btn('Создать')

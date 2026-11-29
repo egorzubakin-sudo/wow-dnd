@@ -32,6 +32,9 @@ function catalogRecords(table, hero = "") {
       const control = button(catalogRowLabel(row) + " · " + (itemCatalog ? row.category : row.id),
         () => itemCatalog ? openCatalogItem(row.id, hero) : editCatalogRow(table, row));
       control.className = "kit-listrow";
+      const path = tables[table][1];
+      if (path === "engine.items" || path === "engine.recipes")
+        control.insertAdjacentHTML("afterbegin",path === "engine.items" ? itemIcon(row) : recipeIcon(row));
       panel.append(control);
     }
     const pages = $("catalogPages");
@@ -46,6 +49,7 @@ function catalogRecords(table, hero = "") {
     }
   }
   $("catalogQuery").oninput = () => { page = 0; draw(); };
+  if (itemCatalog) $("catalogActions").append(missingIconsButton(draw));
   if (itemCatalog) $("catalogCategory").onchange = () => { page = 0; draw(); };
   draw();
 }

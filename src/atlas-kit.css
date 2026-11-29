@@ -2042,3 +2042,14 @@ body.atlas-kit-active { font-size: 16px; }
 .atlas-roll-values { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin-block: .4rem; }
 .atlas-die { padding: .25rem .55rem; border: 1px solid #b29051; border-radius: .4rem; }
 .atlas-die.muted { opacity: .58; }
+.atlas-roll-values { gap: .65rem; margin-block: .65rem; }
+.atlas-die-d20 { display: block; width: 3.25rem; height: 3.5rem; padding: 0; border: 0; color: #d5b475; }
+.atlas-die-outline { stroke: currentColor; stroke-width: 2; fill: #202b24; }
+.atlas-die-facets { stroke: currentColor; stroke-width: .75; fill: none; opacity: .58; }
+.atlas-die-d20 text { fill: #fff1ce; font: bold 16px system-ui, sans-serif; paint-order: stroke; stroke: #202b24; stroke-width: 3px; }
+.atlas-die-d20.is-selected { color: #f5d692; }
+.atlas-die-d20.is-selected .atlas-die-outline { fill: #334336; }
+.atlas-gather-loot { list-style: none; margin-block: .85rem; padding-inline: 0; display: grid; gap: .55rem; }
+.atlas-gather-loot li { display: flex; align-items: center; gap: .55rem; }
+.atlas-gather-actions { gap: .65rem; margin-block-start: .85rem; }
+.quest-reward-summary .kit-iconbox { vertical-align: middle; margin-inline-end: .3rem; }

@@ -747,10 +747,10 @@ function questPaper(q, inline = false) {
             .map(
               (r) =>
                 "<span>" +
-                gameIcon(
+                (rewardItemIcon(r) || gameIcon(
                   r.type === "gold" ? "◉" : r.type === "rep" ? "⚑" : "◆",
                   r.image,
-                ) +
+                )) +
                 esc(rewardText(r)) +
                 "</span>",
             )

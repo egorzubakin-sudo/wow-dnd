@@ -22,6 +22,7 @@ asset_bytes = base64.b64decode(asset.split(',')[1])
 media_prefix = f'{campaign_id}/{import_id}/'
 map_file = sha256(asset_bytes).hexdigest() + '.png'
 map_ref = 'atlas-storage:v1:' + map_file
+catalog_ref = 'atlas-storage:v1:' + 'a'*64 + '.png'
 map_read_failures = 0
 backup = {'version': 1, 'company': {'gold': 50, 'members': [{'id': 'h1', 'name': 'Арья', 'image': asset}]},
           'nodes': [], 'routes': [], 'factions': [], 'settings': {'heroIcon': asset}, 'journal': [{'text': 'Заметка мастера'}]}
@@ -35,12 +36,16 @@ game_enabled = False
 game_state = {'version':1, 'factions':[], 'routes':[], 'settings':{'achievementBookInstalled':True},
               'nodes':[{'id':'town','x':.5,'y':.5,'name':'Порт','visibility':'known'}],
               'company':{'name':'Онлайн-проверка','day':1,'year':27,'location':'town','gold':50,
-                         'members':[{'id':'h1','name':'Арья','active':True}],'inventory':[],
+                         'members':[{'id':'h1','name':'Арья','active':True}],
+                         'inventory':[{'id':'amulet-stack','item_id':'amulet','name':'Амулет дозора',
+                                       'qty':1,'owner':'member:h1','category':'Снаряжение','quality':'common'}],
                          'staff':[],'talents':{}}, 'contracts':[], 'journal':[], 'portal':{},
               'engine':{'schemaVersion':1,'receipts':[],'rolls':[],'phase':'stay','stays':[{
                   'id':'stay','name':'Общая стоянка','location':'town','days':1,'hours':8,'start':1,
                   'history':[],'spent':{},'services':[]}],
-                  'items':[{'id':'lantern','name':'Фонарь дозорного','category':'Снаряжение','quality':'common','value_gp':5}],
+                  'items':[{'id':'lantern','name':'Фонарь дозорного','category':'Снаряжение','quality':'common','value_gp':5},
+                           {'id':'amulet','name':'Амулет дозора','category':'Снаряжение','quality':'common',
+                            'value_gp':1,'image':catalog_ref,'autoIconId':'misc:Bag_01'}],
                   'professions':[],'projects':[],'loot':[],'solutions':[],'completions':[],'recipes':[]}}
 
 
@@ -98,6 +103,9 @@ def intercept(route):
             return respond({'error':'Функция ещё не развёрнута'},404)
         args=request.post_data_json
         assert args['campaign']==campaign_id
+        if args['action']=='catalogImage':
+            assert active_user==player_id and args['ref']==catalog_ref
+            return route.fulfill(status=200,headers=headers,content_type='application/octet-stream',body=asset_bytes)
         if args['action']=='mapImage':
             assert active_user==player_id and args['sheet']=='public-sheet'
             return route.fulfill(status=200,headers=headers,content_type='application/octet-stream',body=asset_bytes)
@@ -257,6 +265,8 @@ try:
         master_page.wait_for_function("remaining(S,'h1')===7")
         page.evaluate("switchTab('bags')")
         page.get_by_role('heading',name='Личные сумки').wait_for()
+        page.wait_for_function("document.querySelector('#bagRows img')?.src.startsWith('blob:')")
+        assert page.locator('#bagRows img').evaluate("(image)=>image.decode().then(()=>image.naturalWidth)") == 1
         page.evaluate("switchTab('craft')")
         page.get_by_role('heading',name='Ремесло',exact=True).wait_for()
         page.evaluate("switchTab('contracts')")

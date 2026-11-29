@@ -41,7 +41,7 @@ const tables = {
   items: [
     "Каталог предметов",
     "engine.items",
-    "id name category quality value_gp:num desc? icon? iconId? image? unit? profession_id:@professions? stackable:bool? hidden:bool? properties:json? original:bool? rules:json? base_item_id:@originalEquipment? craft_properties:json? craft_slots:int? magic_slots:int? trade_product:bool? blueprint_recipe_id:@recipes?",
+    "id name category quality value_gp:num desc? name_en? icon? iconId? autoIconId? image? unit? profession_id:@professions? stackable:bool? hidden:bool? properties:json? original:bool? rules:json? base_item_id:@originalEquipment? craft_properties:json? craft_slots:int? magic_slots:int? trade_product:bool? blueprint_recipe_id:@recipes?",
   ],
   professions: [
     "Профессии",
@@ -51,7 +51,7 @@ const tables = {
   recipes: [
     "Рецепты",
     "engine.recipes",
-    "id name profession_id:@professions item_id:@items quantity:pos hours:pos rank:pos gold:num? basic:bool? service? facility_rank:pos? tempo_class? tempo_hours:pos? reference_hours:pos? time_policy? trade_product:bool? tools:json? locations:json? properties:json? experiment:json? image? description? acquisition? equipment:json? conditions:json?",
+    "id name profession_id:@professions item_id:@items quantity:pos hours:pos rank:pos gold:num? basic:bool? service? facility_rank:pos? tempo_class? tempo_hours:pos? reference_hours:pos? time_policy? trade_product:bool? tools:json? locations:json? properties:json? experiment:json? image? iconId? description? acquisition? equipment:json? conditions:json?",
   ],
   tradeGoods: ["Торговые товары", "engine.items", ""],
   tradeRecipes: ["Торговые рецепты", "engine.recipes", ""],
@@ -583,9 +583,11 @@ function planImport(s, pack, mode, options = {}) {
             }
             preserveRuntimeFields(k, old, v, options.resetMarket === true);
             Object.assign(old, v);
+            if (target === next.engine.items) assignItemIcon(old,true);
             count.updated++;
             changes.push({ table: k, id: v.id, change: "update" });
           } else {
+            if (target === next.engine.items) assignItemIcon(v);
             dest.push(v);
             count.created++;
             changes.push({ table: k, id: v.id, change: "new" });

@@ -142,6 +142,8 @@ const formatEnums = {
   mode: { solutions: ["check","certain","master"] },
 };
 const fieldPurposes = {
+  name_en: "Английское имя для подбора локальной иконки",
+  autoIconId: "ID локальной иконки, вычисленный по каталогу. Можно оставить пустым при импорте",
   allow_proposal: "Разрешить собственное решение в виде заявки мастеру",
   gathering_profile: "Распределённая добыча за одну проверку (bulk) или диапазон одной строки (single)",
   check_stat: "Явное переопределение характеристики проверки добычи",
@@ -275,6 +277,16 @@ function schemaDoc() {
     ),
   };
 }
+function missingIconsButton(refresh) {
+  return button("Подобрать недостающие иконки", async () => {
+    const items = () => S.engine.items.filter((item) => !item.archived && !itemHasCustomIcon(item) && !installedIconIds.has(item.autoIconId));
+    const count = items().length;
+    if (!count) return toast("У всех записей каталога уже есть иконки");
+    await execute("matchMissingIcons",{});
+    refresh?.();
+    toast("Подобрано иконок · " + (count-items().length));
+  });
+}
 function workshop(initialTable = "regions") {
   if (actor.role !== "master") return;
   openModal(
@@ -336,6 +348,7 @@ function workshop(initialTable = "regions") {
     button("Скачать спецификацию для генерации контента", downloadContentSpecification),
     button("Редактор записей", () => catalogRecords(key())),
     button("Пакеты контента", contentWorkshop),
+    missingIconsButton(),
   );
   const reset = () => {
     $("applyTools").replaceChildren();

@@ -56,6 +56,7 @@ tab('craft')
 btn('Книга рецептов')
 page.locator('#recipeQuery').fill('Полевой медальон')
 page.locator('#recipeList .recipe-option').filter(has_text='Полевой медальон').click()
+assert page.locator('#recipeDetail img[src^="assets/icons/"]').count() >= 1
 btn('Начать проект')
 page.wait_for_function("S.engine.projects.at(-1)?.recipe.id==='ready-recipe'")
 page.locator('#craftBody .project-row').filter(has_text='Полевой медальон').get_by_role('button',name='Продолжить',exact=True).click()

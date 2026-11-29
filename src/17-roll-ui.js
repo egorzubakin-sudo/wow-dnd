@@ -1,3 +1,13 @@
+function rollDie(value, sides, selected) {
+  const classes = "atlas-die" + (selected ? " is-selected" : " muted");
+  const label = sides ? "d" + sides + " · " + value : String(value);
+  if (sides !== 20) return '<span class="' + classes + '">' + esc(label) + '</span>';
+  return '<svg class="' + classes + ' atlas-die-d20" viewBox="0 0 52 56" role="img" aria-label="' +
+    esc(label + (selected ? ", выбран" : "")) + '">' +
+    '<path class="atlas-die-outline" d="M26 2 49 15v26L26 54 3 41V15Z"/>' +
+    '<path class="atlas-die-facets" d="m26 2 0 11M3 15l9 22-9 4m46-26-9 22 9 4M26 54 12 37h28L26 54M12 37l14-24 14 24M3 15l23-2 23 2"/>' +
+    '<text x="26" y="31" text-anchor="middle" dominant-baseline="central">' + esc(value) + '</text></svg>';
+}
 function rollCard(r, expanded = false) {
   if (!r) return "";
   const raw = r.raw || [], sides = r.sides || (r.natural != null ? 20 : null);
@@ -10,8 +20,7 @@ function rollCard(r, expanded = false) {
     .filter(([,value]) => Number.isFinite(value)).map(([label,value]) => label+" "+signed(value));
   return '<article class="kit-panel atlas-roll"><h4>'+esc(r.label || "Бросок")+'</h4><small>'+
     esc(context.filter(Boolean).join(" · "))+'</small><div class="atlas-roll-values">'+
-    raw.map((value,i) => '<span class="atlas-die'+(chosen >= 0 && chosen !== i ? ' muted' : '')+'">'+
-      esc((sides ? 'd'+sides+' · ' : '')+value)+'</span>').join("")+
+    raw.map((value,i) => rollDie(value,sides,chosen < 0 || i === chosen)).join("")+
     (Number.isFinite(r.mod) ? '<span>'+esc(signed(r.mod))+'</span>' : '')+
     '<strong>'+esc(r.total == null ? "" : "= "+r.total)+'</strong></div>'+
     (expanded && details.length ? '<small>'+esc(details.join(" · "))+'</small>' : "")+

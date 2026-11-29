@@ -27,7 +27,12 @@ modules = insert(modules, '/*BUNDLED_CONTENT*/ null',
                  json.dumps(content, ensure_ascii=False).replace('<', r'\u003c'))
 
 icons = json.loads(read(ROOT / 'icons.json'))
+icon_catalog = json.dumps({
+    'ids': [row['id'] for row in icons['icons']],
+    **{key: icons['defaults'][key] for key in ('items', 'itemCategories', 'professions')},
+}, ensure_ascii=False, separators=(',', ':')).replace('<', r'\u003c')
 modules = insert(modules, '/*ATLAS_ICON_DEFAULTS*/ null', json.dumps(icons['defaults'], ensure_ascii=False))
+modules = insert(modules, '/*ATLAS_ICON_CATALOG*/ null', icon_catalog)
 shell = insert(read(SRC/'atlas-shell.html'), '/* ATLAS_MODULES */', modules)
 shell = insert(shell, '<!-- ATLAS_STYLES -->', '<style>' + read(SRC/'atlas.css') + '\n' + read(SRC/'atlas-kit.css') + '</style>')
 (ROOT / 'index.html').write_text(shell, encoding='utf-8')
@@ -43,10 +48,11 @@ server = (
     + read(ROOT / "supabase/game/online-domain.js") + "\n"
     + read(ROOT / "supabase/game/travel-domain.js")
 )
+server = insert(server, '/*ATLAS_ICON_CATALOG*/ null', icon_catalog)
 for name in ("rules", "demo"):
     server = insert(server, f"/*BUNDLED_{name.upper()}*/ null", read(ROOT / "data" / f"{name}.json"))
 server += (
     "\nexport { initializeGame, gameView, mutateGame, splitOnlineBackup, mapBackupValues, "
-    "atlasStorageReference, atlasMediaName, validateBackup };\n"
+    "atlasStorageReference, atlasMediaName, visibleCatalogImage, validateBackup };\n"
 )
 (ROOT / "supabase/functions/atlas-play/engine.mjs").write_text(server, encoding="utf-8")

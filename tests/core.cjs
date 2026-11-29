@@ -1,6 +1,7 @@
 const { readFileSync, readdirSync } = require("node:fs"),
   vm = require("node:vm"),
   assert = require("node:assert/strict");
+const icons = JSON.parse(readFileSync("icons.json", "utf8"));
 const ctx = vm.createContext({
   structuredClone,
   crypto: require("node:crypto").webcrypto,
@@ -15,6 +16,7 @@ for (const f of readdirSync("src")
   .sort())
   vm.runInContext(
     readFileSync("src/" + f, "utf8")
+      .replace("/*ATLAS_ICON_CATALOG*/ null", () => JSON.stringify({...icons.defaults,ids:icons.icons.map((row) => row.id)}))
       .replace("/*BUNDLED_RULES*/ null", () =>
         readFileSync("data/rules.json", "utf8"),
       )

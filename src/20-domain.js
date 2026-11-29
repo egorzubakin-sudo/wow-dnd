@@ -174,7 +174,15 @@ const craftChecks = {
   smithing:"str", leather:"dex", tailor:"dex", jewelry:"dex", engineering:"int",
   alchemy:"int", enchanting:"int", inscription:"int", cooking:"wis",
 };
-const harvestRanges = [[1,2,0],[4,6,0],[6,8,1],[8,12,2]];
+const herbAndOreHarvest = [[1,2],[4,6],[6,8,1],[8,12,2]];
+const harvestRanges = {
+  mining: herbAndOreHarvest,
+  herbalism: herbAndOreHarvest,
+  fishing: [[0,1],[2,4],[4,6,1],[6,8]],
+  hunt: [[0,2],[3,5],[5,8,1],[8,12,2]],
+  skinning: [[0,1],[2,3],[3,5],[5,6]],
+  archaeology: [[0,0],[1,6],[1,6],[1,6]],
+};
 function gatheredResources(entry) {
   return entry?.loot || (entry?.item_id ? [{item_id:entry.item_id,qty:entry.qty}] : []);
 }
@@ -182,32 +190,91 @@ function weightedLoot(rows, die) {
   let weight = die(rows.reduce((sum,row) => sum+row.weight,0));
   return rows.find((row) => (weight -= row.weight) <= 0);
 }
-function bulkGather(rows, rule, check, dc, die, items = []) {
-  const margin = check.total-dc;
-  const tier = check.natural === 20 ? 3 : margin >= 5 ? 2 : check.success ? 1 : 0;
-  const [min,max,extra] = harvestRanges[tier];
-  const regular = rows.filter((row) => row.min_margin <= 0 && (tier > 0 || row.min_margin === 0 || margin >= row.min_margin));
+function harvestTier(check, dc) {
+  return check.natural === 20 ? 3 : check.total >= dc+5 ? 2 : check.success ? 1 : 0;
+}
+function lootQuantity(min, max, die) {
+  return min === max ? min : min + die(max-min+1)-1;
+}
+function takeLoot(row, quantity, rare = false) {
+  const qty = Math.min(quantity, row.stock ?? Infinity);
+  if (row.stock != null) row.stock -= qty;
+  return {item_id:row.item_id,qty,rare};
+}
+function bulkGather(rows, rule, check, dc, die, items = [], profession = rule.profession_id || "mining", specialHide = false) {
+  const margin = check.total-dc, tier = harvestTier(check,dc);
+  const [min,max,extra = 0] = harvestRanges[profession][tier];
+  const regular = rows.filter((row) => row.min_margin <= 0 &&
+    (tier > 0 || row.min_margin === 0 || margin >= row.min_margin));
   const unique = new Set(items.filter((row) => row.stackable === false).map((row) => row.id));
-  const rare = tier < 2 ? [] : rows.filter((row) => row.min_margin > 0 &&
-    row.min_margin <= (tier === 3 ? Math.max(margin,5) : margin) && (row.rare_chance == null || die(100) <= row.rare_chance));
-  const harvest = new Map(), used = new Set();
-  function pickUnits(pool, units, rare) {
-    for (let i=0; i<units; i++) {
+  const rareCount = specialHide && tier > 0 ? 1 : extra;
+  const rareMargin = tier === 3 || specialHide ? Math.max(margin,5) : margin;
+  const rare = rareCount ? rows.filter((row) => row.min_margin > 0 &&
+    row.min_margin <= rareMargin && (row.rare_chance == null || die(100) <= row.rare_chance)) : [];
+  const harvest = new Map();
+  function pickUnits(pool, count, rare) {
+    for (let i=0; i<count; i++) {
       const available = pool.filter((row) => (row.stock == null || row.stock > 0) &&
-        (!unique.has(row.item_id) || !used.has(row.item_id)));
+        (!(rare && (row.min_quantity !== 1 || row.max_quantity !== 1) || unique.has(row.item_id)) || !harvest.has(row.item_id)));
       if (!available.length) break;
-      const fresh = available.filter((row) => !used.has(row.item_id));
+      const fresh = available.filter((row) => !harvest.has(row.item_id));
       const row = weightedLoot(fresh.length ? fresh : available,die);
-      const item = harvest.get(row.item_id) || {item_id:row.item_id,qty:0,rare};
-      item.qty++;
-      harvest.set(row.item_id,item);
-      used.add(row.item_id);
-      if (row.stock != null) row.stock--;
+      const quantity = rare && !unique.has(row.item_id) ? lootQuantity(row.min_quantity,row.max_quantity,die) : 1;
+      const line = takeLoot(row,quantity,rare);
+      if (harvest.has(row.item_id)) {
+        const current = harvest.get(row.item_id);
+        current.qty += line.qty;
+        current.rare ||= rare;
+      } else harvest.set(row.item_id,line);
     }
   }
-  if (tier > 0 || !rule.no_failure_loot) pickUnits(regular,min + die(max-min+1)-1,false);
-  pickUnits(rare,extra,true);
+  if (tier > 0 || !rule.no_failure_loot) pickUnits(regular,lootQuantity(min,max,die),false);
+  pickUnits(rare,rareCount,true);
   return [...harvest.values()];
+}
+function individualGather(rows, rule, check, dc, die, specialHide, profession) {
+  if (!check.success && check.natural !== 20 && rule.no_failure_loot) return [];
+  let margin = check.total-dc;
+  if (check.natural === 20 || specialHide && check.success) margin = Math.max(5,margin);
+  const matches = rows.filter((row) => margin >= row.min_margin &&
+    (row.min_margin <= 0 || row.rare_chance == null || die(100) <= row.rare_chance));
+  if (!matches.length) return [];
+  // Fishing keeps its authored ordinary catch alongside a natural-20 treasure.
+  const ordinary = check.natural === 20 && profession === "fishing" ? matches.filter((row) => row.min_margin <= 0) : [];
+  const candidates = ordinary.length ? ordinary : matches;
+  const best = Math.max(...candidates.map((row) => row.min_margin));
+  const row = weightedLoot(candidates.filter((row) => row.min_margin === best),die);
+  return [takeLoot(row,lootQuantity(row.min_quantity,row.max_quantity,die),row.min_margin>0)];
+}
+function archaeologyLoot(e, rows, rule, region, check, dc, bulk, die) {
+  const tier = harvestTier(check,dc);
+  if (!tier) return [];
+  const ordinary = rows.filter((row) => row.min_margin <= 0);
+  const fragments = ordinary.length ? ordinary : rows.filter((row) => row.min_margin <= check.total-dc &&
+    (row.rare_chance == null || die(100) <= row.rare_chance));
+  if (!fragments.length) return [];
+  const row = weightedLoot(fragments,die);
+  const [min,max] = bulk ? harvestRanges.archaeology[tier] : [row.min_quantity,row.max_quantity];
+  const fragment = takeLoot(row,lootQuantity(min,max,die));
+  const origin = row.origin || rule.origin || region.name;
+  const base = byId(e.items,fragment.item_id);
+  fragment.item_id = base.id + "-" + region.id;
+  if (!e.items.some((item) => item.id === fragment.item_id))
+    e.items.push({...base,id:fragment.item_id,fragmentOrigin:origin});
+  const loot = [fragment];
+  if (tier >= 2) {
+    const magic = tier === 3, id = (magic ? "magic-fragment-" : "ancient-relic-") + region.id;
+    if (!e.items.some((item) => item.id === id))
+      e.items.push({
+        id, name:(magic ? "Магический фрагмент · " : "Целая реликвия · ") + origin,
+        quality:"rare", category:"Прочее",
+        value_gp:magic ? 0 : e.gathering[(region.tier || 1)-1].rare_gp,
+        source:{book:"wow",printed_page:96},
+      });
+    assignItemIcon(byId(e.items,id));
+    loot.push({item_id:id,qty:1,rare:true});
+  }
+  return loot;
 }
 function gatheringDetails(s, p) {
   const h = profile(s, p.hero),
@@ -279,6 +346,7 @@ function gatheringDetails(s, p) {
     t,
     e,
     rows,
+    supported,
     rule,
     prof,
     region,
@@ -289,16 +357,13 @@ function gatheringDetails(s, p) {
     heroProfile,
   };
 }
-function supportedFlatRows(e,t,id) {
-  return !e.loot.some((row) => row.region_id === t.region && row.profession_id === id &&
-    !row.hidden && !row.archived && (row.min_quantity !== 1 || row.max_quantity !== 1));
-}
 function gather(s, p, die = dice) {
   const id = p.profession;
   const {
     t,
     e,
     rows,
+    supported,
     rule,
     prof,
     region,
@@ -317,77 +382,26 @@ function gather(s, p, die = dice) {
     label: prof.name,
     showDC: t.showDC !== false,
   });
-  const bulk = rule.gathering_profile === "bulk" || !rule.gathering_profile &&
-    ["mining","herbalism"].includes(id) && supportedFlatRows(e,t,id);
-  if (bulk && !["archaeology","skinning","fishing"].includes(id)) {
-    const loot = bulkGather(rows,rule,check,dc,die,e.items);
-    for (const row of loot) deposit(s,row.item_id,"member:"+p.hero,row.qty);
-    Object.assign(t.history.at(-1),{loot,...(!loot.length && rule.fail_text ? {result:rule.fail_text} : {})});
-    return;
+  const tier = harvestTier(check,dc);
+  const bulk = Object.hasOwn(harvestRanges,id) && (rule.gathering_profile === "bulk" ||
+    !rule.gathering_profile && supported.every((row) => row.min_margin > 0 ||
+      row.min_quantity === 1 && row.max_quantity === 1));
+  const specialHide = carcass && ["dragon","fiend"].includes(carcass.kind);
+  const treasureRows = id === "fishing" && tier === 3 ? rows.filter((row) => row.treasure_id &&
+    e.items.some((item) => item.id === row.treasure_id && !item.archived)) : [];
+  const treasure = treasureRows.length ? weightedLoot(treasureRows,die).treasure_id : "";
+  const loot = id === "archaeology" ? archaeologyLoot(e,rows,rule,region,check,dc,bulk,die) :
+    bulk ? bulkGather(rows,rule,check,dc,die,e.items,id,specialHide) :
+      individualGather(rows,rule,check,dc,die,specialHide,id);
+  if (treasure && !loot.some((row) => row.item_id === treasure)) {
+    // A separate table row for the treasure can limit its availability.
+    const dedicated = supported.filter((row) => row.item_id === treasure);
+    const available = dedicated.filter((row) => row.stock == null || row.stock > 0);
+    if (available.length) loot.push(takeLoot(weightedLoot(available,die),1,true));
+    else if (!dedicated.length) loot.push({item_id:treasure,qty:1,rare:true});
   }
-  if (
-    id === "archaeology" ||
-    (id === "fishing" && check.natural === 20 && rule.treasure_id)
-  ) {
-    if (!check.success && check.natural !== 20) return;
-    const origin = rule.origin || region.name,
-      rare = check.total >= dc + 5;
-    let item = rule.item_id,
-      qty = 1;
-    if (id === "fishing") item = rule.treasure_id;
-    else if (check.natural === 20 || rare) {
-      const magic = check.natural === 20;
-      item = (magic ? "magic-fragment-" : "ancient-relic-") + region.id;
-      if (!e.items.some((i) => i.id === item))
-        e.items.push({
-          id: item,
-          name:
-            (magic ? "Магический фрагмент · " : "Целая реликвия · ") + origin,
-          quality: "rare",
-          category: "Прочее",
-          value_gp: magic ? 0 : e.gathering[(region.tier || 1) - 1].rare_gp,
-          source: { book: "wow", printed_page: 96 },
-        });
-    } else {
-      const base = byId(e.items, item);
-      item = base.id + "-" + region.id;
-      if (!e.items.some((i) => i.id === item))
-        e.items.push({ ...base, id: item, fragmentOrigin: origin });
-      qty = die(6);
-    }
-    qty = Math.min(qty, rule.stock ?? Infinity);
-    deposit(s, item, "member:" + p.hero, qty);
-    if (rule.stock != null) rule.stock -= qty;
-    Object.assign(t.history.at(-1), { item_id: item, qty });
-    return;
-  }
-  const specialHide =
-    id === "skinning" &&
-    ["dragon", "fiend"].includes(byId(t.carcasses, p.carcass).kind);
-  const marginValue =
-    specialHide && check.success
-      ? Math.max(5, check.total - dc)
-      : check.total - dc;
-  const matches = rows.filter(
-    (r) =>
-      marginValue >= r.min_margin &&
-      (r.min_margin <= 0 || r.rare_chance == null || die(100) <= r.rare_chance),
-  );
-  if (!matches.length && rule.fail_text)
-    t.history.at(-1).result = rule.fail_text;
-  if (matches.length) {
-    const margin = Math.max(...matches.map((r) => r.min_margin)),
-      pool = matches.filter((r) => r.min_margin === margin);
-    let weight = die(pool.reduce((n, r) => n + r.weight, 0));
-    const row = pool.find((r) => (weight -= r.weight) <= 0);
-    const qty = Math.min(
-      row.stock ?? Infinity,
-      row.min_quantity + die(row.max_quantity - row.min_quantity + 1) - 1,
-    );
-    deposit(s, row.item_id, "member:" + p.hero, qty);
-    if (row.stock != null) row.stock -= qty;
-    Object.assign(t.history.at(-1), { item_id: row.item_id, qty });
-  }
+  for (const row of loot) deposit(s,row.item_id,"member:"+p.hero,row.qty);
+  Object.assign(t.history.at(-1),{loot,...(!loot.length && rule.fail_text ? {result:rule.fail_text} : {})});
 }
 register("gather", "hero", (s, p) => gather(s, p));
 function facilities(s, r) {

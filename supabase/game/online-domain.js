@@ -8,10 +8,14 @@ function publicRows(rows) {
 function containsId(rows, id) {
   return (rows || []).some((row) => row.id === id);
 }
-const publicItem = "id name item_id owner qty desc icon iconId category quality value_gp unit profession_id stackable original base_item_id craft_slots magic_slots craft_properties trade_product fragmentOrigin";
-const publicRecipe = "id name profession_id item_id quantity hours rank gold basic service facility_rank tempo_class trade_product tools locations description acquisition equipment";
+const publicItem = "id name item_id owner qty desc icon iconId autoIconId category quality value_gp unit profession_id stackable original base_item_id craft_slots magic_slots craft_properties trade_product fragmentOrigin";
+const publicRecipe = "id name profession_id item_id quantity hours rank gold basic iconId service facility_rank tempo_class trade_product tools locations description acquisition equipment";
 const publicConditions = "race class level skill recipe profession item faction rep npc achievement quest option phase";
 const publicEntry = "id title body category source location faction day year group rewardTitle points closed unique attitude promises";
+function projectedIconImage(row) {
+  const ref = catalogImageRef(row);
+  return ref ? {image:ref} : {};
+}
 function recipePreview(row) {
   return { ...projectFields(row, publicRecipe),
     ...(row.experiment ? { experiment: projectFields(row.experiment, "skill tool") } : {}),
@@ -96,7 +100,7 @@ function gameView(state, access) {
   const recipesWithPrivateIngredients = new Set((e.ingredients || []).filter((row) =>
     row.hidden || row.archived || !visibleItem.has(row.item_id)).map((row) => row.recipe_id));
   function projectedRecipe(row) {
-    const result = { ...recipePreview(row), ...publicConditionState(row) };
+    const result = { ...recipePreview(row), ...projectedIconImage(row), ...publicConditionState(row) };
     if (row.equipment?.some((id) => !visibleItem.has(id)) || recipesWithPrivateIngredients.has(row.id)) {
       result.equipment = (row.equipment || []).filter((id) => visibleItem.has(id));
       result.conditionsUnavailable = true;
@@ -209,7 +213,7 @@ function gameView(state, access) {
       }),
       staff: publicRows(c.staff).map((row) => projectFields(row, "id name role desc")),
       inventory: inventory.map((row) => ({
-        ...projectFields(row, publicItem),
+        ...projectFields(row, publicItem), ...projectedIconImage(row),
         ...(row.properties ? {properties: projectFields(row.properties, "otherAttuned")} : {}),
       })),
     },
@@ -237,12 +241,12 @@ function gameView(state, access) {
       rolls: (e.rolls || []).filter((row) => mine.has(row.hero)).slice(0,100)
         .map((row) => projectFields(row, "hero label natural raw mod total success showDC sides stat skill tool mode attribute proficiency bonus" + (row.showDC === false ? "" : " dc"))),
       professions: publicRows(e.professions).map((row) => projectFields(row, "id name kind description summary special tools skill icon iconId")),
-      items: items.map((row) => ({...projectFields(row, publicItem),...blueprint(row)})),
+      items: items.map((row) => ({...projectFields(row, publicItem),...projectedIconImage(row),...blueprint(row)})),
       recipes: recipes.map(projectedRecipe),
       ingredients: publicRows(e.ingredients).filter((row) => containsId(recipes,row.recipe_id) && visibleItem.has(row.item_id))
         .map((row) => projectFields(row, "id recipe_id item_id quantity")),
       loot: publicRows(e.loot).filter((row) => row.region_id === stay?.region && visibleItem.has(row.item_id)).map((row) => ({
-        ...projectFields(row, "id region_id profession_id item_id hours attempts skill required_tool_id"),
+        ...projectFields(row, "id region_id profession_id item_id hours attempts skill check_stat required_tool_id"),
         stock: row.stock === 0 ? 0 : 1, weight: 1, min_quantity: 1, max_quantity: 1, min_margin: 0,
         ...(t.showDC !== false ? { dc: row.dc } : {}),
       })),

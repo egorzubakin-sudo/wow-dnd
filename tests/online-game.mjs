@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { initializeGame, gameView, mutateGame } from "../supabase/functions/atlas-play/engine.mjs";
 import { gameHandler } from "../supabase/functions/atlas-play/handler.mjs";
 
@@ -207,4 +208,73 @@ assert.deepEqual([...new Uint8Array(await mediaResponse.arrayBuffer())],[7,8,9])
   assert.equal((await call(player,command("quest",attempt,revision,"signal-once"))).status,200);
   assert.equal((await call(player,command("quest",attempt,revision))).status,422);
   assert.equal(document.company.gold,8);
+}
+
+{
+  const rules = JSON.parse(readFileSync("data/rules.json", "utf8"));
+  const expected = {mining:12,herbalism:12,fishing:8,hunt:12,skinning:6,archaeology:6};
+  for (const [profession, count] of Object.entries(expected)) {
+    document = structuredClone(fixture);
+    const t = document.engine.stays[0], h = document.engine.profiles.hero;
+    h.tools = rules.professions.find((row) => row.id === profession).tools || [];
+    h.level = 20;
+    h.professions = [profession];
+    h.skills = {};
+    h.bonus = 30;
+    h.professionsLimited = true;
+    const skill = rules.professions.find((row) => row.id === profession).skill;
+    if (skill) h.skills[skill] = 1;
+    const row = {region_id:"region",profession_id:profession,item_id:"ore",weight:1,
+      min_quantity:1,max_quantity:1,min_margin:0,dc:0,stock:20,hours:1,attempts:1};
+    document.engine.loot = [{...row,id:"legacy-normal"},
+      {...row,id:"legacy-rare",item_id:"bar",min_margin:5,rare_chance:100,stock:2}];
+    if (profession === "fishing") {
+      document.engine.items.push({id:"treasure",name:"Сундук",category:"Прочее",quality:"rare"});
+      document.engine.loot[0].treasure_id = "treasure";
+    }
+    if (profession === "skinning") t.carcasses = [{id:"beast",cr:1,kind:"beast"}];
+    const payload = {hero:"hero",profession,...(profession === "skinning" ? {carcass:"beast"} : {})};
+    const deterministic = Math.random;
+    let output;
+    try {
+      Math.random = () => .999999;
+      output = await call(player,command("gather",payload,revision,"hotfix-"+profession));
+    } finally { Math.random = deterministic; }
+    assert.equal(output.status,200,profession);
+    const visible = output.data.document;
+    const result = visible.engine.stays[0].history.at(-1).loot;
+    assert.equal(result.filter((line) => !line.rare).reduce((sum,line) => sum+line.qty,0),count,profession);
+    assert.equal(visible.engine.rolls.length,1);
+    assert.equal(visible.engine.rolls[0].dc,undefined);
+    if (profession === "archaeology") assert(result.some((line) => line.item_id === "magic-fragment-region"));
+    if (profession === "fishing") assert(result.some((line) => line.item_id === "treasure"));
+    if (profession === "skinning") assert(visible.engine.stays[0].carcasses[0].used);
+    assert.equal((await call(player,command("gather",payload,revision,"hotfix-"+profession))).status,200);
+    assert.equal((await call(player,command("gather",payload,revision))).status,422);
+    assert.equal(document.engine.stays[0].history.length,1);
+  }
+}
+{
+  document = structuredClone(fixture);
+  const manual = "atlas-storage:v1:"+"a".repeat(64)+".png";
+  const privateImage = "atlas-storage:v1:"+"b".repeat(64)+".png";
+  Object.assign(document.engine.items[0],{image:manual,autoIconId:"trade:Copper_01"});
+  document.engine.items[1].hidden = true;
+  document.engine.items[1].image = privateImage;
+  const projection = (await call(player,{action:"state"})).data.document;
+  assert.equal(projection.engine.items[0].image,manual);
+  assert.equal(projection.engine.items[0].autoIconId,"trade:Copper_01");
+  assert(!JSON.stringify(projection).includes(privateImage));
+  assert.equal((await call(player,{action:"catalogImage",ref:privateImage})).status,404);
+  const request = new Request("https://fixture.example.test/functions/v1/atlas-play",{
+    method:"POST",headers:{Authorization:"Bearer "+player},
+    body:JSON.stringify({campaign,action:"catalogImage",ref:manual}),
+  });
+  const response = await handler(request);
+  assert.equal(response.status,200);
+  assert.deepEqual([...new Uint8Array(await response.arrayBuffer())],[7,8,9]);
+  assert.equal((await call(player,command("matchMissingIcons",{},revision))).status,422);
+  const matched = await call(master,command("matchMissingIcons",{},revision));
+  assert.equal(matched.status,200);
+  assert.equal(matched.data.document.engine.items[0].image,manual);
 }

@@ -66,6 +66,15 @@ DEFAULTS = {
         "stranglekelp":"misc:Herb_15","blackmouth":"misc:Fish_05",
         "water-breathing":"trade:Elixir_05","game-fat":"misc:Food_134_Meat","river-perch":"misc:Fish_07",
     },
+    "itemCategories": {
+        "Материалы": "trade:Copper_01", "Реагенты": "trade:CrystalVial",
+        "Оружие": "weapons:Bow_01", "Броня": "armour:Shield_Naxxramas_D_01",
+        "Магические предметы": "trade:Gem_11", "Припасы": "trade:Elixir_01",
+        "Расходники": "trade:Elixir_01", "Торговые товары": "misc:Bag_03",
+        "Рецепты": "trade:Scroll", "Чертежи": "trade:Scroll",
+        "Ездовые питомцы": "creatures:zhevra", "Ездовые животные": "creatures:zhevra",
+        "Инструменты": "misc:Wrench_01", "Снаряжение": "misc:Bag_01", "Прочее": "misc:Bag_02",
+    },
     "components": dict(search="misc:Map02", bell="misc:Bell_01", hero="creatures:human",
                        time="misc:PocketWatch_01", rest="places:ElwynnForest",
                        coins="misc:Coin_01", gear="misc:Gear_02", check="trade:Certificate"),
@@ -75,19 +84,28 @@ for key, category in (("nav","navigation"),("professions","professions")):
     for value in DEFAULTS[key].values():
         EXTRA.setdefault(value, set()).add(category)
 
+# Optional attribution for new locally stored assets with verified reuse rights.
+source_file = LIBRARY / "sources.json"
+sources = json.loads(source_file.read_text(encoding="utf-8")) if source_file.exists() else {}
 entries = []
 for image in sorted(LIBRARY.glob("*/*.png")):
+    assert re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*", image.stem), f"Invalid icon filename: {image.name}"
     icon_id = f"{image.parent.name}:{image.stem}"
     original = ORIGINAL.get(image.name, image.name)
     categories = {FOLDER_CATEGORY[image.parent.name], *EXTRA.get(icon_id, set())}
     for category, expression in PATTERNS.items():
         if re.search(expression, Path(original).stem, re.IGNORECASE):
             categories.add(category)
+    metadata = sources.get(icon_id)
+    if metadata:
+        assert all(isinstance(metadata.get(key), str) and metadata[key].strip() for key in ("url", "license"))
     entries.append(dict(id=icon_id, file=original,
                         path=image.relative_to(ROOT).as_posix(),
-                        categories=[key for key in CATEGORIES if key in categories]))
+                        categories=[key for key in CATEGORIES if key in categories],
+                        **({"source": metadata} if metadata else {})))
 
 ids = {entry["id"] for entry in entries}
+assert set(sources) <= ids, "Unknown attributed asset"
 assert len(ids) == len(entries), "Duplicate icon ID"
 assert all(id in ids for group in DEFAULTS.values() for id in group.values()), "Missing default asset"
 assert all(any(key in entry["categories"] for entry in entries) for key in CATEGORIES)

@@ -433,7 +433,7 @@ function renderRecipeList(root, hero) {
       b.className = "recipe-option kit-recipe";
       b.setAttribute("aria-pressed", String(row === selected));
       b.innerHTML =
-        itemIcon(row.item) +
+        recipeIcon(row.r,row.item) +
         '<span class="kit-grow"><strong class="rarity-' +
         esc(row.item?.quality || "common") +
         '">' +
@@ -475,7 +475,7 @@ function renderRecipeDetail(root, hero, p, r, item) {
   const sponsorship = companion && companionActionState(S, actor, hero, companion);
   root.innerHTML =
     '<div class="kit-row">' +
-    itemIcon(item) +
+    recipeIcon(r,item) +
     '<div class="kit-grow"><div class="eyebrow">' +
     esc(
       (profession?.name || "Ремесло") +
@@ -745,7 +745,7 @@ function renderProjects(root, hero) {
       };
       row.innerHTML =
         '<h4 class="kit-row">' +
-        itemIcon(S.engine.items.find((item) => item.id === j.recipe.item_id)) +
+        recipeIcon(j.recipe) +
         esc(j.name) +
         "</h4><p>" +
         esc(

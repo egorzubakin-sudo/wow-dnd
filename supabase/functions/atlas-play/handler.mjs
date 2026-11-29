@@ -1,4 +1,4 @@
-import { initializeGame, gameView, mutateGame, splitOnlineBackup, mapBackupValues, atlasStorageReference, atlasMediaName, validateBackup } from "./engine.mjs";
+import { initializeGame, gameView, mutateGame, splitOnlineBackup, mapBackupValues, atlasStorageReference, atlasMediaName, visibleCatalogImage, validateBackup } from "./engine.mjs";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const cors = {
@@ -46,13 +46,16 @@ export function gameHandler(config, transport=fetch) {
       const identity={p_campaign:body.campaign,p_user:user};
       const access=await rpc("atlas_game_read",identity);
       if (body.action==="state") return response(view(access));
-      if (body.action==="mapImage" && access.map_layout) {
-        const sheet = view(access).document?.engine?.maps?.find((row) => row.id === body.sheet);
-        const name = sheet?.image?.slice(atlasStorageReference.length);
-        if (!access.prefix || !sheet?.image?.startsWith(atlasStorageReference) || !atlasMediaName.test(name))
-          return response({error:"Подложка недоступна"},404);
+      if (body.action==="catalogImage" || body.action==="mapImage" && access.map_layout) {
+        const document = view(access).document;
+        const ref = body.action==="mapImage"
+          ? document?.engine?.maps?.find((row) => row.id === body.sheet)?.image
+          : typeof body.ref === "string" && visibleCatalogImage(document,body.ref) && body.ref;
+        const name = typeof ref === "string" && ref.slice(atlasStorageReference.length);
+        if (!access.prefix || typeof ref !== "string" || !ref.startsWith(atlasStorageReference) || !atlasMediaName.test(name))
+          return response({error:"Изображение недоступно"},404);
         const asset = await server("/storage/v1/object/atlas-campaign-media/"+access.prefix+name);
-        if (!asset.ok) return response({error:"Не удалось загрузить подложку"},502);
+        if (!asset.ok) return response({error:"Не удалось загрузить изображение"},502);
         return new Response(asset.body,{headers:{...cors,"Content-Type":"application/octet-stream"}});
       }
       if (body.action!=="command" || !uuid.test(body.request) ||

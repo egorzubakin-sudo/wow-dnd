@@ -2188,6 +2188,18 @@
           "example": "Необработанная медная руда для выплавки."
         },
         {
+          "name": "name_en",
+          "type": "text",
+          "optional": true,
+          "purpose": "Английское имя для подбора локальной иконки",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
           "name": "icon",
           "type": "text",
           "optional": true,
@@ -2210,6 +2222,18 @@
           "unit": null,
           "reference": null,
           "example": "trade:Copper_01"
+        },
+        {
+          "name": "autoIconId",
+          "type": "text",
+          "optional": true,
+          "purpose": "ID локальной иконки, вычисленный по каталогу. Можно оставить пустым при импорте",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
         },
         {
           "name": "image",
@@ -2876,6 +2900,18 @@
           "example": null
         },
         {
+          "name": "iconId",
+          "type": "text",
+          "optional": true,
+          "purpose": "ID из icons.json",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "trade:Copper_01"
+        },
+        {
           "name": "description",
           "type": "text",
           "optional": true,
@@ -3050,6 +3086,18 @@
           "example": "Пример"
         },
         {
+          "name": "name_en",
+          "type": "text",
+          "optional": true,
+          "purpose": "Английское имя для подбора локальной иконки",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
           "name": "icon",
           "type": "text",
           "optional": true,
@@ -3072,6 +3120,18 @@
           "unit": null,
           "reference": null,
           "example": "misc:Wrench_01"
+        },
+        {
+          "name": "autoIconId",
+          "type": "text",
+          "optional": true,
+          "purpose": "ID локальной иконки, вычисленный по каталогу. Можно оставить пустым при импорте",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
         },
         {
           "name": "image",
@@ -3558,6 +3618,18 @@
           "unit": null,
           "reference": null,
           "example": null
+        },
+        {
+          "name": "iconId",
+          "type": "text",
+          "optional": true,
+          "purpose": "ID из icons.json",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "trade:Copper_01"
         },
         {
           "name": "description",
@@ -4215,6 +4287,18 @@
           "example": "Пример"
         },
         {
+          "name": "name_en",
+          "type": "text",
+          "optional": true,
+          "purpose": "Английское имя для подбора локальной иконки",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
           "name": "icon",
           "type": "text",
           "optional": true,
@@ -4237,6 +4321,18 @@
           "unit": null,
           "reference": null,
           "example": "trade:Copper_01"
+        },
+        {
+          "name": "autoIconId",
+          "type": "text",
+          "optional": true,
+          "purpose": "ID локальной иконки, вычисленный по каталогу. Можно оставить пустым при импорте",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
         },
         {
           "name": "image",
@@ -4543,6 +4639,18 @@
           "example": "Пример"
         },
         {
+          "name": "name_en",
+          "type": "text",
+          "optional": true,
+          "purpose": "Английское имя для подбора локальной иконки",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
           "name": "icon",
           "type": "text",
           "optional": true,
@@ -4565,6 +4673,18 @@
           "unit": null,
           "reference": null,
           "example": "trade:Copper_01"
+        },
+        {
+          "name": "autoIconId",
+          "type": "text",
+          "optional": true,
+          "purpose": "ID локальной иконки, вычисленный по каталогу. Можно оставить пустым при импорте",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
         },
         {
           "name": "image",
@@ -4857,6 +4977,18 @@
           "example": "Пример"
         },
         {
+          "name": "name_en",
+          "type": "text",
+          "optional": true,
+          "purpose": "Английское имя для подбора локальной иконки",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
           "name": "icon",
           "type": "text",
           "optional": true,
@@ -4879,6 +5011,18 @@
           "unit": null,
           "reference": null,
           "example": "trade:Copper_01"
+        },
+        {
+          "name": "autoIconId",
+          "type": "text",
+          "optional": true,
+          "purpose": "ID локальной иконки, вычисленный по каталогу. Можно оставить пустым при импорте",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
         },
         {
           "name": "image",
@@ -5371,6 +5515,18 @@
           "unit": null,
           "reference": null,
           "example": null
+        },
+        {
+          "name": "iconId",
+          "type": "text",
+          "optional": true,
+          "purpose": "ID из icons.json",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "trade:Copper_01"
         },
         {
           "name": "description",

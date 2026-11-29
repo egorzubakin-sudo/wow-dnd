@@ -242,17 +242,20 @@ function createSharedGame(client, campaign, initial, openSettings) {
     void (async () => {
       let url = false;
       try {
-        const sheet = current.actor.role !== "master" && current.document.engine?.maps?.find((row) => row.image === ref);
-        const result = sheet
-          ? {data:await handle({action:"mapImage",sheet:sheet.id})}
-          : await bucket.download(prefix+ref.slice(atlasStorageReference.length));
+        const playerView = current.actor.role !== "master";
+        const sheet = playerView && current.document.engine?.maps?.find((row) => row.image === ref);
+        const catalog = playerView && visibleCatalogImage(current.document,ref);
+        const action = sheet ? {action:"mapImage",sheet:sheet.id} : catalog ? {action:"catalogImage",ref} : null;
+        const result = action ? {data:await handle(action)} : await bucket.download(prefix+ref.slice(atlasStorageReference.length));
         if (result.data && !result.error && !exited && current.prefix === prefix) {
-          const image = sheet ? new Blob([result.data],{type:"image/"+ref.split(".").at(-1)}) : result.data;
+          const image = action ? new Blob([result.data],{type:"image/"+ref.split(".").at(-1)}) : result.data;
           url = URL.createObjectURL(image);
         }
       } catch {}
       if (exited || current.prefix !== prefix) return;
       urls.set(ref,url);
+      if (url) for (const image of document.querySelectorAll("img[data-catalog-icon]"))
+        if (image.dataset.catalogIcon === ref) image.src = url;
       redraw();
     })();
     return "";
