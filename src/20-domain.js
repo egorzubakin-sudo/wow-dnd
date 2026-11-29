@@ -51,7 +51,7 @@ function learnedProfession(profile, id) {
 function eligibleProfession(s, h, id) {
   const p = byId(economy(s).professions, id);
   return (
-    learnedProfession(h, id) &&
+    !p.archived && learnedProfession(h, id) &&
     (!p.skill || !!h.skills[p.skill]) &&
     (!p.tools?.length || p.tools.some((t) => h.tools.includes(t)))
   );

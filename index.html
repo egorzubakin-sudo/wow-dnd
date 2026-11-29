@@ -3766,6 +3766,28 @@ button[aria-busy="true"]::after { content: " …"; margin-inline-start: .2rem; }
   :is(.atlas-panel-in,.ux-ach-popup,.atlas-fresh-seal,.atlas-fresh-roll .atlas-die-d20,.atlas-fresh-rewards li,.atlas-reward-line) { animation: none; }
   :where(.atlas-kit,.modal) button { transition: none; }
 }
+
+.workshop-workspace { display:grid; grid-template-columns:minmax(11rem,14rem) minmax(0,1fr); gap:1rem; align-items:start; }
+.workshop-nav { position:sticky; top:1rem; max-height:calc(100vh - 2rem); overflow:auto; }
+.workshop-nav h3 { font-size: .85rem; margin:.75rem 0 .3rem; color:#d8b477; }
+.workshop-nav section div { display:grid; gap:.15rem; }
+.workshop-nav button { text-align:start; padding:.45rem .65rem; }
+.workshop-nav button[aria-pressed=true], .workshop-list button[aria-pressed=true] { border-color:#c39856; background:#493b25; }
+.workshop-workarea,.workshop-editor,.workshop-list { min-width:0; }
+.workshop-split { display:grid; grid-template-columns:minmax(12rem,1fr) minmax(0,1.65fr); gap:.8rem; align-items:start; }
+.workshop-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:.45rem .7rem; }
+.workshop-fields :is(textarea,select,input) { max-width:100%; }
+.workshop-list button { overflow-wrap:anywhere; }
+.workshop-list .actions { margin-block-end:.55rem; }
+.catalog-picture { padding:.18rem; margin-block-end:.4rem; width:fit-content; }
+@media(max-width: 940px) { .workshop-workspace { grid-template-columns:minmax(9rem,12rem) minmax(0,1fr); } .workshop-split { grid-template-columns:minmax(0,1fr); } }
+@media(max-width: 720px) {
+  .workshop-workspace { grid-template-columns:minmax(0,1fr); }
+  .workshop-nav { position:static; max-height:none; display:flex; overflow-x:auto; gap:.8rem; }
+  .workshop-nav section { flex:none; }
+  .workshop-nav section div { display:flex; }
+  .workshop-nav button { white-space:nowrap; }
+}
 </style></head><body class="locked"><section id="gate" class="card" aria-live="polite"></section>
 <header class="header"><div id="kitTop" hidden></div><div class="sigil" aria-hidden="true">✥</div><div class="brand"><div class="eyebrow">Хроники расколотого мира</div><h1>Warcraft: Век Авантюристов</h1></div><div id="uxTools" class="ux-tools"></div><div class="head-actions"><button id="modeBtn" onclick="toggleMode()">Профиль</button><details class="visual-menu" id="atlasOperations" data-context-menu><summary aria-label="Настройки Атласа" title="Настройки Атласа">⋯</summary><div class="visual-menu-panel"><button id="navIconBtn" onclick="editNavIcons()">Иконки меню</button><button id="exportBtn" onclick="exportData()">Экспорт JSON</button><button id="importBtn" onclick="document.getElementById('importFile').click()">Импорт</button></div></details><input id="importFile" type="file" accept=".json,application/json" hidden></div></header><div id="uxAchievementPopup" class="ux-ach-popup" hidden role="status"></div>
 <nav class="nav" id="nav"></nav><div class="status" id="status"></div><main id="main"></main><footer class="footer">Warcraft: Век Авантюристов · D&D 2024 / домашние правила Вольной компании</footer>
@@ -4449,15 +4471,14 @@ async function makeAccount(nick, pass, name, role, heroes, travel = false) {
   await accountStore("readwrite", (store) => store.add(a));
   accounts.push(a);
 }
-function form(title, body, fn, label = "Сохранить") {
-  openModal(
-    title,
-    '<form class="engine-form" id="engineForm">' +
-      body +
-      controls(label) +
-      '<p role="alert" id="engineError"></p></form>',
-  );
-  $("engineForm").onsubmit = async (e) => {
+function form(title, body, fn, label = "Сохранить", host = null) {
+  const formId = host ? "inlineEngineForm" : "engineForm", errorId = host ? "inlineEngineError" : "engineError";
+  const html = '<form class="engine-form" id="'+formId+'">' + body +
+    (host ? '<button type="submit" class="primary">' + esc(label) + '</button>' : controls(label)) +
+    '<p role="alert" id="'+errorId+'"></p></form>';
+  if (host) host.innerHTML = '<h3>' + esc(title) + '</h3>' + html;
+  else openModal(title,html);
+  $(formId).onsubmit = async (e) => {
     e.preventDefault();
     const b = e.submitter || e.currentTarget.querySelector('button[type="submit"]');
     if (b.disabled) return;
@@ -4465,9 +4486,9 @@ function form(title, body, fn, label = "Сохранить") {
     b.setAttribute("aria-busy","true");
     try {
       await fn();
-      if (b.isConnected) closeModal();
+      if (b.isConnected && !host) closeModal();
     } catch (err) {
-      if ($("engineError")) $("engineError").textContent = err.message;
+      if ($(errorId)) $(errorId).textContent = err.message;
       else toast(err.message,"error");
     } finally {
       b.disabled = false;
@@ -8382,7 +8403,7 @@ function learnedProfession(profile, id) {
 function eligibleProfession(s, h, id) {
   const p = byId(economy(s).professions, id);
   return (
-    learnedProfession(h, id) &&
+    !p.archived && learnedProfession(h, id) &&
     (!p.skill || !!h.skills[p.skill]) &&
     (!p.tools?.length || p.tools.some((t) => h.tools.includes(t)))
   );
@@ -10139,7 +10160,10 @@ function planImport(s, pack, mode, options = {}) {
     rows.forEach((row, i) =>
       check(
         () => {
-          const v = rowFrom(k, row, next.engine.categories);
+          const match = options.manual && records(next,k).find((entry) => entry.id === row.id);
+          const input = match ? {...match,...row} : row;
+          if (match && input.image === match.image && catalogImageRef(match)) delete input.image;
+          const v = rowFrom(k,input,next.engine.categories);
           requireThat(!seen.has(v.id), "Повтор ID");
           seen.add(v.id);
           const dest =
@@ -10158,12 +10182,38 @@ function planImport(s, pack, mode, options = {}) {
               changes.push({ table: k, id: v.id, change: "skip" });
               return;
             }
+            const editorial = options.manual ? Object.fromEntries(
+              ["visibility","status","repPoints","stock","demand","budget"]
+                .filter((field) => Object.hasOwn(row,field) && columns(k).some((entry) => entry.name === field))
+                .map((field) => [field,v[field]])) : {};
             preserveRuntimeFields(k, old, v, options.resetMarket === true);
+            if (options.manual) {
+              Object.assign(v,editorial);
+              requireThat(!next.settings?.mapLocked || ![...mapTables,"nodes","routes","regions"].includes(k),
+                "Редактирование карты заперто");
+              const fields = columns(k);
+              if (Object.hasOwn(row,"archived")) {
+                requireThat(typeof row.archived === "boolean", "Проверьте состояние архива");
+                v.archived = row.archived;
+              }
+              for (const field of ["source","provenance"]) delete v[field];
+              if (old.original) for (const field of ["rules","original","properties","base_item_id","craft_properties","craft_slots","magic_slots"])
+                requireThat(!Object.hasOwn(row,field) || sameCatalogValue(row[field],old[field]),
+                  "Книжные характеристики можно менять только в авторской копии");
+              for (const field of fields)
+                if (field.optional && Object.hasOwn(row,field.name) && row[field.name] == null &&
+                    !["source","provenance"].includes(field.name)) v[field.name] = undefined;
+              markCatalogOverrides(next,k,old,v);
+            } else if (options.packageUpdate) {
+              filterCatalogOverrides(options.packageUpdate,k,old,v);
+            }
             Object.assign(old, v);
             if (target === next.engine.items) assignItemIcon(old,true);
             count.updated++;
             changes.push({ table: k, id: v.id, change: "update" });
           } else {
+            if (options.manual) requireThat(!next.settings?.mapLocked || ![...mapTables,"nodes","routes","regions"].includes(k),
+              "Редактирование карты заперто");
             if (target === next.engine.items) assignItemIcon(v);
             dest.push(v);
             count.created++;
@@ -10246,8 +10296,15 @@ function planImport(s, pack, mode, options = {}) {
     if (q?.type === "delivery") check(() => { throw Error("Поставки настраиваются отдельно"); },row.name);
     checkConditions(row);
   }
-  for (const r of next.engine.recipes)
+  const editedRecipes = new Set(options.manual ?
+    Object.entries(pack).filter(([table]) => tables[table][1] === "engine.recipes").flatMap(([,rows]) => rows.map((row) => row.id)) : []);
+  for (const r of next.engine.recipes) {
     for (const id of r.locations || []) reference(id, ids.nodes, r.name);
+    if (editedRecipes.has(r.id)) {
+      for (const id of r.equipment || []) reference(id,ids.items,r.name);
+      checkConditions(r);
+    }
+  }
   for (const r of next.engine.regions)
     for (const id of r.factions || []) reference(id, ids.factions, r.name);
   for (const j of next.engine.projects.filter((j) => j.status === "active")) {
@@ -10579,11 +10636,9 @@ function missingIconsButton(refresh) {
     toast("Подобрано иконок · " + (count-items().length));
   });
 }
-function workshop(initialTable = "regions") {
-  if (actor.role !== "master") return;
-  openModal(
-    "Мастерская данных",
-    '<section class="engine-form">' +
+function workshop(initialTable = "regions", host = null) {
+  if (actor?.role !== "master" || player || previewReadOnly) return;
+  const body = '<section class="engine-form">' +
       pick(
         "Справочник",
         "tableKey",
@@ -10613,8 +10668,9 @@ function workshop(initialTable = "regions") {
       ) +
       input("Файл CSV / JSON", "tableFile", "file") +
       area("Данные для проверки", "tableRaw") +
-      '<div id="verifyTools" class="actions"></div><pre id="importReport" role="status"></pre><div id="applyTools" class="actions"></div></section>',
-  );
+       '<div id="verifyTools" class="actions"></div><pre id="importReport" role="status"></pre><div id="applyTools" class="actions"></div></section>';
+  if (host) host.innerHTML = body;
+  else openModal("Мастерская данных",body);
   const key = () => val("tableKey");
   const write = (name, rows) => {
     const k = key();
@@ -10888,6 +10944,8 @@ function validateBackup(raw) {
     requireThat(Array.isArray(pack.records), "Неверный реестр контента");
     for (const row of pack.records) {
       requireThat(Object.hasOwn(tables, row.table) && validId(row.id), "Неверная запись реестра контента");
+      requireThat(row.manual == null || Array.isArray(row.manual) && row.manual.every(validId),
+        "Некорректные отметки правок контента");
       const key = catalogIdentity(row.table, row.id);
       requireThat(!packageKeys.has(key), "Запись указана в нескольких пакетах");
       packageKeys.add(key);
@@ -10975,7 +11033,7 @@ register("campSettings", "master", (s, p) => {
 });
 function campEffect(s, r) {
   return (
-    (s.company.talents[r.service] && (s.engine.campEffects?.[r.service] || s.engine.campUpgrades?.find((row) => row.service === r.service))) || {}
+    (s.company.talents[r.service] && (s.engine.campEffects?.[r.service] || s.engine.campUpgrades?.find((row) => row.service === r.service && !row.archived))) || {}
   );
 }
 register("staffWork", "master", (s, p) => {
@@ -11302,7 +11360,7 @@ register("customCategory", "master", (s, p) => {
 });
 
 function activeEffects(s) {
-  const effects = Object.fromEntries((s.engine.campUpgrades || []).map((row) => [row.service, row]));
+  const effects = Object.fromEntries((s.engine.campUpgrades || []).filter((row) => !row.archived).map((row) => [row.service, row]));
   return Object.entries({ ...effects, ...s.engine.campEffects })
     .filter(([name]) => s.company.talents[name])
     .map(([, value]) => value);
@@ -11835,6 +11893,7 @@ function journalPanel() {
     craftTempo: "Изменён темп ремесла",
     contentImport: "Импорт пакета контента",
     catalogRemove: "Удаление записей каталога",
+    catalogEdit: "Изменение записей каталога",
     matchMissingIcons: "Подбор иконок каталога",
     contentArchive: "Архивирование пакета",
     npcParticipation: "Изменено участие NPC в компании",
@@ -13378,44 +13437,7 @@ function trainingDialog(hero, profession, companion = null, terms = "") {
     "train", () => ({ hero, profession, companion }));
 }
 function renderWorkshop() {
-  if (player) {
-    $("main").innerHTML =
-      '<div class="screen"><p>Мастерская доступна мастеру кампании.</p></div>';
-    return;
-  }
-  $("main").innerHTML =
-    '<div class="screen visual-screen">' + sectionHeader("Мастерская", "Справочники, шаблоны и импорт кампании.") +
-    '<div class="kit-workshop-layout"><section class="kit-panel"><h3>Справочники</h3><p>Скачайте шаблоны, проверьте таблицы и подтвердите импорт.</p><div class="actions" id="workshopLinks"></div></section>' +
-    '<section class="kit-panel"><h3>Демонстрационные данные</h3><p>Три региона, ресурсы, рецепты, занятия и местные поручения. Добавляются по подтверждению мастера.</p><div class="actions" id="demoLinks"></div></section></div></div>';
-  $("main").firstElementChild.insertAdjacentHTML("beforeend", administrationSections());
-  $("workshopLinks").append(
-    button("Каталог предметов", () => catalogRecords("items")),
-    button("Мастерская данных", () => workshop()),
-    button("Пакеты контента", contentWorkshop),
-    button("Скачать спецификацию для генерации контента", downloadContentSpecification),
-    button("Редактор профессий", professionEditor),
-  );
-  $("demoLinks").append(
-    button("Скачать демонстрационный пакет", () =>
-      downloadText("atlas-demo.json", JSON.stringify(demoPack, null, 2)),
-    ),
-  );
-  if (!S.engine.demo)
-    $("demoLinks").append(
-      button("Добавить демонстрационный набор", () =>
-        commandForm(
-          "Добавить демонстрационный набор",
-          "<p>Добавить тестовые данные отдельными записями в текущую кампанию?</p>",
-          "demo",
-          () => ({}),
-          "Добавить",
-        ),
-      ),
-    );
-  else
-    $("demoLinks").append(
-      document.createTextNode("Демонстрационные данные добавлены."),
-    );
+  renderWorkshopWorkspace();
 }
 
 const TRADE_CATEGORY = "Торговые товары";
@@ -13651,7 +13673,7 @@ function tradePrices(s, row) {
 function localMarket(s, actor) {
   const stay = currentStay(s), place = s.nodes.find((node) => node.id === stay?.location);
   if (!place || s.journey || s.engine.phase !== "stay" || (actor?.role !== "master" && place.visibility === "hidden")) return [];
-  return (s.engine.markets || []).filter((row) => row.node_id === stay.location &&
+  return (s.engine.markets || []).filter((row) => row.node_id === stay.location && !row.archived &&
     (actor?.role === "master" || !row.faction_id || s.factions.some((f) => f.id === row.faction_id && !f.hidden)));
 }
 register("tradeDeal", "hero", (s, p, actor) => {
@@ -13756,9 +13778,10 @@ register("facilityTier", "master", (s, p) => {
 });
 function localServices(s, service) {
   const stay = currentStay(s);
-  return (s.engine.localServices || []).filter((row) => row.node_id === stay?.location && row.service === service && !row.hidden);
+  return (s.engine.localServices || []).filter((row) => row.node_id === stay?.location && row.service === service && !row.hidden && !row.archived);
 }
 function trainingOffer(s, profession, rank, withCompanion = false) {
+  if (s.engine.professions?.some((row) => row.id === profession && row.archived)) return null;
   const stay = currentStay(s), mentors = localServices(s, "Наставник");
   const found = mentors.find((row) => row.profession_id === profession) || mentors.find((row) => !row.profession_id);
   if (!stay || (!withCompanion && !found && !stay.services?.includes("Наставник"))) return null;
@@ -13898,6 +13921,33 @@ function catalogIdentity(table, id) {
   requireThat(Object.hasOwn(tables, table), "Неизвестный справочник " + table);
   return tables[table][1] + " / " + id;
 }
+function sameCatalogValue(a,b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object" || Array.isArray(a) !== Array.isArray(b)) return false;
+  return Object.keys(a).length === Object.keys(b).length &&
+    Object.keys(a).every((key) => Object.hasOwn(b,key) && sameCatalogValue(a[key],b[key]));
+}
+function markCatalogOverrides(s,table,old,patch) {
+  const identity = catalogIdentity(table,old.id);
+  const registration = s.engine.contentPackages?.flatMap((pack) => pack.records)
+    .find((row) => catalogIdentity(row.table,row.id) === identity);
+  if (!registration) return;
+  const changed = Object.keys(patch).filter((key) => !["id","stock","demand","budget","autoIconId"].includes(key) &&
+    !sameCatalogValue(old[key],patch[key]));
+  if (changed.length) registration.manual = [...new Set([...(registration.manual || []),...changed])];
+}
+function filterCatalogOverrides(options,table,old,incoming) {
+  const registration = options.members.get(catalogIdentity(table,old.id));
+  if (!registration?.manual?.length) return;
+  registration.manual = registration.manual.filter((field) => {
+    if (!Object.hasOwn(incoming,field)) return true;
+    if (sameCatalogValue(incoming[field],old[field])) return false;
+    options.conflicts.push(table + " / " + old.id + " · " + field +
+      (options.overwrite ? " · будет заменено" : " · сохранена правка мастера"));
+    if (!options.overwrite) delete incoming[field];
+    return !options.overwrite;
+  });
+}
 function preserveRuntimeFields(table, old, incoming, resetMarket = false) {
   const path = tables[table][1];
   const runtime = {
@@ -13978,8 +14028,8 @@ function contentPlan(s, pack, options = {}) {
     }
   }
   requireThat(included.size, "Пакет пуст");
-  const combined = new Map((previous?.records || []).map((row) => [catalogIdentity(row.table, row.id), row]));
-  for (const [key, row] of included) combined.set(key, row);
+  const combined = new Map((previous?.records || []).map((row) => [catalogIdentity(row.table, row.id), structuredClone(row)]));
+  for (const [key, row] of included) combined.set(key, {...combined.get(key),...row});
   const entry = { ...metadata, records: [...combined.values()] };
   const packages = [...registry.filter((x) => x.id !== pack.id), entry];
   checkPackageGraph(packages);
@@ -14000,7 +14050,9 @@ function contentPlan(s, pack, options = {}) {
       }
     }
   }
-  const plan = planImport(s, data, "update", options);
+  const conflicts = [];
+  const plan = planImport(s, data, "update", {...options,packageUpdate:{members:combined,conflicts,overwrite:options.overwriteManual === true}});
+  plan.manualConflicts = conflicts;
   plan.issues.push(...issues);
   plan.count.errors += issues.length;
   plan.changes = changes;
@@ -14018,7 +14070,7 @@ function exportContentPack(s, id) {
   return pack;
 }
 register("contentImport", "master", (s, p) => {
-  const plan = contentPlan(s, p.pack, { resetMarket: p.resetMarket === true });
+  const plan = contentPlan(s, p.pack, { resetMarket: p.resetMarket === true, overwriteManual:p.overwriteManual === true });
   requireThat(!plan.count.errors, plan.issues.join("\n"));
   Object.assign(s, plan.next);
 });
@@ -14027,6 +14079,37 @@ register("contentArchive", "master", (s, p) => {
   requireThat(!pack.archived, "Пакет уже архивирован");
   pack.archived = true;
   checkPackageGraph(s.engine.contentPackages);
+});
+
+register("catalogEdit","master",(s,p) => {
+  requireThat(Object.hasOwn(tables,p.table) && Array.isArray(p.rows) && p.rows.length &&
+    ["new","update"].includes(p.mode), "Проверьте изменения справочника");
+  if (p.mode === "new") requireThat(p.rows.every((row) => !row.original),
+    "Книжные записи добавляются из справочного пакета");
+  if (p.mode === "update") {
+    const ids = new Set(records(s,p.table).map((row) => row.id));
+    requireThat(p.rows.every((row) => ids.has(row.id)), "Запись уже отсутствует");
+  }
+  const pack = {[p.table]:p.rows};
+  let removal;
+  if (p.ingredients != null) {
+    requireThat(tables[p.table][1] === "engine.recipes" && p.rows.length === 1 &&
+      Array.isArray(p.ingredients) && p.ingredients.length <= 100, "Проверьте ингредиенты");
+    const id = p.rows[0].id, all = s.engine.ingredients || [];
+    const previous = new Map(all.filter((row) => row.recipe_id === id).map((row) => [row.id,row]));
+    const seen = new Set();
+    pack.ingredients = p.ingredients.map((line) => {
+      requireThat(!seen.has(line.item_id) && (!line.id || previous.has(line.id)), "Повтор или чужой ингредиент");
+      seen.add(line.item_id);
+      return {...line,id:line.id || crypto.randomUUID(),recipe_id:id};
+    });
+    const kept = new Set(pack.ingredients.map((row) => row.id));
+    const removed = [...previous.keys()].filter((id) => !kept.has(id));
+    if (removed.length) removal = {entries:removed.map((id) => ({table:"ingredients",id}))};
+  }
+  const plan = planImport(s,pack,p.mode,{manual:true,removal});
+  requireThat(!plan.count.errors,plan.issues.join("\n"));
+  Object.assign(s,plan.next);
 });
 
 function planCatalogRemoval(state, request) {
@@ -14589,104 +14672,166 @@ function openCatalogItem(id, hero = "") {
     button("Удалить запись", () => openCatalogRemoval({entries:[{table:"items",id}]},() => catalogRecords("items",hero))),
     button("К списку предметов", () => catalogRecords("items", hero)));
 }
-function editCatalogRow(table, old = null) {
-  if (player) return;
-  const tradeRecipe = table === "tradeRecipes";
-  const columnsList = columns(table).filter((field) => field.name !== "extra" &&
-    !(tradeRecipe && field.name === "trade_product"));
-  const materials = tradeRecipe ? S.engine.items.filter((row) =>
-    ["Материалы", "Припасы"].includes(row.category) && !row.hidden && row.stackable !== false) : [];
-  let ingredients = tradeRecipe ? S.engine.ingredients.filter((row) => row.recipe_id === old?.id) : [];
+function editCatalogRow(table, old = null, options = {}) {
+  if (player || previewReadOnly || actor?.role !== "master") return;
+  const path = tables[table][1], recipe = path === "engine.recipes", item = path === "engine.items";
+  const existing = !!old && !options.copy;
+  const protectedFields = ["rules","original","properties","base_item_id","craft_properties","craft_slots","magic_slots"];
+  const columnsList = columns(table).filter(({name}) => name !== "extra" && !(table === "tradeRecipes" && name === "trade_product"))
+    .map((field,index) => ({...field,index}))
+    .filter(({name}) => !["image","icon","iconId","autoIconId","provenance","source"].includes(name) &&
+      !(item && (name === "original" || name === "rules" || old?.original && protectedFields.includes(name))));
+  const materials = recipe ? S.engine.items.filter((row) => !row.archived ||
+    S.engine.ingredients.some((line) => line.recipe_id === old?.id && line.item_id === row.id)) : [];
+  let ingredients = recipe ? S.engine.ingredients.filter((row) => row.recipe_id === (options.parent || old?.id))
+    .map((line) => options.copy ? {...line,id:""} : line) : [];
+  let picture = null;
+  const id = old?.id || crypto.randomUUID();
   const example = sampleRow(table);
-  form((old ? "Изменить запись" : "Новая запись") + " · " + tables[table][0],
-    columnsList.map((field, i) => {
-      const key = "catalogEdit" + i, name = field.name;
-      const schema = describeField(table, field, example);
-      const label = name + " · " + schema.purpose + (field.optional ? "" : " *");
-      const value = old?.[name];
-      if (schema.reference) {
-        const rows = records(S, schema.reference).map((row) => [row.id, catalogRowLabel(row) + " · " + row.id]);
-        return pick(label, key, [["", "Выберите запись"], ...rows], value || "");
-      }
-      if (field.type === "bool" || schema.allowed)
-        return pick(label, key, [["", "Не задано"], ...(schema.allowed || ["true", "false"]).map((x) => [x, x])],
-          value == null ? "" : String(value));
-      if (field.type === "json")
-        return area(label + " (JSON)", key, value == null ? "" : typeof value === "string" ? value : JSON.stringify(value));
-      if (["pos", "int", "signed", "num", "ratio"].includes(field.type))
-        return input(label, key, "number", value ?? "",
-          field.type === "num" || field.type === "ratio" ? 'step="any"' : 'step="1"');
-      return input(label, key, "text", value ?? "", name === "id" && old ? "readonly" : "");
-    }).join("") + (tradeRecipe ? '<h3>Ингредиенты</h3><div id="tradeIngredientRows"></div><div id="tradeIngredientTools" class="actions"></div>' : ""),
+  const arrayFields = {equipment:"items",locations:"nodes",factions:"factions",recipes:"recipes",craft_properties:"craftProperties"};
+  const structured = {
+    experiment:[["skill","Навык",Object.keys(skills)],["stat","Характеристика",Object.keys(stats)],
+      ["tool","Инструмент"],["dc","Сложность","number"]],
+    conditions:!columnsList.some((field) => field.name === "conditions") ? [] : [...conditionCatalogs.map(([key,table]) => [key,tables[table]?.[0] || "Задание",
+      records(S,table).map((row) => [row.id,catalogRowLabel(row)])]),
+      ["race","Народ"],["class","Класс"],["level","Минимальный уровень","number"],["rep","Репутация от","number"],
+      ["skill","Навык",Object.keys(skills)],["phase","Фаза",Object.entries(phases)]],
+  };
+  const fieldMarkup = columnsList.map((field) => {
+    const key = "catalogEdit" + field.index, name = field.name, schema = describeField(table,field,example || {});
+    const label = (fieldPurposes[name] || name) + (field.optional ? "" : " *");
+    const value = name === "id" ? id : old?.[name];
+    if (schema.reference)
+      return pick(label,key,[["","Выберите запись"],...records(S,schema.reference).map((row) => [row.id,catalogRowLabel(row)])],value ?? "");
+    if (item && name === "category")
+      return pick(label,key,[...new Set([...ITEM_TYPES,...(S.engine.categories || []),TRADE_CATEGORY,value].filter(Boolean))].map((x) => [x,x]),value || "Прочее");
+    if (field.type === "bool" || schema.allowed)
+      return pick(label,key,[["","Не задано"],...(schema.allowed || ["true","false"]).map((x) => [x,x])],value == null ? "" : String(value));
+    if (field.type === "json") {
+      if (arrayFields[name])
+        return '<label class="field">' + esc(label) + '<select id="'+key+'" multiple size="4">' +
+          records(S,arrayFields[name]).map((row) => '<option value="'+esc(row.id)+'"'+
+            (value?.includes?.(row.id) ? ' selected' : '')+'>'+esc(catalogRowLabel(row))+'</option>').join("") + '</select></label>';
+      if (structured[name])
+        return '<details><summary>'+esc(label)+'</summary>' + structured[name].map(([part,title,choices]) => {
+          const id = key + "-" + part;
+          if (Array.isArray(choices)) return pick(title,id,[["","Не задано"],...choices.map((v) => typeof v === "string" ? [v,v] : v)],value?.[part] ?? "");
+          return input(title,id,choices || "text",value?.[part] ?? "");
+        }).join("") + '</details>';
+      if (name === "tools") return area(label+" (по одному в строке)",key,Array.isArray(value) ? value.join("\n") : "");
+      return '<details><summary>'+esc(label)+'</summary>' + area(label+" (JSON)",key,
+        value == null ? "" : typeof value === "string" ? value : JSON.stringify(value)) + '</details>';
+    }
+    if (["pos","int","signed","num","ratio"].includes(field.type))
+      return input(label,key,"number",value ?? "",field.type === "num" || field.type === "ratio" ? 'step="any"' : 'step="1"');
+    if (["desc","description","body","summary","special"].includes(name)) return area(label,key,value ?? "");
+    return input(label,key,"text",value ?? "",name === "id" && existing ? "readonly" : "");
+  }).join("");
+  const icon = item || recipe || table === "professions";
+  const iconMarkup = (record) => item ? itemIcon(record) : recipe ? recipeIcon(record) : professionIcon(record);
+  form(existing ? "Редактирование записи" : "Новая запись",
+    (icon ? '<button type="button" id="catalogPicture" class="catalog-picture" aria-label="Выбрать иконку">' +
+      iconMarkup(old || {}) + '</button>' : "") +
+    (old?.original ? '<p class="muted">Книжная запись · характеристики доступны в авторской копии.</p>' : "") +
+    '<div class="workshop-fields">' + fieldMarkup + '</div>' +
+    (recipe ? '<h4>Ингредиенты</h4><div id="catalogIngredientRows"></div><div id="catalogIngredientTools" class="actions"></div>' : ""),
     async () => {
-      const next = old ? { ...old } : {};
-      for (const [i, field] of columnsList.entries()) next[field.name] = val("catalogEdit" + i);
-      if (tradeRecipe) await execute("tradeRecipeEdit", { recipe: next, ingredients: readIngredients() });
-      else await execute("import", { pack: { [table]: [next] }, mode: old ? "update" : "new" });
-      toast("Запись сохранена");
-    }, "Сохранить запись");
-  if (old) {
-    const remove = button("Удалить запись", () => openCatalogRemoval({entries:[{table,id:old.id}]},() => catalogRecords(table)));
+      const next = existing ? {} : {...old};
+      if (!existing && columns(table).some((column) => column.name === "source" && column.type === "json"))
+        next.source ??= {origin:"house"};
+      for (const field of columnsList) {
+        const el = $("catalogEdit"+field.index);
+        if (structured[field.name]) {
+          const data = {...old?.[field.name]};
+          for (const [part,,type] of structured[field.name]) {
+            const value = val("catalogEdit"+field.index+"-"+part);
+            if (value === "") delete data[part];
+            else data[part] = type === "number" ? Number(value) : value;
+          }
+          next[field.name] = Object.keys(data).length ? data : null;
+          continue;
+        }
+        const value = el.multiple ? [...el.selectedOptions].map((entry) => entry.value) :
+          field.name === "tools" ? el.value.split("\n").map((line) => line.trim()).filter(Boolean) : el.value;
+        next[field.name] = field.optional && value === "" ? null : value;
+      }
+      if (picture) Object.assign(next,{iconId:picture.iconId || null,image:picture.image || null});
+      if (recipe) ingredients = readIngredients();
+      if (options.state) Object.assign(options.state,{id:next.id,table});
+      await execute("catalogEdit",{table,rows:[next],mode:existing ? "update" : "new",...(recipe ? {ingredients} : {})});
+      if (options.state) options.state.copy = null;
+      toast("Запись сохранена","success");
+    },"Сохранить запись",options.host);
+  if (icon) $("catalogPicture").onclick = () => openIconPicker({
+    category:item ? itemIconCategory(old) : recipe ? "resources" : "professions",
+    current:picture || old || {}, onSave:(choice) => {
+      picture = choice;
+      $("catalogPicture").innerHTML = iconMarkup({...old,...choice,icon:undefined});
+    },
+  });
+  if (existing && !options.host) {
+    const remove = button("Удалить запись",() => openCatalogRemoval({entries:[{table,id}]},() => catalogRecords(table)));
     remove.type = "button";
     remove.className = "danger";
     $("engineForm").append(remove);
   }
-  if (!tradeRecipe) return;
+  if (!recipe) return;
   function readIngredients() {
-    return ingredients.map((_, i) => ({ item_id: val("tradeIngredient" + i), quantity: num("tradeAmount" + i) }));
+    return ingredients.map((line,i) => ({id:line.id || undefined,item_id:val("tradeIngredient"+i),quantity:num("tradeAmount"+i)}));
   }
-  function renderIngredients() {
-    const panel = $("tradeIngredientRows");
+  function drawIngredients() {
+    const panel = $("catalogIngredientRows");
     panel.replaceChildren();
-    if (!ingredients.length) panel.append("Добавьте хотя бы один ингредиент.");
-    ingredients.forEach((row, i) => {
-      const line = document.createElement("div");
-      line.className = "row trade-editor-row";
-      line.innerHTML = pick("Материал", "tradeIngredient" + i, pairs(materials), row.item_id) +
-        input("Количество", "tradeAmount" + i, "number", row.quantity, 'required min="1" step="1"');
-      const remove = button("Убрать", () => {
-        ingredients = readIngredients().filter((_, index) => index !== i);
-        renderIngredients();
-      });
+    ingredients.forEach((line,i) => {
+      const row = document.createElement("div");
+      row.className = "row trade-editor-row";
+      row.innerHTML = pick("Материал","tradeIngredient"+i,pairs(materials),line.item_id) +
+        input("Количество","tradeAmount"+i,"number",line.quantity,'required min="1" step="1"');
+      const remove = button("Убрать",() => { ingredients = readIngredients().filter((_,j) => i !== j); drawIngredients(); });
       remove.type = "button";
-      line.append(remove);
-      panel.append(line);
+      row.append(remove);
+      panel.append(row);
     });
   }
-  const add = button("Добавить ингредиент", () => {
-    ingredients = [...readIngredients(), { item_id: materials[0]?.id, quantity: 1 }];
-    renderIngredients();
+  const add = button("Добавить ингредиент",() => {
+    ingredients = [...readIngredients(),{item_id:materials[0]?.id,quantity:1}];
+    drawIngredients();
   });
   add.type = "button";
   add.disabled = !materials.length;
-  $("tradeIngredientTools").append(add);
-  renderIngredients();
+  $("catalogIngredientTools").append(add);
+  drawIngredients();
 }
 
-function contentWorkshop() {
+function contentWorkshop(host = null) {
   if (player) return;
   const registry = S.engine.contentPackages || [];
-  openModal("Пакеты контента", '<section class="engine-form"><div class="actions" id="packageTools"></div>' +
-    '<div id="installedContent"></div>' + input("Файл пакета JSON", "packageFile", "file", "", 'accept=".json,application/json"') +
+  const page = '<section class="engine-form"><div class="actions" id="packageTools"></div>' +
+    '<div id="installedContent"></div><details><summary>Примеры и стартовые пакеты</summary><div id="packageExamples" class="actions"></div></details>' + input("Файл пакета JSON", "packageFile", "file", "", 'accept=".json,application/json"') +
     area("JSON пакета", "packageRaw") + check("Заменить склад, спрос и бюджет рынка значениями из пакета", "resetPackageMarket", false) +
     '<div class="actions" id="packagePreview"></div><pre id="packageReport" role="status"></pre>' +
-    '<div class="actions" id="packageConfirm"></div></section>');
+    check("Заменить конфликтующие ручные правки","overwritePackageManual",false) +
+    '<div class="actions" id="packageConfirm"></div></section>';
+  if (host) host.innerHTML = page;
+  else openModal("Пакеты контента",page);
   $("packageTools").append(
     button("Скачать спецификацию для генерации контента", downloadContentSpecification),
     button("Скачать резерв перед удалением",downloadCatalogBackup),
     button("Шаблон пакета", () => downloadText("atlas-content-template.json", JSON.stringify(blankContentPackage(), null, 2))),
     button("Собрать пакет из справочников", buildContentPack),
-    button("Учебный пакет торговли", () => {
-      $("packageRaw").value = JSON.stringify(contentExamples.tradeLoop, null, 2); clearPreview();
-    }),
-    button("Книжная экипировка", () => {
-      $("packageRaw").value = JSON.stringify(contentExamples.bookEquipment, null, 2); clearPreview();
-    }),
     button("Скачать резерв перед последним импортом пакета", async () => {
       if (sharedGame) return sharedGame.downloadPackageBackup();
       const backup = await dbGet("pre-content-import");
       if (!backup) return toast("Резерв появится после первого импорта пакета");
       downloadText("atlas-before-package.json", JSON.stringify(backup, null, 2));
+    }),
+  );
+  $("packageExamples").append(
+    button("Учебный пакет торговли", () => {
+      $("packageRaw").value = JSON.stringify(contentExamples.tradeLoop, null, 2); clearPreview();
+    }),
+    button("Книжная экипировка", () => {
+      $("packageRaw").value = JSON.stringify(contentExamples.bookEquipment, null, 2); clearPreview();
     }),
   );
   const installed = $("installedContent");
@@ -14699,15 +14844,15 @@ function contentWorkshop() {
         (pack.archived ? " · архив" : "")) + '</p><div class="actions"></div>';
     const buttons = row.lastElementChild;
     buttons.append(button("Экспорт пакета", () => downloadText(pack.id + ".json", JSON.stringify(exportContentPack(S, pack.id), null, 2))));
-    const remove = button("Удалить пакет и записи", () => openCatalogRemoval({packageId:pack.id},contentWorkshop));
+    const remove = button("Удалить пакет и записи", () => openCatalogRemoval({packageId:pack.id},host ? () => {closeModal();render();} : contentWorkshop));
     remove.className = "danger";
     buttons.append(button("Удалить только регистрацию", () => openCatalogRemoval({
       packageId:pack.id,registrationOnly:true,
-    },contentWorkshop)),remove);
+    },host ? () => {closeModal();render();} : contentWorkshop)),remove);
     if (!pack.archived) buttons.append(button("Архивировать пакет", async () => {
       if (!confirm("Архивировать пакет? Записи и история кампании сохранятся.")) return;
       await execute("contentArchive", { id: pack.id });
-      contentWorkshop();
+      if (!host) contentWorkshop();
     }));
     installed.append(row);
   }
@@ -14715,7 +14860,7 @@ function contentWorkshop() {
     $("packageReport").textContent = "";
     $("packageConfirm").replaceChildren();
   }
-  $("packageRaw").oninput = $("resetPackageMarket").onchange = clearPreview;
+  $("packageRaw").oninput = $("resetPackageMarket").onchange = $("overwritePackageManual").onchange = clearPreview;
   $("packageFile").onchange = async (event) => {
     const file = event.target.files[0], field = $("packageRaw");
     if (file) {
@@ -14729,17 +14874,18 @@ function contentWorkshop() {
     clearPreview();
     try {
       const pack = JSON.parse(val("packageRaw")), resetMarket = $("resetPackageMarket").checked;
-      const plan = contentPlan(S, pack, { resetMarket });
+      const overwriteManual = $("overwritePackageManual").checked;
+      const plan = contentPlan(S, pack, {resetMarket,overwriteManual});
       const c = plan.count;
       const update = (S.engine.contentPackages || []).some((entry) => entry.id === pack.id);
       $("packageReport").textContent = pack.name + " · " + pack.version + "\n" +
         "Создание: " + c.created + " · обновление: " + c.updated + " · ошибки: " + c.errors + "\n" +
-        listImportChanges(plan.changes) + "\n" + plan.issues.join("\n");
+        listImportChanges(plan.changes) + "\n" + [...plan.issues,...plan.manualConflicts].join("\n");
       if (c.errors) return;
       const token = crypto.randomUUID();
       $("packageConfirm").append(button(update ? "Подтвердить обновление пакета" : "Установить пакет", async () => {
-        await execute("contentImport", { pack, resetMarket }, token);
-        contentWorkshop();
+        await execute("contentImport", {pack,resetMarket,overwriteManual}, token);
+        if (!host) contentWorkshop();
         toast("Пакет сохранён · " + pack.name);
       }), button("Отменить", clearPreview));
     } catch (error) {
@@ -16933,6 +17079,7 @@ function openIconPicker({
   onSave,
   allowUpload = true,
 }) {
+  allowUpload = allowUpload && !!onSave;
   const dialog = document.createElement("dialog");
   dialog.className = "atlas-icon-picker";
   dialog.setAttribute("aria-label", "Библиотека иконок");
@@ -16956,8 +17103,8 @@ function openIconPicker({
       ? '<div class="icon-upload"><label>Своя иконка<input id="iconUpload" type="file" accept="image/*"></label>' +
         '<button type="button" id="removeCustomIcon">Убрать свою</button></div>'
       : "") +
-    '<footer><button type="button" id="clearIconChoice">Использовать стандартную</button>' +
-    '<button type="button" class="primary" id="saveIconChoice">Применить</button></footer>';
+    (onSave ? '<footer><button type="button" id="clearIconChoice">Использовать стандартную</button>' +
+    '<button type="button" class="primary" id="saveIconChoice">Применить</button></footer>' : "");
   function preview() {
     const entry = icons.find((x) => x.id === selected);
     key("iconPreview").innerHTML = libraryIcon(
@@ -17029,7 +17176,7 @@ function openIconPicker({
     page++;
     showPage();
   };
-  key("clearIconChoice").onclick = () => {
+  if (onSave) key("clearIconChoice").onclick = () => {
     selected = "";
     showPage();
     preview();
@@ -17055,7 +17202,7 @@ function openIconPicker({
       preview();
     };
   }
-  key("saveIconChoice").onclick = () => {
+  if (onSave) key("saveIconChoice").onclick = () => {
     try {
       onSave({ iconId: selected, image });
       dialog.close();
@@ -17882,27 +18029,6 @@ function renderCompany() {
       </section>
     </div>
   </div>`;
-}
-
-function administrationSections() {
-  const adminLink = (label, action) => visualAction(label, action);
-  const blocks = [
-    ["Пользователи и герои", adminLink("Аккаунты и герои", "manageUsers()") +
-      adminLink("Создать пользователя", "createUserDialog()") + adminLink("Состав компании", "switchTab('company')") +
-      adminLink("Назначить NPC", "chooseCompanyNpc()") + adminLink("Обращения к спутникам", "companionRequestsPage()")],
-    ["Кампания и календарь", adminLink("Фазы и стоянка", "stayAdmin()") +
-      (!S.journey ? adminLink("Пропустить дни", "advanceTime()") : "") +
-      adminLink("Последствия сессии", "sessionEditor()") + adminLink("Журнал событий", "switchTab('journal')")],
-    ["Экономика и лагерь", adminLink("Экономика", "economyForm()") +
-      adminLink("Казна", "treasury()") + adminLink("Эффекты лагеря", "campControl()") +
-      adminLink("Обучение профессиям", "trainingModeForm()")],
-    ["Редактирование мира", adminLink("Карта", "switchTab('map')") + adminLink("Персонажи мира", "switchTab('people')") +
-      adminLink("Фракции", "switchTab('factions')") + adminLink("Хроники", "switchTab('worldbook')")],
-    ["Сохранения и история", '<div id="workshopFiles" class="actions"></div>' + adminLink("Журнал операций", "journalPanel()") +
-      adminLink("История изменений", "uxHistory()") + adminLink("Архив", "uxArchiveView()")],
-  ];
-  return '<div class="kit-workshop-layout">' + blocks.map(([title, actions]) =>
-    '<section class="kit-panel"><h3>' + title + '</h3><div class="actions">' + actions + '</div></section>').join("") + '</div>';
 }
 
 const companionSurfaces = {
@@ -22466,6 +22592,251 @@ function atlasActionFeedback(kind) {
   area.querySelector(".atlas-roll")?.classList.add("atlas-fresh-roll");
   area.querySelector(".atlas-gather-loot, .quest-reward-summary")?.classList.add("atlas-fresh-rewards");
   if (kind === "quest") area.querySelector(".quest-result-seal")?.classList.add("atlas-fresh-seal");
+}
+
+const workshopGroups = [
+  ["Кампания",[["overview","Обзор"],["calendar","Календарь"],["stays","Стоянки"],["heroes","Герои"],["accounts","Аккаунты"]]],
+  ["Контент",[
+    ["items","Предметы",["items","materials","magicItems","originalEquipment","tradeGoods","craftProperties"]],
+    ["recipes","Рецепты",["recipes","ingredients","tradeRecipes","enchantments"]],
+    ["professions","Профессии",["professions"]],
+    ["gathering","Добыча",["loot","regions","hunting","fishing","archaeology"]],
+    ["quests","Задания",["quests","errands","solutions","rewards","deliveries"]],
+    ["npc","NPC",["people"]],
+    ["camp","Лагерь",["campUpgrades","facilities","services"]],
+    ["economy","Экономика",["markets","tradeGoods"]],
+    ["maps","Карта",["nodes","routes","maps","mapPlacements","routeGeometries","regionBoundaries"]],
+    ["factions","Фракции",["factions","diplomacy"]],
+    ["chronicle","Хроники",["codex","news","achievements"]],
+  ]],
+  ["Оформление",[["icons","Библиотека иконок"],["images","Изображения"],["covers","Обложки"]]],
+  ["Система",[["packages","Пакеты контента"],["import","Импорт и экспорт"],
+    ["backups","Резервные копии"],["history","История и архив"],["tools","Дополнительные инструменты"]]],
+];
+const workshopSections = new Map(workshopGroups.flatMap(([,group]) => group.map(([key,...section]) => [key,section])));
+const workshopCatalogs = new Map();
+let workshopSection = "overview";
+function workshopActions(actions) {
+  return '<div class="actions">'+actions.map(([label,action]) => visualAction(label,action)).join("")+'</div>';
+}
+function renderWorkshopWorkspace() {
+  const main = $("main");
+  if (player || actor?.role !== "master" || previewReadOnly) {
+    main.innerHTML = emptyScene("Мастерская доступна мастеру кампании.");
+    return;
+  }
+  const [title, catalog] = workshopSections.get(workshopSection);
+  main.innerHTML = '<div class="screen visual-screen">' + sectionHeader("Мастерская","",'<div id="workshopFiles" class="actions"></div>') +
+    '<div class="workshop-workspace"><nav class="kit-panel workshop-nav" aria-label="Разделы Мастерской">' +
+    workshopGroups.map(([label,items]) => '<section><h3>'+esc(label)+'</h3><div>' +
+      items.map(([key,title]) => '<button type="button" data-workshop-section="'+key+'" aria-pressed="'+
+        (key === workshopSection)+'">'+esc(title)+'</button>').join("")+'</div></section>').join("") +
+    '</nav><section class="workshop-workarea"><h2>'+esc(title)+'</h2><div id="workshopWorkarea"></div></section></div></div>';
+  for (const button of main.querySelectorAll("[data-workshop-section]")) button.onclick = () => {
+    const scroll = button.closest("nav").scrollLeft;
+    parkCampaignFileControls();
+    workshopSection = button.dataset.workshopSection;
+    renderWorkshopWorkspace();
+    moveCampaignFileControls();
+    $("main").querySelector(".workshop-nav").scrollLeft = scroll;
+  };
+  const host = $("workshopWorkarea");
+  if (catalog) return renderWorkshopCatalog(host,catalog);
+  if (workshopSection === "packages") return contentWorkshop(host);
+  const pages = {
+    overview: '<div class="kit-panel"><h3>'+esc(S.company.name)+'</h3><p>'+
+      esc(dayLabel())+'</p></div>' +
+      workshopActions([["Мастерская данных","workshop()"],["Каталог предметов","catalogRecords('items')"],
+        ["Создать пользователя","createUserDialog()"]]),
+    calendar: workshopActions([["Фазы и стоянка","stayAdmin()"],...(!S.journey ? [["Пропустить дни","advanceTime()"]] : []),
+      ["Последствия сессии","sessionEditor()"],["Журнал событий","switchTab('journal')"]]),
+    stays: workshopActions([["Управление стоянкой","stayAdmin()"],["Экран стоянки","switchTab('stay')"]]),
+    heroes: workshopActions([["Состав компании","switchTab('company')"],["Карточка героя","switchTab('hero')"],
+      ["Назначить NPC","chooseCompanyNpc()"],["Обращения к спутникам","companionRequestsPage()"]]),
+    accounts: workshopActions([["Аккаунты и герои","manageUsers()"],["Создать пользователя","createUserDialog()"]]),
+    icons: workshopActions([["Открыть библиотеку иконок","openIconPicker({allowUpload:false})"],["Иконки навигации","editNavIcons()"]]),
+    images: workshopActions([["Иконки и изображения разделов","editNavIcons()"],["Изображения карты","switchTab('map')"],
+      ["Портреты героев","switchTab('hero')"]]),
+    covers: workshopActions([["Обложка главной","uxCover()"],["Обложка стоянки","editSectionCover('stay')"],
+      ["Обложка ремесла","editSectionCover('craft')"],["Обложка компании","editSectionCover('company')"]]),
+    import: '<div id="workshopInlineImport"></div>',
+    backups: workshopActions([
+      ["Скачать резерв перед удалением","downloadCatalogBackup()"],["Резерв импорта пакета","contentWorkshop()"]]),
+    history: workshopActions([["Журнал операций","journalPanel()"],["История изменений","uxHistory()"],["Архив","uxArchiveView()"]]),
+    tools: workshopActions([["Скачать демонстрационный пакет","downloadText('atlas-demo.json',JSON.stringify(demoPack,null,2))"],
+      ...(!S.engine.demo ? [["Добавить демонстрационный набор","commandForm('Добавить демонстрационный набор','<p>Добавить тестовые записи?</p>','demo',()=>({}),'Добавить')"]] : []),
+      ["Подобрать отсутствующие иконки","workshop('items')"]]),
+  };
+  host.innerHTML = pages[workshopSection] || "";
+  if (workshopSection === "import") workshop("regions",$("workshopInlineImport"));
+}
+function workshopCatalogDetails(table,row) {
+  if (!row) return "";
+  const key = catalogIdentity(table,row.id);
+  const owner = S.engine.contentPackages?.find((pack) => pack.records.some((r) => catalogIdentity(r.table,r.id) === key));
+  const links = columns(table).filter((f) => f.type.startsWith("@") && row[f.name]).map((f) => {
+    const target = records(S,f.type.slice(1)).find((entry) => entry.id === row[f.name]);
+    return (fieldPurposes[f.name] || f.name) + " · " + (target ? catalogRowLabel(target) : row[f.name]);
+  });
+  if (tables[table][1] === "engine.items") {
+    for (const r of S.engine.recipes.filter((r) => r.item_id === row.id ||
+      S.engine.ingredients.some((line) => line.recipe_id === r.id && line.item_id === row.id))) links.push("Рецепт · "+r.name);
+  }
+  const source = row.provenance || row.source;
+  return '<p class="muted">'+esc([row.id,owner ? owner.name+" · "+owner.version : "Запись кампании",
+    typeof source === "string" ? source : source?.book ? source.book+" · с. "+source.printed_page : source?.origin].filter(Boolean).join(" · "))+'</p>'+
+    (links.length ? '<details><summary>Связанные записи · '+links.length+'</summary><ul>'+
+      links.map((line) => '<li>'+esc(line)+'</li>').join("")+'</ul></details>' : "");
+}
+function renderWorkshopCatalog(host, groups) {
+  const state = workshopCatalogs.get(workshopSection) || {table:groups[0],id:"",query:"",filter:"",selected:new Set(),limit:50};
+  workshopCatalogs.set(workshopSection,state);
+  const table = state.table, all = records(S,table);
+  const isItem = tables[table][1] === "engine.items", isRecipe = tables[table][1] === "engine.recipes";
+  host.innerHTML = (groups.length > 1 ? pick("Справочник","workshopTable",groups.map((key) => [key,tables[key][0]]),table) : "") +
+    '<div class="workshop-split"><section class="kit-panel workshop-list"><div id="workshopCatalogActions" class="actions"></div>' +
+    input("Поиск по названию и ID","workshopQuery","search",state.query) +
+    pick("Состояние","workshopFilter",[["","Все записи"],["active","Действующие"],["archive","В архиве"]],state.filter) +
+    (isItem ? pick("Категория","workshopCategory",[["","Все категории"],...([...new Set(all.map((r) => r.category).filter(Boolean))].map((v) => [v,v]))],state.category || "") : "") +
+    '<div id="workshopCatalogList"></div></section><section class="kit-panel workshop-editor">' +
+    '<div id="workshopRecordActions" class="actions"></div><div id="workshopRecordDetails"></div><div id="workshopRecordEditor"></div></section></div>';
+  if ($("workshopTable")) $("workshopTable").onchange = () => {
+    Object.assign(state,{table:val("workshopTable"),id:"",query:"",category:"",limit:50,copy:null,creating:false});
+    state.selected.clear();
+    renderWorkshopCatalog(host,groups);
+  };
+  const actions = $("workshopCatalogActions");
+  const active = () => all.find((row) => row.id === state.id);
+  const entries = () => [...state.selected].map((id) => ({table,id}));
+  let shown = [];
+  const choose = button("Выбрать показанные",() => {
+    const clear = shown.every((id) => state.selected.has(id));
+    for (const id of shown) if (clear) state.selected.delete(id); else state.selected.add(id);
+    drawList();
+  });
+  const bulk = button("Изменить выбранные",() => workshopBulkEdit(table,state.selected));
+  const remove = button("Удалить выбранные",() => openCatalogRemoval({entries:entries()},() => { closeModal(); state.selected.clear(); render(); }));
+  remove.className = "danger";
+  actions.append(button("Новая запись",() => { state.id = ""; state.copy = null; state.creating = true; drawEditor(); }),choose,bulk,remove,
+    button("CSV / JSON",() => workshop(table)));
+  const contextual = {
+    professions:[["Описания профессий","professionEditor()"]],
+    quests:[["Доска заданий","switchTab('contracts')"]],
+    npc:[["Спутники и специалисты","chooseCompanyNpc()"]],
+    camp:[["Эффекты лагеря","campControl()"],["Экран лагеря","switchTab('camp')"]],
+    economy:[["Параметры экономики","economyForm()"],["Казна","treasury()"],["Обучение","trainingModeForm()"]],
+    maps:[["Открыть карту","switchTab('map')"]],
+    factions:[["Экран фракций","switchTab('factions')"]],
+    chronicle:[["Открыть хроники","switchTab('worldbook')"]],
+  };
+  if (contextual[workshopSection]) actions.insertAdjacentHTML("beforeend",workshopActions(contextual[workshopSection]));
+  function drawList() {
+    const list = $("workshopCatalogList");
+    const query = state.query.trim().toLowerCase();
+    const rows = all.filter((r) => (!state.filter || !!r.archived === (state.filter === "archive")) &&
+      (!isItem || !state.category || state.category === r.category) &&
+      (catalogRowLabel(r)+" "+r.id).toLowerCase().includes(query));
+    const visible = rows.slice(0,state.limit);
+    shown = visible.map((row) => row.id);
+    list.replaceChildren();
+    choose.disabled = !shown.length;
+    choose.textContent = shown.length && shown.every((id) => state.selected.has(id)) ? "Снять выделение с показанных" : "Выбрать показанные";
+    bulk.disabled = remove.disabled = !state.selected.size;
+    bulk.textContent = "Изменить выбранные" + (state.selected.size ? " · "+state.selected.size : "");
+    for (const row of visible) {
+      const article = document.createElement("div"), check = document.createElement("input");
+      article.className = "catalog-select-row";
+      check.type = "checkbox";
+      check.checked = state.selected.has(row.id);
+      check.setAttribute("aria-label","Выбрать "+catalogRowLabel(row));
+      check.onchange = () => {
+        if (check.checked) state.selected.add(row.id); else state.selected.delete(row.id);
+        choose.textContent = shown.every((id) => state.selected.has(id)) ? "Снять выделение с показанных" : "Выбрать показанные";
+        bulk.disabled = remove.disabled = !state.selected.size;
+        bulk.textContent = "Изменить выбранные" + (state.selected.size ? " · "+state.selected.size : "");
+      };
+      const open = button(catalogRowLabel(row)+(row.archived ? " · архив" : ""),() => {
+        state.id = row.id;
+        state.copy = null;
+        state.creating = false;
+        drawEditor();
+        for (const el of list.querySelectorAll("button[data-record]")) el.setAttribute("aria-pressed",String(el.dataset.record === row.id));
+        if (matchMedia("(max-width: 720px)").matches) $("workshopRecordEditor").scrollIntoView({block:"start"});
+      });
+      open.className = "kit-listrow";
+      open.dataset.record = row.id;
+      open.setAttribute("aria-pressed",String(state.id === row.id));
+      if (isItem || isRecipe) open.insertAdjacentHTML("afterbegin",isItem ? itemIcon(row) : recipeIcon(row));
+      article.append(check,open);
+      list.append(article);
+    }
+    if (!rows.length) list.innerHTML = emptyScene("По этим фильтрам записей нет.");
+    if (rows.length > state.limit) list.append(button("Показать ещё",() => { state.limit += 50; drawList(); }));
+  }
+  function drawEditor() {
+    const row = active(), editor = $("workshopRecordEditor"), bar = $("workshopRecordActions");
+    bar.replaceChildren();
+    $("workshopRecordDetails").innerHTML = workshopCatalogDetails(table,row);
+    if (row) {
+      bar.append(
+        button(row.original ? "Создать авторскую копию" : "Дублировать",() => {
+          state.copy = workshopCopy(row);
+          state.parent = row.id;
+          state.id = "";
+          drawEditor();
+          drawList();
+        }),
+        button(row.archived ? "Вернуть из архива" : "Архивировать",() =>
+          execute("catalogEdit",{table,mode:"update",rows:[{id:row.id,archived:!row.archived}]})),
+        button("Удалить запись",() => openCatalogRemoval({entries:[{table,id:row.id}]},() => {closeModal();render();})),
+      );
+    }
+    if (!row && !state.copy && !state.creating) {
+      editor.innerHTML = emptyScene("Выберите запись в списке или создайте новую.");
+      return;
+    }
+    editCatalogRow(state.copy?.base_item_id && table === "originalEquipment" ? "items" : table,row || state.copy,
+      {host:editor,state,copy:!row && !!state.copy,parent:!row && state.copy && state.parent});
+  }
+  $("workshopQuery").oninput = () => { state.query = val("workshopQuery"); state.limit = 50; drawList(); };
+  $("workshopFilter").onchange = () => { state.filter = val("workshopFilter"); drawList(); };
+  if ($("workshopCategory")) $("workshopCategory").onchange = () => { state.category = val("workshopCategory"); drawList(); };
+  drawList();
+  drawEditor();
+}
+function workshopCopy(row) {
+  const copy = {...contentDefinitionForCopy(row),id:crypto.randomUUID()};
+  if (copy.name) copy.name += " · копия";
+  if (copy.title) copy.title += " · копия";
+  if (row.original) Object.assign(copy,{original:false,base_item_id:row.id,stackable:false,source:{origin:"house"}});
+  return copy;
+}
+function contentDefinitionForCopy(row) {
+  const copy = {...row};
+  for (const key of ["archived","rewardReceipt","rewardRevealed","grants","earned","earnedDate","history","participation","charter"])
+    delete copy[key];
+  if (copy.status) copy.status = "available";
+  if (typeof copy.image === "string" && copy.image.startsWith(atlasStorageReference)) delete copy.image;
+  return copy;
+}
+function workshopBulkEdit(table,selected) {
+  const fields = columns(table), field = (name) => fields.some((f) => f.name === name);
+  form("Изменить выбранные записи",
+    '<p>Выбрано записей · '+selected.size+'</p>'+
+    (field("category") ? input("Категория","bulkCategory") : "")+
+    (field("value_gp") ? input("Цена за единицу","bulkPrice","number","",'min="0" step="any"') : "")+
+    (field("quality") ? pick("Редкость","bulkQuality",[["","Без изменений"],...ITEM_QUAL.map(([v,l]) => [v,l])],"") : "")+
+    (field("hidden") ? pick("Видимость","bulkVisibility",[["","Без изменений"],["false","Видимо"],["true","Скрыто"]],"") : "")+
+    pick("Архив","bulkArchive",[["","Без изменений"],["true","В архив"],["false","Из архива"]],""),async () => {
+      const patch = {};
+      for (const [key,id] of [["category","bulkCategory"],["value_gp","bulkPrice"],["quality","bulkQuality"],["hidden","bulkVisibility"],["archived","bulkArchive"]])
+        if ($(id)?.value !== "" && $(id)) patch[key] = ["hidden","archived"].includes(key) ? val(id)==="true" : val(id);
+      requireThat(Object.keys(patch).length,"Выберите свойство для изменения");
+      await execute("catalogEdit",{table,mode:"update",rows:[...selected].map((id) => ({id,...patch}))});
+      selected.clear();
+      render();
+      toast("Изменения сохранены","success");
+    });
 }
 
 if (atlasOnlineMode()) bootOnline();

@@ -1,10 +1,12 @@
 # Install a linked package through the data workshop and use its economy with a real player account.
 tab('workshop')
+page.locator('[data-workshop-section=import]').click()
 with page.expect_download() as dl:
     btn('Скачать спецификацию для генерации контента')
 spec=json.loads(Path(dl.value.path()).read_text())
 assert spec['csvBOM'] and 'rep_bonuses' in {field['name'] for field in spec['tables']['markets']['fields']}
 assert spec['contentPackage']['example']['id']=='demo.trade-loop'
+page.locator('[data-workshop-section=overview]').click()
 btn('Пакеты контента')
 btn('Книжная экипировка')
 btn('Проверить пакет')
@@ -114,7 +116,7 @@ wait_for_db(page,"async()=>!!(await dbGet())?.engine.facilityTiers?.Оружей
 
 # A master can also author a new trade recipe and its material lines directly.
 tab('workshop')
-btn('Мастерская данных')
+page.locator('[data-workshop-section=import]').click()
 page.locator('#tableKey').select_option('tradeRecipes')
 btn('Редактор записей')
 btn('Новая запись')
@@ -131,3 +133,5 @@ submit()
 assert page.evaluate("S.engine.recipes.some(x=>x.id==='recipe.demo.trade.editor'&&x.trade_product)")
 assert page.evaluate("S.engine.ingredients.some(x=>x.recipe_id==='recipe.demo.trade.editor')")
 wait_for_db(page,"async()=>(await dbGet())?.engine.recipes.some(x=>x.id==='recipe.demo.trade.editor')")
+
+page.locator('[data-workshop-section=overview]').click()

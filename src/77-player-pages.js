@@ -219,24 +219,3 @@ function renderCompany() {
     </div>
   </div>`;
 }
-
-function administrationSections() {
-  const adminLink = (label, action) => visualAction(label, action);
-  const blocks = [
-    ["Пользователи и герои", adminLink("Аккаунты и герои", "manageUsers()") +
-      adminLink("Создать пользователя", "createUserDialog()") + adminLink("Состав компании", "switchTab('company')") +
-      adminLink("Назначить NPC", "chooseCompanyNpc()") + adminLink("Обращения к спутникам", "companionRequestsPage()")],
-    ["Кампания и календарь", adminLink("Фазы и стоянка", "stayAdmin()") +
-      (!S.journey ? adminLink("Пропустить дни", "advanceTime()") : "") +
-      adminLink("Последствия сессии", "sessionEditor()") + adminLink("Журнал событий", "switchTab('journal')")],
-    ["Экономика и лагерь", adminLink("Экономика", "economyForm()") +
-      adminLink("Казна", "treasury()") + adminLink("Эффекты лагеря", "campControl()") +
-      adminLink("Обучение профессиям", "trainingModeForm()")],
-    ["Редактирование мира", adminLink("Карта", "switchTab('map')") + adminLink("Персонажи мира", "switchTab('people')") +
-      adminLink("Фракции", "switchTab('factions')") + adminLink("Хроники", "switchTab('worldbook')")],
-    ["Сохранения и история", '<div id="workshopFiles" class="actions"></div>' + adminLink("Журнал операций", "journalPanel()") +
-      adminLink("История изменений", "uxHistory()") + adminLink("Архив", "uxArchiveView()")],
-  ];
-  return '<div class="kit-workshop-layout">' + blocks.map(([title, actions]) =>
-    '<section class="kit-panel"><h3>' + title + '</h3><div class="actions">' + actions + '</div></section>').join("") + '</div>';
-}

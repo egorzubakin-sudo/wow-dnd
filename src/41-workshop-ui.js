@@ -287,11 +287,9 @@ function missingIconsButton(refresh) {
     toast("Подобрано иконок · " + (count-items().length));
   });
 }
-function workshop(initialTable = "regions") {
-  if (actor.role !== "master") return;
-  openModal(
-    "Мастерская данных",
-    '<section class="engine-form">' +
+function workshop(initialTable = "regions", host = null) {
+  if (actor?.role !== "master" || player || previewReadOnly) return;
+  const body = '<section class="engine-form">' +
       pick(
         "Справочник",
         "tableKey",
@@ -321,8 +319,9 @@ function workshop(initialTable = "regions") {
       ) +
       input("Файл CSV / JSON", "tableFile", "file") +
       area("Данные для проверки", "tableRaw") +
-      '<div id="verifyTools" class="actions"></div><pre id="importReport" role="status"></pre><div id="applyTools" class="actions"></div></section>',
-  );
+       '<div id="verifyTools" class="actions"></div><pre id="importReport" role="status"></pre><div id="applyTools" class="actions"></div></section>';
+  if (host) host.innerHTML = body;
+  else openModal("Мастерская данных",body);
   const key = () => val("tableKey");
   const write = (name, rows) => {
     const k = key();

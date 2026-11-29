@@ -152,6 +152,8 @@ function validateBackup(raw) {
     requireThat(Array.isArray(pack.records), "Неверный реестр контента");
     for (const row of pack.records) {
       requireThat(Object.hasOwn(tables, row.table) && validId(row.id), "Неверная запись реестра контента");
+      requireThat(row.manual == null || Array.isArray(row.manual) && row.manual.every(validId),
+        "Некорректные отметки правок контента");
       const key = catalogIdentity(row.table, row.id);
       requireThat(!packageKeys.has(key), "Запись указана в нескольких пакетах");
       packageKeys.add(key);

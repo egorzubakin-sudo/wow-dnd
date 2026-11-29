@@ -36,7 +36,7 @@ function tradePrices(s, row) {
 function localMarket(s, actor) {
   const stay = currentStay(s), place = s.nodes.find((node) => node.id === stay?.location);
   if (!place || s.journey || s.engine.phase !== "stay" || (actor?.role !== "master" && place.visibility === "hidden")) return [];
-  return (s.engine.markets || []).filter((row) => row.node_id === stay.location &&
+  return (s.engine.markets || []).filter((row) => row.node_id === stay.location && !row.archived &&
     (actor?.role === "master" || !row.faction_id || s.factions.some((f) => f.id === row.faction_id && !f.hidden)));
 }
 register("tradeDeal", "hero", (s, p, actor) => {
@@ -141,9 +141,10 @@ register("facilityTier", "master", (s, p) => {
 });
 function localServices(s, service) {
   const stay = currentStay(s);
-  return (s.engine.localServices || []).filter((row) => row.node_id === stay?.location && row.service === service && !row.hidden);
+  return (s.engine.localServices || []).filter((row) => row.node_id === stay?.location && row.service === service && !row.hidden && !row.archived);
 }
 function trainingOffer(s, profession, rank, withCompanion = false) {
+  if (s.engine.professions?.some((row) => row.id === profession && row.archived)) return null;
   const stay = currentStay(s), mentors = localServices(s, "Наставник");
   const found = mentors.find((row) => row.profession_id === profession) || mentors.find((row) => !row.profession_id);
   if (!stay || (!withCompanion && !found && !stay.services?.includes("Наставник"))) return null;

@@ -135,15 +135,14 @@ async function makeAccount(nick, pass, name, role, heroes, travel = false) {
   await accountStore("readwrite", (store) => store.add(a));
   accounts.push(a);
 }
-function form(title, body, fn, label = "Сохранить") {
-  openModal(
-    title,
-    '<form class="engine-form" id="engineForm">' +
-      body +
-      controls(label) +
-      '<p role="alert" id="engineError"></p></form>',
-  );
-  $("engineForm").onsubmit = async (e) => {
+function form(title, body, fn, label = "Сохранить", host = null) {
+  const formId = host ? "inlineEngineForm" : "engineForm", errorId = host ? "inlineEngineError" : "engineError";
+  const html = '<form class="engine-form" id="'+formId+'">' + body +
+    (host ? '<button type="submit" class="primary">' + esc(label) + '</button>' : controls(label)) +
+    '<p role="alert" id="'+errorId+'"></p></form>';
+  if (host) host.innerHTML = '<h3>' + esc(title) + '</h3>' + html;
+  else openModal(title,html);
+  $(formId).onsubmit = async (e) => {
     e.preventDefault();
     const b = e.submitter || e.currentTarget.querySelector('button[type="submit"]');
     if (b.disabled) return;
@@ -151,9 +150,9 @@ function form(title, body, fn, label = "Сохранить") {
     b.setAttribute("aria-busy","true");
     try {
       await fn();
-      if (b.isConnected) closeModal();
+      if (b.isConnected && !host) closeModal();
     } catch (err) {
-      if ($("engineError")) $("engineError").textContent = err.message;
+      if ($(errorId)) $(errorId).textContent = err.message;
       else toast(err.message,"error");
     } finally {
       b.disabled = false;

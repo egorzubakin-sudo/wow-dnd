@@ -12,7 +12,7 @@ const ctx = vm.createContext({
   bookEquipmentFixture: JSON.parse(readFileSync("content/core/book-equipment.json", "utf8")),
 });
 for (const f of readdirSync("src")
-  .filter((f) => f.includes("-domain") || ["01-core.js", "45-validation.js"].includes(f))
+  .filter((f) => f.includes("-domain") || ["01-core.js", "45-validation.js", "81-online-backup.js"].includes(f))
   .sort())
   vm.runInContext(
     readFileSync("src/" + f, "utf8")

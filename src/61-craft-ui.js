@@ -876,42 +876,5 @@ function trainingDialog(hero, profession, companion = null, terms = "") {
     "train", () => ({ hero, profession, companion }));
 }
 function renderWorkshop() {
-  if (player) {
-    $("main").innerHTML =
-      '<div class="screen"><p>Мастерская доступна мастеру кампании.</p></div>';
-    return;
-  }
-  $("main").innerHTML =
-    '<div class="screen visual-screen">' + sectionHeader("Мастерская", "Справочники, шаблоны и импорт кампании.") +
-    '<div class="kit-workshop-layout"><section class="kit-panel"><h3>Справочники</h3><p>Скачайте шаблоны, проверьте таблицы и подтвердите импорт.</p><div class="actions" id="workshopLinks"></div></section>' +
-    '<section class="kit-panel"><h3>Демонстрационные данные</h3><p>Три региона, ресурсы, рецепты, занятия и местные поручения. Добавляются по подтверждению мастера.</p><div class="actions" id="demoLinks"></div></section></div></div>';
-  $("main").firstElementChild.insertAdjacentHTML("beforeend", administrationSections());
-  $("workshopLinks").append(
-    button("Каталог предметов", () => catalogRecords("items")),
-    button("Мастерская данных", () => workshop()),
-    button("Пакеты контента", contentWorkshop),
-    button("Скачать спецификацию для генерации контента", downloadContentSpecification),
-    button("Редактор профессий", professionEditor),
-  );
-  $("demoLinks").append(
-    button("Скачать демонстрационный пакет", () =>
-      downloadText("atlas-demo.json", JSON.stringify(demoPack, null, 2)),
-    ),
-  );
-  if (!S.engine.demo)
-    $("demoLinks").append(
-      button("Добавить демонстрационный набор", () =>
-        commandForm(
-          "Добавить демонстрационный набор",
-          "<p>Добавить тестовые данные отдельными записями в текущую кампанию?</p>",
-          "demo",
-          () => ({}),
-          "Добавить",
-        ),
-      ),
-    );
-  else
-    $("demoLinks").append(
-      document.createTextNode("Демонстрационные данные добавлены."),
-    );
+  renderWorkshopWorkspace();
 }

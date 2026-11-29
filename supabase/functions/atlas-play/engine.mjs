@@ -2378,7 +2378,7 @@ function learnedProfession(profile, id) {
 function eligibleProfession(s, h, id) {
   const p = byId(economy(s).professions, id);
   return (
-    learnedProfession(h, id) &&
+    !p.archived && learnedProfession(h, id) &&
     (!p.skill || !!h.skills[p.skill]) &&
     (!p.tools?.length || p.tools.some((t) => h.tools.includes(t)))
   );
@@ -3837,7 +3837,10 @@ function planImport(s, pack, mode, options = {}) {
     rows.forEach((row, i) =>
       check(
         () => {
-          const v = rowFrom(k, row, next.engine.categories);
+          const match = options.manual && records(next,k).find((entry) => entry.id === row.id);
+          const input = match ? {...match,...row} : row;
+          if (match && input.image === match.image && catalogImageRef(match)) delete input.image;
+          const v = rowFrom(k,input,next.engine.categories);
           requireThat(!seen.has(v.id), "Повтор ID");
           seen.add(v.id);
           const dest =
@@ -3856,12 +3859,38 @@ function planImport(s, pack, mode, options = {}) {
               changes.push({ table: k, id: v.id, change: "skip" });
               return;
             }
+            const editorial = options.manual ? Object.fromEntries(
+              ["visibility","status","repPoints","stock","demand","budget"]
+                .filter((field) => Object.hasOwn(row,field) && columns(k).some((entry) => entry.name === field))
+                .map((field) => [field,v[field]])) : {};
             preserveRuntimeFields(k, old, v, options.resetMarket === true);
+            if (options.manual) {
+              Object.assign(v,editorial);
+              requireThat(!next.settings?.mapLocked || ![...mapTables,"nodes","routes","regions"].includes(k),
+                "Редактирование карты заперто");
+              const fields = columns(k);
+              if (Object.hasOwn(row,"archived")) {
+                requireThat(typeof row.archived === "boolean", "Проверьте состояние архива");
+                v.archived = row.archived;
+              }
+              for (const field of ["source","provenance"]) delete v[field];
+              if (old.original) for (const field of ["rules","original","properties","base_item_id","craft_properties","craft_slots","magic_slots"])
+                requireThat(!Object.hasOwn(row,field) || sameCatalogValue(row[field],old[field]),
+                  "Книжные характеристики можно менять только в авторской копии");
+              for (const field of fields)
+                if (field.optional && Object.hasOwn(row,field.name) && row[field.name] == null &&
+                    !["source","provenance"].includes(field.name)) v[field.name] = undefined;
+              markCatalogOverrides(next,k,old,v);
+            } else if (options.packageUpdate) {
+              filterCatalogOverrides(options.packageUpdate,k,old,v);
+            }
             Object.assign(old, v);
             if (target === next.engine.items) assignItemIcon(old,true);
             count.updated++;
             changes.push({ table: k, id: v.id, change: "update" });
           } else {
+            if (options.manual) requireThat(!next.settings?.mapLocked || ![...mapTables,"nodes","routes","regions"].includes(k),
+              "Редактирование карты заперто");
             if (target === next.engine.items) assignItemIcon(v);
             dest.push(v);
             count.created++;
@@ -3944,8 +3973,15 @@ function planImport(s, pack, mode, options = {}) {
     if (q?.type === "delivery") check(() => { throw Error("Поставки настраиваются отдельно"); },row.name);
     checkConditions(row);
   }
-  for (const r of next.engine.recipes)
+  const editedRecipes = new Set(options.manual ?
+    Object.entries(pack).filter(([table]) => tables[table][1] === "engine.recipes").flatMap(([,rows]) => rows.map((row) => row.id)) : []);
+  for (const r of next.engine.recipes) {
     for (const id of r.locations || []) reference(id, ids.nodes, r.name);
+    if (editedRecipes.has(r.id)) {
+      for (const id of r.equipment || []) reference(id,ids.items,r.name);
+      checkConditions(r);
+    }
+  }
   for (const r of next.engine.regions)
     for (const id of r.factions || []) reference(id, ids.factions, r.name);
   for (const j of next.engine.projects.filter((j) => j.status === "active")) {
@@ -4052,7 +4088,7 @@ register("campSettings", "master", (s, p) => {
 });
 function campEffect(s, r) {
   return (
-    (s.company.talents[r.service] && (s.engine.campEffects?.[r.service] || s.engine.campUpgrades?.find((row) => row.service === r.service))) || {}
+    (s.company.talents[r.service] && (s.engine.campEffects?.[r.service] || s.engine.campUpgrades?.find((row) => row.service === r.service && !row.archived))) || {}
   );
 }
 register("staffWork", "master", (s, p) => {
@@ -4379,7 +4415,7 @@ register("customCategory", "master", (s, p) => {
 });
 
 function activeEffects(s) {
-  const effects = Object.fromEntries((s.engine.campUpgrades || []).map((row) => [row.service, row]));
+  const effects = Object.fromEntries((s.engine.campUpgrades || []).filter((row) => !row.archived).map((row) => [row.service, row]));
   return Object.entries({ ...effects, ...s.engine.campEffects })
     .filter(([name]) => s.company.talents[name])
     .map(([, value]) => value);
@@ -4618,7 +4654,7 @@ function tradePrices(s, row) {
 function localMarket(s, actor) {
   const stay = currentStay(s), place = s.nodes.find((node) => node.id === stay?.location);
   if (!place || s.journey || s.engine.phase !== "stay" || (actor?.role !== "master" && place.visibility === "hidden")) return [];
-  return (s.engine.markets || []).filter((row) => row.node_id === stay.location &&
+  return (s.engine.markets || []).filter((row) => row.node_id === stay.location && !row.archived &&
     (actor?.role === "master" || !row.faction_id || s.factions.some((f) => f.id === row.faction_id && !f.hidden)));
 }
 register("tradeDeal", "hero", (s, p, actor) => {
@@ -4723,9 +4759,10 @@ register("facilityTier", "master", (s, p) => {
 });
 function localServices(s, service) {
   const stay = currentStay(s);
-  return (s.engine.localServices || []).filter((row) => row.node_id === stay?.location && row.service === service && !row.hidden);
+  return (s.engine.localServices || []).filter((row) => row.node_id === stay?.location && row.service === service && !row.hidden && !row.archived);
 }
 function trainingOffer(s, profession, rank, withCompanion = false) {
+  if (s.engine.professions?.some((row) => row.id === profession && row.archived)) return null;
   const stay = currentStay(s), mentors = localServices(s, "Наставник");
   const found = mentors.find((row) => row.profession_id === profession) || mentors.find((row) => !row.profession_id);
   if (!stay || (!withCompanion && !found && !stay.services?.includes("Наставник"))) return null;
@@ -4865,6 +4902,33 @@ function catalogIdentity(table, id) {
   requireThat(Object.hasOwn(tables, table), "Неизвестный справочник " + table);
   return tables[table][1] + " / " + id;
 }
+function sameCatalogValue(a,b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object" || Array.isArray(a) !== Array.isArray(b)) return false;
+  return Object.keys(a).length === Object.keys(b).length &&
+    Object.keys(a).every((key) => Object.hasOwn(b,key) && sameCatalogValue(a[key],b[key]));
+}
+function markCatalogOverrides(s,table,old,patch) {
+  const identity = catalogIdentity(table,old.id);
+  const registration = s.engine.contentPackages?.flatMap((pack) => pack.records)
+    .find((row) => catalogIdentity(row.table,row.id) === identity);
+  if (!registration) return;
+  const changed = Object.keys(patch).filter((key) => !["id","stock","demand","budget","autoIconId"].includes(key) &&
+    !sameCatalogValue(old[key],patch[key]));
+  if (changed.length) registration.manual = [...new Set([...(registration.manual || []),...changed])];
+}
+function filterCatalogOverrides(options,table,old,incoming) {
+  const registration = options.members.get(catalogIdentity(table,old.id));
+  if (!registration?.manual?.length) return;
+  registration.manual = registration.manual.filter((field) => {
+    if (!Object.hasOwn(incoming,field)) return true;
+    if (sameCatalogValue(incoming[field],old[field])) return false;
+    options.conflicts.push(table + " / " + old.id + " · " + field +
+      (options.overwrite ? " · будет заменено" : " · сохранена правка мастера"));
+    if (!options.overwrite) delete incoming[field];
+    return !options.overwrite;
+  });
+}
 function preserveRuntimeFields(table, old, incoming, resetMarket = false) {
   const path = tables[table][1];
   const runtime = {
@@ -4945,8 +5009,8 @@ function contentPlan(s, pack, options = {}) {
     }
   }
   requireThat(included.size, "Пакет пуст");
-  const combined = new Map((previous?.records || []).map((row) => [catalogIdentity(row.table, row.id), row]));
-  for (const [key, row] of included) combined.set(key, row);
+  const combined = new Map((previous?.records || []).map((row) => [catalogIdentity(row.table, row.id), structuredClone(row)]));
+  for (const [key, row] of included) combined.set(key, {...combined.get(key),...row});
   const entry = { ...metadata, records: [...combined.values()] };
   const packages = [...registry.filter((x) => x.id !== pack.id), entry];
   checkPackageGraph(packages);
@@ -4967,7 +5031,9 @@ function contentPlan(s, pack, options = {}) {
       }
     }
   }
-  const plan = planImport(s, data, "update", options);
+  const conflicts = [];
+  const plan = planImport(s, data, "update", {...options,packageUpdate:{members:combined,conflicts,overwrite:options.overwriteManual === true}});
+  plan.manualConflicts = conflicts;
   plan.issues.push(...issues);
   plan.count.errors += issues.length;
   plan.changes = changes;
@@ -4985,7 +5051,7 @@ function exportContentPack(s, id) {
   return pack;
 }
 register("contentImport", "master", (s, p) => {
-  const plan = contentPlan(s, p.pack, { resetMarket: p.resetMarket === true });
+  const plan = contentPlan(s, p.pack, { resetMarket: p.resetMarket === true, overwriteManual:p.overwriteManual === true });
   requireThat(!plan.count.errors, plan.issues.join("\n"));
   Object.assign(s, plan.next);
 });
@@ -4994,6 +5060,37 @@ register("contentArchive", "master", (s, p) => {
   requireThat(!pack.archived, "Пакет уже архивирован");
   pack.archived = true;
   checkPackageGraph(s.engine.contentPackages);
+});
+
+register("catalogEdit","master",(s,p) => {
+  requireThat(Object.hasOwn(tables,p.table) && Array.isArray(p.rows) && p.rows.length &&
+    ["new","update"].includes(p.mode), "Проверьте изменения справочника");
+  if (p.mode === "new") requireThat(p.rows.every((row) => !row.original),
+    "Книжные записи добавляются из справочного пакета");
+  if (p.mode === "update") {
+    const ids = new Set(records(s,p.table).map((row) => row.id));
+    requireThat(p.rows.every((row) => ids.has(row.id)), "Запись уже отсутствует");
+  }
+  const pack = {[p.table]:p.rows};
+  let removal;
+  if (p.ingredients != null) {
+    requireThat(tables[p.table][1] === "engine.recipes" && p.rows.length === 1 &&
+      Array.isArray(p.ingredients) && p.ingredients.length <= 100, "Проверьте ингредиенты");
+    const id = p.rows[0].id, all = s.engine.ingredients || [];
+    const previous = new Map(all.filter((row) => row.recipe_id === id).map((row) => [row.id,row]));
+    const seen = new Set();
+    pack.ingredients = p.ingredients.map((line) => {
+      requireThat(!seen.has(line.item_id) && (!line.id || previous.has(line.id)), "Повтор или чужой ингредиент");
+      seen.add(line.item_id);
+      return {...line,id:line.id || crypto.randomUUID(),recipe_id:id};
+    });
+    const kept = new Set(pack.ingredients.map((row) => row.id));
+    const removed = [...previous.keys()].filter((id) => !kept.has(id));
+    if (removed.length) removal = {entries:removed.map((id) => ({table:"ingredients",id}))};
+  }
+  const plan = planImport(s,pack,p.mode,{manual:true,removal});
+  requireThat(!plan.count.errors,plan.issues.join("\n"));
+  Object.assign(s,plan.next);
 });
 
 function planCatalogRemoval(state, request) {
@@ -5465,6 +5562,8 @@ function validateBackup(raw) {
     requireThat(Array.isArray(pack.records), "Неверный реестр контента");
     for (const row of pack.records) {
       requireThat(Object.hasOwn(tables, row.table) && validId(row.id), "Неверная запись реестра контента");
+      requireThat(row.manual == null || Array.isArray(row.manual) && row.manual.every(validId),
+        "Некорректные отметки правок контента");
       const key = catalogIdentity(row.table, row.id);
       requireThat(!packageKeys.has(key), "Запись указана в нескольких пакетах");
       packageKeys.add(key);

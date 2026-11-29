@@ -62,7 +62,7 @@ register("campSettings", "master", (s, p) => {
 });
 function campEffect(s, r) {
   return (
-    (s.company.talents[r.service] && (s.engine.campEffects?.[r.service] || s.engine.campUpgrades?.find((row) => row.service === r.service))) || {}
+    (s.company.talents[r.service] && (s.engine.campEffects?.[r.service] || s.engine.campUpgrades?.find((row) => row.service === r.service && !row.archived))) || {}
   );
 }
 register("staffWork", "master", (s, p) => {
@@ -389,7 +389,7 @@ register("customCategory", "master", (s, p) => {
 });
 
 function activeEffects(s) {
-  const effects = Object.fromEntries((s.engine.campUpgrades || []).map((row) => [row.service, row]));
+  const effects = Object.fromEntries((s.engine.campUpgrades || []).filter((row) => !row.archived).map((row) => [row.service, row]));
   return Object.entries({ ...effects, ...s.engine.campEffects })
     .filter(([name]) => s.company.talents[name])
     .map(([, value]) => value);

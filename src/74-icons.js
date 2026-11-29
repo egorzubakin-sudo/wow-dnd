@@ -81,6 +81,7 @@ function openIconPicker({
   onSave,
   allowUpload = true,
 }) {
+  allowUpload = allowUpload && !!onSave;
   const dialog = document.createElement("dialog");
   dialog.className = "atlas-icon-picker";
   dialog.setAttribute("aria-label", "Библиотека иконок");
@@ -104,8 +105,8 @@ function openIconPicker({
       ? '<div class="icon-upload"><label>Своя иконка<input id="iconUpload" type="file" accept="image/*"></label>' +
         '<button type="button" id="removeCustomIcon">Убрать свою</button></div>'
       : "") +
-    '<footer><button type="button" id="clearIconChoice">Использовать стандартную</button>' +
-    '<button type="button" class="primary" id="saveIconChoice">Применить</button></footer>';
+    (onSave ? '<footer><button type="button" id="clearIconChoice">Использовать стандартную</button>' +
+    '<button type="button" class="primary" id="saveIconChoice">Применить</button></footer>' : "");
   function preview() {
     const entry = icons.find((x) => x.id === selected);
     key("iconPreview").innerHTML = libraryIcon(
@@ -177,7 +178,7 @@ function openIconPicker({
     page++;
     showPage();
   };
-  key("clearIconChoice").onclick = () => {
+  if (onSave) key("clearIconChoice").onclick = () => {
     selected = "";
     showPage();
     preview();
@@ -203,7 +204,7 @@ function openIconPicker({
       preview();
     };
   }
-  key("saveIconChoice").onclick = () => {
+  if (onSave) key("saveIconChoice").onclick = () => {
     try {
       onSave({ iconId: selected, image });
       dialog.close();

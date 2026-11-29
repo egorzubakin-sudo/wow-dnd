@@ -564,7 +564,10 @@ function planImport(s, pack, mode, options = {}) {
     rows.forEach((row, i) =>
       check(
         () => {
-          const v = rowFrom(k, row, next.engine.categories);
+          const match = options.manual && records(next,k).find((entry) => entry.id === row.id);
+          const input = match ? {...match,...row} : row;
+          if (match && input.image === match.image && catalogImageRef(match)) delete input.image;
+          const v = rowFrom(k,input,next.engine.categories);
           requireThat(!seen.has(v.id), "Повтор ID");
           seen.add(v.id);
           const dest =
@@ -583,12 +586,38 @@ function planImport(s, pack, mode, options = {}) {
               changes.push({ table: k, id: v.id, change: "skip" });
               return;
             }
+            const editorial = options.manual ? Object.fromEntries(
+              ["visibility","status","repPoints","stock","demand","budget"]
+                .filter((field) => Object.hasOwn(row,field) && columns(k).some((entry) => entry.name === field))
+                .map((field) => [field,v[field]])) : {};
             preserveRuntimeFields(k, old, v, options.resetMarket === true);
+            if (options.manual) {
+              Object.assign(v,editorial);
+              requireThat(!next.settings?.mapLocked || ![...mapTables,"nodes","routes","regions"].includes(k),
+                "Редактирование карты заперто");
+              const fields = columns(k);
+              if (Object.hasOwn(row,"archived")) {
+                requireThat(typeof row.archived === "boolean", "Проверьте состояние архива");
+                v.archived = row.archived;
+              }
+              for (const field of ["source","provenance"]) delete v[field];
+              if (old.original) for (const field of ["rules","original","properties","base_item_id","craft_properties","craft_slots","magic_slots"])
+                requireThat(!Object.hasOwn(row,field) || sameCatalogValue(row[field],old[field]),
+                  "Книжные характеристики можно менять только в авторской копии");
+              for (const field of fields)
+                if (field.optional && Object.hasOwn(row,field.name) && row[field.name] == null &&
+                    !["source","provenance"].includes(field.name)) v[field.name] = undefined;
+              markCatalogOverrides(next,k,old,v);
+            } else if (options.packageUpdate) {
+              filterCatalogOverrides(options.packageUpdate,k,old,v);
+            }
             Object.assign(old, v);
             if (target === next.engine.items) assignItemIcon(old,true);
             count.updated++;
             changes.push({ table: k, id: v.id, change: "update" });
           } else {
+            if (options.manual) requireThat(!next.settings?.mapLocked || ![...mapTables,"nodes","routes","regions"].includes(k),
+              "Редактирование карты заперто");
             if (target === next.engine.items) assignItemIcon(v);
             dest.push(v);
             count.created++;
@@ -671,8 +700,15 @@ function planImport(s, pack, mode, options = {}) {
     if (q?.type === "delivery") check(() => { throw Error("Поставки настраиваются отдельно"); },row.name);
     checkConditions(row);
   }
-  for (const r of next.engine.recipes)
+  const editedRecipes = new Set(options.manual ?
+    Object.entries(pack).filter(([table]) => tables[table][1] === "engine.recipes").flatMap(([,rows]) => rows.map((row) => row.id)) : []);
+  for (const r of next.engine.recipes) {
     for (const id of r.locations || []) reference(id, ids.nodes, r.name);
+    if (editedRecipes.has(r.id)) {
+      for (const id of r.equipment || []) reference(id,ids.items,r.name);
+      checkConditions(r);
+    }
+  }
   for (const r of next.engine.regions)
     for (const id of r.factions || []) reference(id, ids.factions, r.name);
   for (const j of next.engine.projects.filter((j) => j.status === "active")) {

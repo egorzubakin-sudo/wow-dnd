@@ -295,3 +295,13 @@ assert.deepEqual([...new Uint8Array(await mediaResponse.arrayBuffer())],[7,8,9])
   assert.equal(revision,oldRevision+1);
   assert.equal((await install()).status,200);
 }
+
+{
+  document = structuredClone(fixture);
+  document.engine.items.find((row) => row.id === "ore").value_gp = 1;
+  const edit = {table:"items",mode:"update",rows:[{id:"ore",desc:"Руда из онлайн-редактора"}]};
+  assert.equal((await call(player,command("catalogEdit",edit,revision))).status,422);
+  const result = await call(master,command("catalogEdit",edit,revision));
+  assert.equal(result.status,200,result.data.error);
+  assert.equal(result.data.document.engine.items.find((row) => row.id === "ore").desc,"Руда из онлайн-редактора");
+}

@@ -93,8 +93,11 @@ assert 'Книга рецептов пока пуста' in page.locator('#craft
 add_account('miner',0)
 add_account('smith',1)
 tab('workshop')
+page.locator('[data-workshop-section=tools]').click()
 btn('Добавить демонстрационный набор')
+
 submit()
+page.locator('[data-workshop-section=overview]').click()
 tab('company')
 miner=profile_for(0)
 smith=profile_for(1)

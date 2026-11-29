@@ -152,104 +152,166 @@ function openCatalogItem(id, hero = "") {
     button("Удалить запись", () => openCatalogRemoval({entries:[{table:"items",id}]},() => catalogRecords("items",hero))),
     button("К списку предметов", () => catalogRecords("items", hero)));
 }
-function editCatalogRow(table, old = null) {
-  if (player) return;
-  const tradeRecipe = table === "tradeRecipes";
-  const columnsList = columns(table).filter((field) => field.name !== "extra" &&
-    !(tradeRecipe && field.name === "trade_product"));
-  const materials = tradeRecipe ? S.engine.items.filter((row) =>
-    ["Материалы", "Припасы"].includes(row.category) && !row.hidden && row.stackable !== false) : [];
-  let ingredients = tradeRecipe ? S.engine.ingredients.filter((row) => row.recipe_id === old?.id) : [];
+function editCatalogRow(table, old = null, options = {}) {
+  if (player || previewReadOnly || actor?.role !== "master") return;
+  const path = tables[table][1], recipe = path === "engine.recipes", item = path === "engine.items";
+  const existing = !!old && !options.copy;
+  const protectedFields = ["rules","original","properties","base_item_id","craft_properties","craft_slots","magic_slots"];
+  const columnsList = columns(table).filter(({name}) => name !== "extra" && !(table === "tradeRecipes" && name === "trade_product"))
+    .map((field,index) => ({...field,index}))
+    .filter(({name}) => !["image","icon","iconId","autoIconId","provenance","source"].includes(name) &&
+      !(item && (name === "original" || name === "rules" || old?.original && protectedFields.includes(name))));
+  const materials = recipe ? S.engine.items.filter((row) => !row.archived ||
+    S.engine.ingredients.some((line) => line.recipe_id === old?.id && line.item_id === row.id)) : [];
+  let ingredients = recipe ? S.engine.ingredients.filter((row) => row.recipe_id === (options.parent || old?.id))
+    .map((line) => options.copy ? {...line,id:""} : line) : [];
+  let picture = null;
+  const id = old?.id || crypto.randomUUID();
   const example = sampleRow(table);
-  form((old ? "Изменить запись" : "Новая запись") + " · " + tables[table][0],
-    columnsList.map((field, i) => {
-      const key = "catalogEdit" + i, name = field.name;
-      const schema = describeField(table, field, example);
-      const label = name + " · " + schema.purpose + (field.optional ? "" : " *");
-      const value = old?.[name];
-      if (schema.reference) {
-        const rows = records(S, schema.reference).map((row) => [row.id, catalogRowLabel(row) + " · " + row.id]);
-        return pick(label, key, [["", "Выберите запись"], ...rows], value || "");
-      }
-      if (field.type === "bool" || schema.allowed)
-        return pick(label, key, [["", "Не задано"], ...(schema.allowed || ["true", "false"]).map((x) => [x, x])],
-          value == null ? "" : String(value));
-      if (field.type === "json")
-        return area(label + " (JSON)", key, value == null ? "" : typeof value === "string" ? value : JSON.stringify(value));
-      if (["pos", "int", "signed", "num", "ratio"].includes(field.type))
-        return input(label, key, "number", value ?? "",
-          field.type === "num" || field.type === "ratio" ? 'step="any"' : 'step="1"');
-      return input(label, key, "text", value ?? "", name === "id" && old ? "readonly" : "");
-    }).join("") + (tradeRecipe ? '<h3>Ингредиенты</h3><div id="tradeIngredientRows"></div><div id="tradeIngredientTools" class="actions"></div>' : ""),
+  const arrayFields = {equipment:"items",locations:"nodes",factions:"factions",recipes:"recipes",craft_properties:"craftProperties"};
+  const structured = {
+    experiment:[["skill","Навык",Object.keys(skills)],["stat","Характеристика",Object.keys(stats)],
+      ["tool","Инструмент"],["dc","Сложность","number"]],
+    conditions:!columnsList.some((field) => field.name === "conditions") ? [] : [...conditionCatalogs.map(([key,table]) => [key,tables[table]?.[0] || "Задание",
+      records(S,table).map((row) => [row.id,catalogRowLabel(row)])]),
+      ["race","Народ"],["class","Класс"],["level","Минимальный уровень","number"],["rep","Репутация от","number"],
+      ["skill","Навык",Object.keys(skills)],["phase","Фаза",Object.entries(phases)]],
+  };
+  const fieldMarkup = columnsList.map((field) => {
+    const key = "catalogEdit" + field.index, name = field.name, schema = describeField(table,field,example || {});
+    const label = (fieldPurposes[name] || name) + (field.optional ? "" : " *");
+    const value = name === "id" ? id : old?.[name];
+    if (schema.reference)
+      return pick(label,key,[["","Выберите запись"],...records(S,schema.reference).map((row) => [row.id,catalogRowLabel(row)])],value ?? "");
+    if (item && name === "category")
+      return pick(label,key,[...new Set([...ITEM_TYPES,...(S.engine.categories || []),TRADE_CATEGORY,value].filter(Boolean))].map((x) => [x,x]),value || "Прочее");
+    if (field.type === "bool" || schema.allowed)
+      return pick(label,key,[["","Не задано"],...(schema.allowed || ["true","false"]).map((x) => [x,x])],value == null ? "" : String(value));
+    if (field.type === "json") {
+      if (arrayFields[name])
+        return '<label class="field">' + esc(label) + '<select id="'+key+'" multiple size="4">' +
+          records(S,arrayFields[name]).map((row) => '<option value="'+esc(row.id)+'"'+
+            (value?.includes?.(row.id) ? ' selected' : '')+'>'+esc(catalogRowLabel(row))+'</option>').join("") + '</select></label>';
+      if (structured[name])
+        return '<details><summary>'+esc(label)+'</summary>' + structured[name].map(([part,title,choices]) => {
+          const id = key + "-" + part;
+          if (Array.isArray(choices)) return pick(title,id,[["","Не задано"],...choices.map((v) => typeof v === "string" ? [v,v] : v)],value?.[part] ?? "");
+          return input(title,id,choices || "text",value?.[part] ?? "");
+        }).join("") + '</details>';
+      if (name === "tools") return area(label+" (по одному в строке)",key,Array.isArray(value) ? value.join("\n") : "");
+      return '<details><summary>'+esc(label)+'</summary>' + area(label+" (JSON)",key,
+        value == null ? "" : typeof value === "string" ? value : JSON.stringify(value)) + '</details>';
+    }
+    if (["pos","int","signed","num","ratio"].includes(field.type))
+      return input(label,key,"number",value ?? "",field.type === "num" || field.type === "ratio" ? 'step="any"' : 'step="1"');
+    if (["desc","description","body","summary","special"].includes(name)) return area(label,key,value ?? "");
+    return input(label,key,"text",value ?? "",name === "id" && existing ? "readonly" : "");
+  }).join("");
+  const icon = item || recipe || table === "professions";
+  const iconMarkup = (record) => item ? itemIcon(record) : recipe ? recipeIcon(record) : professionIcon(record);
+  form(existing ? "Редактирование записи" : "Новая запись",
+    (icon ? '<button type="button" id="catalogPicture" class="catalog-picture" aria-label="Выбрать иконку">' +
+      iconMarkup(old || {}) + '</button>' : "") +
+    (old?.original ? '<p class="muted">Книжная запись · характеристики доступны в авторской копии.</p>' : "") +
+    '<div class="workshop-fields">' + fieldMarkup + '</div>' +
+    (recipe ? '<h4>Ингредиенты</h4><div id="catalogIngredientRows"></div><div id="catalogIngredientTools" class="actions"></div>' : ""),
     async () => {
-      const next = old ? { ...old } : {};
-      for (const [i, field] of columnsList.entries()) next[field.name] = val("catalogEdit" + i);
-      if (tradeRecipe) await execute("tradeRecipeEdit", { recipe: next, ingredients: readIngredients() });
-      else await execute("import", { pack: { [table]: [next] }, mode: old ? "update" : "new" });
-      toast("Запись сохранена");
-    }, "Сохранить запись");
-  if (old) {
-    const remove = button("Удалить запись", () => openCatalogRemoval({entries:[{table,id:old.id}]},() => catalogRecords(table)));
+      const next = existing ? {} : {...old};
+      if (!existing && columns(table).some((column) => column.name === "source" && column.type === "json"))
+        next.source ??= {origin:"house"};
+      for (const field of columnsList) {
+        const el = $("catalogEdit"+field.index);
+        if (structured[field.name]) {
+          const data = {...old?.[field.name]};
+          for (const [part,,type] of structured[field.name]) {
+            const value = val("catalogEdit"+field.index+"-"+part);
+            if (value === "") delete data[part];
+            else data[part] = type === "number" ? Number(value) : value;
+          }
+          next[field.name] = Object.keys(data).length ? data : null;
+          continue;
+        }
+        const value = el.multiple ? [...el.selectedOptions].map((entry) => entry.value) :
+          field.name === "tools" ? el.value.split("\n").map((line) => line.trim()).filter(Boolean) : el.value;
+        next[field.name] = field.optional && value === "" ? null : value;
+      }
+      if (picture) Object.assign(next,{iconId:picture.iconId || null,image:picture.image || null});
+      if (recipe) ingredients = readIngredients();
+      if (options.state) Object.assign(options.state,{id:next.id,table});
+      await execute("catalogEdit",{table,rows:[next],mode:existing ? "update" : "new",...(recipe ? {ingredients} : {})});
+      if (options.state) options.state.copy = null;
+      toast("Запись сохранена","success");
+    },"Сохранить запись",options.host);
+  if (icon) $("catalogPicture").onclick = () => openIconPicker({
+    category:item ? itemIconCategory(old) : recipe ? "resources" : "professions",
+    current:picture || old || {}, onSave:(choice) => {
+      picture = choice;
+      $("catalogPicture").innerHTML = iconMarkup({...old,...choice,icon:undefined});
+    },
+  });
+  if (existing && !options.host) {
+    const remove = button("Удалить запись",() => openCatalogRemoval({entries:[{table,id}]},() => catalogRecords(table)));
     remove.type = "button";
     remove.className = "danger";
     $("engineForm").append(remove);
   }
-  if (!tradeRecipe) return;
+  if (!recipe) return;
   function readIngredients() {
-    return ingredients.map((_, i) => ({ item_id: val("tradeIngredient" + i), quantity: num("tradeAmount" + i) }));
+    return ingredients.map((line,i) => ({id:line.id || undefined,item_id:val("tradeIngredient"+i),quantity:num("tradeAmount"+i)}));
   }
-  function renderIngredients() {
-    const panel = $("tradeIngredientRows");
+  function drawIngredients() {
+    const panel = $("catalogIngredientRows");
     panel.replaceChildren();
-    if (!ingredients.length) panel.append("Добавьте хотя бы один ингредиент.");
-    ingredients.forEach((row, i) => {
-      const line = document.createElement("div");
-      line.className = "row trade-editor-row";
-      line.innerHTML = pick("Материал", "tradeIngredient" + i, pairs(materials), row.item_id) +
-        input("Количество", "tradeAmount" + i, "number", row.quantity, 'required min="1" step="1"');
-      const remove = button("Убрать", () => {
-        ingredients = readIngredients().filter((_, index) => index !== i);
-        renderIngredients();
-      });
+    ingredients.forEach((line,i) => {
+      const row = document.createElement("div");
+      row.className = "row trade-editor-row";
+      row.innerHTML = pick("Материал","tradeIngredient"+i,pairs(materials),line.item_id) +
+        input("Количество","tradeAmount"+i,"number",line.quantity,'required min="1" step="1"');
+      const remove = button("Убрать",() => { ingredients = readIngredients().filter((_,j) => i !== j); drawIngredients(); });
       remove.type = "button";
-      line.append(remove);
-      panel.append(line);
+      row.append(remove);
+      panel.append(row);
     });
   }
-  const add = button("Добавить ингредиент", () => {
-    ingredients = [...readIngredients(), { item_id: materials[0]?.id, quantity: 1 }];
-    renderIngredients();
+  const add = button("Добавить ингредиент",() => {
+    ingredients = [...readIngredients(),{item_id:materials[0]?.id,quantity:1}];
+    drawIngredients();
   });
   add.type = "button";
   add.disabled = !materials.length;
-  $("tradeIngredientTools").append(add);
-  renderIngredients();
+  $("catalogIngredientTools").append(add);
+  drawIngredients();
 }
 
-function contentWorkshop() {
+function contentWorkshop(host = null) {
   if (player) return;
   const registry = S.engine.contentPackages || [];
-  openModal("Пакеты контента", '<section class="engine-form"><div class="actions" id="packageTools"></div>' +
-    '<div id="installedContent"></div>' + input("Файл пакета JSON", "packageFile", "file", "", 'accept=".json,application/json"') +
+  const page = '<section class="engine-form"><div class="actions" id="packageTools"></div>' +
+    '<div id="installedContent"></div><details><summary>Примеры и стартовые пакеты</summary><div id="packageExamples" class="actions"></div></details>' + input("Файл пакета JSON", "packageFile", "file", "", 'accept=".json,application/json"') +
     area("JSON пакета", "packageRaw") + check("Заменить склад, спрос и бюджет рынка значениями из пакета", "resetPackageMarket", false) +
     '<div class="actions" id="packagePreview"></div><pre id="packageReport" role="status"></pre>' +
-    '<div class="actions" id="packageConfirm"></div></section>');
+    check("Заменить конфликтующие ручные правки","overwritePackageManual",false) +
+    '<div class="actions" id="packageConfirm"></div></section>';
+  if (host) host.innerHTML = page;
+  else openModal("Пакеты контента",page);
   $("packageTools").append(
     button("Скачать спецификацию для генерации контента", downloadContentSpecification),
     button("Скачать резерв перед удалением",downloadCatalogBackup),
     button("Шаблон пакета", () => downloadText("atlas-content-template.json", JSON.stringify(blankContentPackage(), null, 2))),
     button("Собрать пакет из справочников", buildContentPack),
-    button("Учебный пакет торговли", () => {
-      $("packageRaw").value = JSON.stringify(contentExamples.tradeLoop, null, 2); clearPreview();
-    }),
-    button("Книжная экипировка", () => {
-      $("packageRaw").value = JSON.stringify(contentExamples.bookEquipment, null, 2); clearPreview();
-    }),
     button("Скачать резерв перед последним импортом пакета", async () => {
       if (sharedGame) return sharedGame.downloadPackageBackup();
       const backup = await dbGet("pre-content-import");
       if (!backup) return toast("Резерв появится после первого импорта пакета");
       downloadText("atlas-before-package.json", JSON.stringify(backup, null, 2));
+    }),
+  );
+  $("packageExamples").append(
+    button("Учебный пакет торговли", () => {
+      $("packageRaw").value = JSON.stringify(contentExamples.tradeLoop, null, 2); clearPreview();
+    }),
+    button("Книжная экипировка", () => {
+      $("packageRaw").value = JSON.stringify(contentExamples.bookEquipment, null, 2); clearPreview();
     }),
   );
   const installed = $("installedContent");
@@ -262,15 +324,15 @@ function contentWorkshop() {
         (pack.archived ? " · архив" : "")) + '</p><div class="actions"></div>';
     const buttons = row.lastElementChild;
     buttons.append(button("Экспорт пакета", () => downloadText(pack.id + ".json", JSON.stringify(exportContentPack(S, pack.id), null, 2))));
-    const remove = button("Удалить пакет и записи", () => openCatalogRemoval({packageId:pack.id},contentWorkshop));
+    const remove = button("Удалить пакет и записи", () => openCatalogRemoval({packageId:pack.id},host ? () => {closeModal();render();} : contentWorkshop));
     remove.className = "danger";
     buttons.append(button("Удалить только регистрацию", () => openCatalogRemoval({
       packageId:pack.id,registrationOnly:true,
-    },contentWorkshop)),remove);
+    },host ? () => {closeModal();render();} : contentWorkshop)),remove);
     if (!pack.archived) buttons.append(button("Архивировать пакет", async () => {
       if (!confirm("Архивировать пакет? Записи и история кампании сохранятся.")) return;
       await execute("contentArchive", { id: pack.id });
-      contentWorkshop();
+      if (!host) contentWorkshop();
     }));
     installed.append(row);
   }
@@ -278,7 +340,7 @@ function contentWorkshop() {
     $("packageReport").textContent = "";
     $("packageConfirm").replaceChildren();
   }
-  $("packageRaw").oninput = $("resetPackageMarket").onchange = clearPreview;
+  $("packageRaw").oninput = $("resetPackageMarket").onchange = $("overwritePackageManual").onchange = clearPreview;
   $("packageFile").onchange = async (event) => {
     const file = event.target.files[0], field = $("packageRaw");
     if (file) {
@@ -292,17 +354,18 @@ function contentWorkshop() {
     clearPreview();
     try {
       const pack = JSON.parse(val("packageRaw")), resetMarket = $("resetPackageMarket").checked;
-      const plan = contentPlan(S, pack, { resetMarket });
+      const overwriteManual = $("overwritePackageManual").checked;
+      const plan = contentPlan(S, pack, {resetMarket,overwriteManual});
       const c = plan.count;
       const update = (S.engine.contentPackages || []).some((entry) => entry.id === pack.id);
       $("packageReport").textContent = pack.name + " · " + pack.version + "\n" +
         "Создание: " + c.created + " · обновление: " + c.updated + " · ошибки: " + c.errors + "\n" +
-        listImportChanges(plan.changes) + "\n" + plan.issues.join("\n");
+        listImportChanges(plan.changes) + "\n" + [...plan.issues,...plan.manualConflicts].join("\n");
       if (c.errors) return;
       const token = crypto.randomUUID();
       $("packageConfirm").append(button(update ? "Подтвердить обновление пакета" : "Установить пакет", async () => {
-        await execute("contentImport", { pack, resetMarket }, token);
-        contentWorkshop();
+        await execute("contentImport", {pack,resetMarket,overwriteManual}, token);
+        if (!host) contentWorkshop();
         toast("Пакет сохранён · " + pack.name);
       }), button("Отменить", clearPreview));
     } catch (error) {

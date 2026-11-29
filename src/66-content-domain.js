@@ -27,6 +27,33 @@ function catalogIdentity(table, id) {
   requireThat(Object.hasOwn(tables, table), "Неизвестный справочник " + table);
   return tables[table][1] + " / " + id;
 }
+function sameCatalogValue(a,b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object" || Array.isArray(a) !== Array.isArray(b)) return false;
+  return Object.keys(a).length === Object.keys(b).length &&
+    Object.keys(a).every((key) => Object.hasOwn(b,key) && sameCatalogValue(a[key],b[key]));
+}
+function markCatalogOverrides(s,table,old,patch) {
+  const identity = catalogIdentity(table,old.id);
+  const registration = s.engine.contentPackages?.flatMap((pack) => pack.records)
+    .find((row) => catalogIdentity(row.table,row.id) === identity);
+  if (!registration) return;
+  const changed = Object.keys(patch).filter((key) => !["id","stock","demand","budget","autoIconId"].includes(key) &&
+    !sameCatalogValue(old[key],patch[key]));
+  if (changed.length) registration.manual = [...new Set([...(registration.manual || []),...changed])];
+}
+function filterCatalogOverrides(options,table,old,incoming) {
+  const registration = options.members.get(catalogIdentity(table,old.id));
+  if (!registration?.manual?.length) return;
+  registration.manual = registration.manual.filter((field) => {
+    if (!Object.hasOwn(incoming,field)) return true;
+    if (sameCatalogValue(incoming[field],old[field])) return false;
+    options.conflicts.push(table + " / " + old.id + " · " + field +
+      (options.overwrite ? " · будет заменено" : " · сохранена правка мастера"));
+    if (!options.overwrite) delete incoming[field];
+    return !options.overwrite;
+  });
+}
 function preserveRuntimeFields(table, old, incoming, resetMarket = false) {
   const path = tables[table][1];
   const runtime = {
@@ -107,8 +134,8 @@ function contentPlan(s, pack, options = {}) {
     }
   }
   requireThat(included.size, "Пакет пуст");
-  const combined = new Map((previous?.records || []).map((row) => [catalogIdentity(row.table, row.id), row]));
-  for (const [key, row] of included) combined.set(key, row);
+  const combined = new Map((previous?.records || []).map((row) => [catalogIdentity(row.table, row.id), structuredClone(row)]));
+  for (const [key, row] of included) combined.set(key, {...combined.get(key),...row});
   const entry = { ...metadata, records: [...combined.values()] };
   const packages = [...registry.filter((x) => x.id !== pack.id), entry];
   checkPackageGraph(packages);
@@ -129,7 +156,9 @@ function contentPlan(s, pack, options = {}) {
       }
     }
   }
-  const plan = planImport(s, data, "update", options);
+  const conflicts = [];
+  const plan = planImport(s, data, "update", {...options,packageUpdate:{members:combined,conflicts,overwrite:options.overwriteManual === true}});
+  plan.manualConflicts = conflicts;
   plan.issues.push(...issues);
   plan.count.errors += issues.length;
   plan.changes = changes;
@@ -147,7 +176,7 @@ function exportContentPack(s, id) {
   return pack;
 }
 register("contentImport", "master", (s, p) => {
-  const plan = contentPlan(s, p.pack, { resetMarket: p.resetMarket === true });
+  const plan = contentPlan(s, p.pack, { resetMarket: p.resetMarket === true, overwriteManual:p.overwriteManual === true });
   requireThat(!plan.count.errors, plan.issues.join("\n"));
   Object.assign(s, plan.next);
 });
