@@ -36,13 +36,17 @@ function gameView(state, access) {
   const items = (e.items || []).filter((row) => !row.archived && (!row.hidden || itemIds.has(row.id)));
   const visibleItem = new Set(items.map((row) => row.id));
   const recipes = publicRows(e.recipes).filter((row) => visibleItem.has(row.item_id));
+  const recipeIds = new Set(recipes.map((row) => row.id));
+  const blueprint = (row) => recipeIds.has(row.blueprint_recipe_id) ? {blueprint_recipe_id:row.blueprint_recipe_id} : {};
   const contracts = publicRows(state.contracts).filter((row) => !row.location || locations.has(row.location));
   const questIds = new Set(contracts.map((row) => row.id));
   const rewardVisible = (row) => !row.secret && (!row.item_id || visibleItem.has(row.item_id)) &&
-    (!row.faction || factionIds.has(row.faction));
-  const rewardFields = "type amount item_id qty quantity faction name category quality owner text";
+    (!row.faction || factionIds.has(row.faction)) && (!row.recipe_id || recipeIds.has(row.recipe_id)) &&
+    (!row.hero || mine.has(row.hero)) && (!row.node || locations.has(row.node));
+  const rewardFields = "type amount item_id recipe_id qty quantity faction name category quality owner text";
   const ownProfile = (row) => ({
     ...projectFields(row, "race class level stats skills tools professions recipes professionsLimited bonus proficiency wallet trained failedRelics"),
+    recipes: (row.recipes || []).filter((id) => recipeIds.has(id)),
     contacts: (row.contacts || []).filter((id) => containsId(publicRows(state.portal?.people), id)),
   });
   const portal = {};
@@ -64,7 +68,8 @@ function gameView(state, access) {
         view.participation = {
           companion: p.companion ? projectFields(p.companion, "state role location joined circumstances goals questIds") : null,
           specialist: p.specialist ? projectFields(p.specialist, "role legacyStaff") : null,
-          actions: publicRows(p.actions).map((x) => ({
+          actions: publicRows(p.actions).filter((row) =>
+            !row.target || !["recipe","craft"].includes(row.kind) || recipeIds.has(row.target)).map((x) => ({
             ...projectFields(x, "id name description kind target phase location gold hours states"),
             conditions: projectFields(x.conditions, publicConditions),
           })),
@@ -73,11 +78,56 @@ function gameView(state, access) {
       return [view];
     });
   }
+  const conditionRefs = {
+    recipe:recipeIds, item:visibleItem, faction:factionIds, quest:questIds,
+    npc:new Set(portal.people.map((row) => row.id)), achievement:new Set(portal.achievements.map((row) => row.id)),
+  };
+  function publicConditionState(row) {
+    const conditions = projectFields(row.conditions, publicConditions);
+    let conditionsUnavailable = false;
+    for (const [field, ids] of Object.entries(conditionRefs)) if (conditions[field] && !ids.has(conditions[field])) {
+      delete conditions[field];
+      conditionsUnavailable = true;
+    }
+    if (row.cost_item_id && !visibleItem.has(row.cost_item_id)) conditionsUnavailable = true;
+    return {conditions, conditionsUnavailable};
+  }
+  const recipesWithPrivateIngredients = new Set((e.ingredients || []).filter((row) =>
+    row.hidden || row.archived || !visibleItem.has(row.item_id)).map((row) => row.recipe_id));
+  function projectedRecipe(row) {
+    const result = { ...recipePreview(row), ...publicConditionState(row) };
+    if (row.equipment?.some((id) => !visibleItem.has(id)) || recipesWithPrivateIngredients.has(row.id)) {
+      result.equipment = (row.equipment || []).filter((id) => visibleItem.has(id));
+      result.conditionsUnavailable = true;
+    }
+    if (row.locations?.length) {
+      result.locations = row.locations.filter((id) => locations.has(id));
+      if (!result.locations.length) result.conditionsUnavailable = true;
+    }
+    return result;
+  }
+  const ownedProjects = (e.projects || []).filter((row) => mine.has(row.hero));
+  const recentProjectIds = new Set(ownedProjects.filter((row) => row.status !== "active").slice(-100).map((row) => row.id));
+  const entries = (e.completions || []).filter((row) => mine.has(row.hero));
+  const recentErrands = new Set(entries.slice(-150));
+  const isOwnItem = (row) => row.hidden === false && row.owner?.startsWith("member:") && mine.has(row.owner.slice(7)) && visibleItem.has(row.item_id);
+  const ownReceipts = (e.receipts || []).filter((row) => mine.has(row.hero) ||
+     row.items?.some(isOwnItem) || row.wallets?.some((entry) => mine.has(entry.hero)) || row.time?.some((entry) => mine.has(entry.hero)))
+    .slice(-100).map((row,index) => ({
+      ...projectFields(row,"name day"), key:"receipt:"+index, actor:row.actor === a.nick ? "Вы" : "В кампании",
+      hero:mine.has(row.hero) ? row.hero : a.heroes[0],
+      items:(row.items || []).filter(isOwnItem).map((entry) => projectFields(entry,"item_id owner change")),
+      wallets:(row.wallets || []).filter((entry) => mine.has(entry.hero)).map((entry) => projectFields(entry,"hero change")),
+      time:(row.time || []).filter((entry) => mine.has(entry.hero)).map((entry) => projectFields(entry,"hero hours")),
+    }));
   const activeStay = currentStay(state);
   const t = locations.has(activeStay?.location) ? activeStay : null;
   const stay = t ? {
-    ...projectFields(t, "id name location region days hours start services description limits early showDC"),
+    ...projectFields(t, "id name location region days hours start services description limits showDC"),
     spent: Object.fromEntries(Object.entries(t.spent || {}).filter(([id]) => mine.has(id))),
+    serviceTiers: Object.fromEntries(Object.entries(t.serviceTiers || {}).filter(([id]) => productionServices.includes(id))),
+    rentals: Object.fromEntries(Object.entries(t.rentals || {}).filter(([id,row]) =>
+      productionServices.includes(id) && row.node_id === t.location).map(([id,row]) => [id,projectFields(row,"node_id tier")])),
     history: (t.history || []).filter((row) => mine.has(row.hero)).slice(-160)
       .map((row) => projectFields(row, "hero hours activity item_id qty day result")),
     plans: (t.plans || []).filter((row) => mine.has(row.hero)).map((row) => projectFields(row, "id hero activity hours done")),
@@ -125,8 +175,12 @@ function gameView(state, access) {
     settings: { achievementBookInstalled: true },
     portal,
     contracts: contracts.map((row) => ({
-      ...projectFields(row, "id type title desc objectives employer giver faction location status reward rewardRevealed hours region_id repeat period consignee due_day due_year stock_source reward_recipient"),
-      conditions: projectFields(row.conditions, publicConditions),
+      ...projectFields(row, "id type title desc objectives employer faction location status reward rewardRevealed hours repeat period consignee due_day due_year stock_source reward_recipient"),
+      ...(conditionRefs.npc.has(row.giver) ? {giver:row.giver} : {}),
+      ...(regionIds.has(row.region_id) ? {region_id:row.region_id} : {}),
+      ...publicConditionState(row),
+      ...(row.type === "local" ? projectFields(row, visibleItem.has(row.cost_item_id) ?
+        "cost_gold cost_item_id cost_quantity" : "cost_gold") : {}),
       goods: (row.goods || []).filter((g) => visibleItem.has(g.item_id)).map((g) => projectFields(g, "item_id quantity")),
       rewards: (row.rewards || []).filter((x) => (!row.rewardHidden || row.rewardRevealed) && rewardVisible(x)).map((x) => projectFields(x, rewardFields)),
       ...(row.rewardRevealed && row.rewardSecret ? { rewardSecret: row.rewardSecret } : {}),
@@ -152,7 +206,7 @@ function gameView(state, access) {
       })),
     },
     engine: {
-      schemaVersion: 1, receipts: [], phase: e.phase,
+      schemaVersion: 1, receipts: ownReceipts, phase: e.phase,
       regions: openRegions.filter((row) => projectedRegions.has(row.id))
         .map((row) => ({...projectFields(row, "id name continent biome description tier levels danger"), dc: t?.showDC === false ? 10 : row.dc})),
       ...(access.share_map ? {
@@ -175,8 +229,8 @@ function gameView(state, access) {
       rolls: (e.rolls || []).filter((row) => mine.has(row.hero)).slice(0,100)
         .map((row) => projectFields(row, "hero label natural raw mod total success showDC" + (row.showDC === false ? "" : " dc"))),
       professions: publicRows(e.professions).map((row) => projectFields(row, "id name kind description summary special tools skill icon iconId")),
-      items: items.map((row) => projectFields(row, publicItem)),
-      recipes: recipes.map(recipePreview),
+      items: items.map((row) => ({...projectFields(row, publicItem),...blueprint(row)})),
+      recipes: recipes.map(projectedRecipe),
       ingredients: publicRows(e.ingredients).filter((row) => containsId(recipes,row.recipe_id) && visibleItem.has(row.item_id))
         .map((row) => projectFields(row, "id recipe_id item_id quantity")),
       loot: publicRows(e.loot).filter((row) => row.region_id === t?.region && visibleItem.has(row.item_id)).map((row) => ({
@@ -186,10 +240,10 @@ function gameView(state, access) {
       })),
       gathering: (e.gathering || []).map((row) => projectFields(row, "common_gp rare_gp dc")),
       solutions: publicRows(e.solutions).filter((row) => questIds.has(row.quest_id))
-        .map((row) => projectFields(row, "id quest_id name skill stat tool encounter")),
-      completions: (e.completions || []).filter((row) => mine.has(row.hero)).slice(-150)
-        .map((row) => projectFields(row, "hero quest option stay day result")),
-      projects: (e.projects || []).filter((row) => mine.has(row.hero)).slice(-100).map((row) => ({
+        .map((row) => projectFields(row, "id quest_id name skill stat tool encounter mode" + (row.secret || t?.showDC === false ? "" : " dc"))),
+      completions: entries.map((row) => projectFields(row,
+        "hero quest option stay day year success" + (recentErrands.has(row) ? " result" : ""))),
+      projects: ownedProjects.filter((row) => row.status === "active" || recentProjectIds.has(row.id)).map((row) => ({
         ...projectFields(row, "id hero name cost qty left work status"),
         recipe: recipePreview(row.recipe),
         reserve: (row.reserve || []).map((x) => projectFields(x,"item qty")),
@@ -207,7 +261,7 @@ function gameView(state, access) {
         [id,projectFields(value,"service profession recipes bonus advantage discount speed wage productivity")])),
       campUpgrades: publicRows(e.campUpgrades).map((row) => projectFields(row, "id service profession recipes bonus advantage discount speed wage productivity")),
       companionRequests: (e.companionRequests || []).filter((row) => mine.has(row.hero)).map((row) =>
-        projectFields(row,"id npc action hero title message response gold hours day year status")),
+        projectFields(row,"id npc action kind quest option stay hero title message result gold hours day year status")),
       ...projectFields(e, "categories captainBank requireTrainer refund"),
       sharedHeroes: (e.sharedHeroes || []).filter((id) => mine.has(id)),
     },
@@ -226,7 +280,7 @@ function initializeGame(document) {
   tradeState(state);
   return state;
 }
-const heroCommands = new Set("profile roll rest schedule resolvePlan transfer withdraw merge gather project craft work cancelProject train disenchant enchant assemble quest tradeDeal tradeDonation deliverGoods companionRequest".split(" "));
+const heroCommands = new Set("profile roll rest schedule resolvePlan transfer withdraw merge gather project craft work cancelProject train disenchant enchant assemble quest tradeDeal tradeDonation deliverGoods companionRequest learnBlueprint".split(" "));
 function authorizeGameCommand(state, access, name, args) {
   const a = access.actor;
   if (a.role === "master") return;
@@ -254,7 +308,10 @@ function authorizeGameCommand(state, access, name, args) {
   if (args.profession) assertVisible(state.engine.professions,args.profession);
   if (args.carcass) assertVisible(currentStay(state)?.carcasses,args.carcass);
   if (args.project) requireThat(owned(a,byId(state.engine.projects,args.project).hero), "Проект недоступен");
-  if (name === "quest") assertVisible(state.contracts,args.quest);
+  if (name === "quest") {
+    assertVisible(state.contracts,args.quest);
+    assertVisible(state.engine.solutions,args.option);
+  }
   if (name === "deliverGoods") assertVisible(state.contracts,args.id);
   if (["rest","gather","craft","project","work","schedule","resolvePlan","disenchant","train","enchant","assemble","quest"].includes(name)) {
     const t = currentStay(state);

@@ -43,6 +43,7 @@ function renderHome() {
     ["achievements", points, "Достижения", "achievements", "openCompanyAchievements()"],
   ];
   $("main").innerHTML = `<div class="atlas-kit kit-home">
+    ${homePhasePanel(hero, stay, active, phase, chronicle)}
     <section class="kit-wideart kit-welcome">
       <img class="kit-cover-image" src="${esc(uxPrepare().cover || kitArtUrl("hero"))}" alt="">
       <div class="kit-herotext">
@@ -69,7 +70,6 @@ function renderHome() {
           safeImage(x.image) || kitArtUrl(kind === "rumors" ? "market" : "news")),
         ).join("") || emptyScene("Вестник ждёт первых сообщений.")}</div>
       </section><aside>
-        ${homePhasePanel(hero, stay, active, phase, chronicle)}
         ${kitSubhead("Письма и достижения")}
         <div class="kit-panel kit-feed">
           ${kitHomeRow(letters[0]?.title || "Почта", letters.length + " новых", "mail", "switchTab('mail')")}
@@ -77,8 +77,8 @@ function renderHome() {
         </div>
       </aside>
     </div>` : ""}
-    ${p.shortcuts ? '<div class="kit-home-shortcuts">' + links.filter(([id]) => p.tiles[id] !== false)
-      .map(([id, label, detail, action]) => kitHomeRow(label, detail, id, action || "switchTab(" + jsid(id) + ")")).join("") + '</div>' : ""}
+    ${p.shortcuts ? '<details><summary>Быстрые ссылки</summary><div class="kit-home-shortcuts">' + links.filter(([id]) => p.tiles[id] !== false)
+      .map(([id, label, detail, action]) => kitHomeRow(label, detail, id, action || "switchTab(" + jsid(id) + ")")).join("") + '</div></details>' : ""}
     ${p.footer ? '<div class="actions kit-home-footer">' +
       kitLink("Книга знакомств", "switchTab('people')", "people") +
       kitLink("Фракции", "switchTab('factions')", "factions") +
@@ -109,6 +109,7 @@ function homePhasePanel(hero, stay, active, phase, chronicle) {
     const errands = hero && owned(actor, hero) ? S.contracts.filter((q) => q.type === "local" && questAvailable(S, q, hero)) : [];
     const projects = S.engine.projects.filter((p) => p.status === "active" && p.hero === hero);
     controls = kitLink("Открыть стоянку", "switchTab('stay')", "stay", "primary") +
+
       activities.slice(0, 3).map((p) => kitHomeRow(p.name, "Доступное занятие", "stay",
         "openHomeActivity(" + jsid(p.id) + ")")).join("") +
       companionRows("stay").filter((entry) => !entry.reason).slice(0, 2).map(({npc, action}) =>
@@ -145,7 +146,11 @@ function homePhasePanel(hero, stay, active, phase, chronicle) {
   }
   return '<section class="kit-panel kit-today home-phase"><div class="eyebrow">Сейчас · ' +
     esc(phases[phase] || "") + '</div><h3>' + esc(title) + '</h3><p class="muted">' + esc(detail) +
-    '</p><div class="actions home-phase-actions">' + controls + '</div></section>';
+    '</p><div class="actions home-phase-actions">' +
+    (!player && pendingErrands(S).length ? kitHomeRow("Рассмотреть поручения","На рассмотрении · "+pendingErrands(S).length,
+      "contracts","errandRequestsPage()") : "") +
+    (hero && pendingErrands(S,hero).length ? kitHomeRow("Поручения ожидают ответа","На рассмотрении · "+pendingErrands(S,hero).length,
+      "contracts","localBoard()") : "") + controls + '</div></section>';
 }
 function openHomeActivity(id) {
   const stay = currentStay(S), hero = chosen();

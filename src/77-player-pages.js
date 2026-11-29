@@ -40,7 +40,8 @@ function renderHero() {
   const member = heroOf(S, hero), p = profile(S, hero), canAct = owned(actor, hero);
   const profileTabs = [["stats","Характеристики"],["bio","Биография"],["professions","Профессии"]];
   const options = (canAct ? visualAction("Редактировать профиль", "editMember(" + jsid(hero) + ")") : "") +
-    (!player ? visualAction("Посмотреть от лица героя", "previewHero(" + jsid(hero) + ")") : "");
+    (!player ? visualAction("Изученные рецепты", "recipeKnowledgeDialog(" + jsid(hero) + ")") +
+      visualAction("Посмотреть от лица героя", "previewHero(" + jsid(hero) + ")") : "");
   root.innerHTML = `<div class="atlas-kit kit-hero-page">
     <div class="kit-sectionhead"><div><div class="eyebrow">Мой герой</div><h2>${esc(memberName(member))}</h2>
     <p>${esc(kitHeroDescription(p))}</p></div><div class="actions">${kitHeroSelect(hero)}${visualMenu("Действия с героем", options)}</div></div>

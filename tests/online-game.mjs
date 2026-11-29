@@ -142,3 +142,34 @@ const mediaResponse=await handler(new Request("https://fixture.example.test/func
 assert.equal(mediaResponse.status,200);
 assert.equal(mediaResponse.headers.get("content-type"),"application/octet-stream");
 assert.deepEqual([...new Uint8Array(await mediaResponse.arrayBuffer())],[7,8,9]);
+
+{
+  document = structuredClone(fixture);
+  document.engine.recipes[0].basic = false;
+  document.contracts.push({id:"lesson",type:"local",title:"Урок",status:"available",hours:1,location:"mine"});
+  document.engine.solutions = [
+    {id:"ask",quest_id:"lesson",name:"Записаться",mode:"master",success:"PRIVATE_OUTCOME"},
+    {id:"secret-option",quest_id:"lesson",name:"PRIVATE_OPTION",mode:"certain",hidden:true},
+  ];
+  document.engine.rewards = [{id:"receipt",solution_id:"ask",type:"recipe",recipe_id:"smith",when:"success"}];
+  const forbidden = await call(player,command("quest",{hero:"hero",quest:"lesson",option:"secret-option"},revision));
+  assert.equal(forbidden.status,422);
+  const queued = await call(player,command("quest",{hero:"hero",quest:"lesson",option:"ask"},revision));
+  assert.equal(queued.status,200);
+  const pending = queued.data.document.engine.companionRequests[0];
+  assert.equal(pending.status,"pending");
+  assert.equal(pending.resolution,undefined);
+  assert(!JSON.stringify(queued.data).includes("PRIVATE_"));
+  assert(!queued.data.document.engine.profiles.hero.recipes.includes("smith"));
+  assert.equal(queued.data.document.engine.completions.length,0);
+  assert.equal((await call(player,command("resolveCompanionRequest",{id:pending.id,approve:true},revision))).status,422);
+  const verdict = {id:pending.id,approve:true,result:"Обучение закончено"};
+  const first = await call(master,command("resolveCompanionRequest",verdict,revision,"approve-once"));
+  assert.equal(first.status,200);
+  assert.equal((await call(master,command("resolveCompanionRequest",verdict,revision))).status,422);
+  const received = (await call(player,{action:"state"})).data.document;
+  assert.equal(received.engine.completions.length,1);
+  assert.equal(received.engine.completions[0].result,verdict.result);
+  assert.equal(received.engine.companionRequests[0].result,verdict.result);
+  assert(received.engine.profiles.hero.recipes.includes("smith"));
+}

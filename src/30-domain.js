@@ -10,7 +10,8 @@ function meetsConditions(s, hero, c = {}) {
     return false;
   if (
     (c.skill && !h.skills[c.skill]) ||
-    (c.recipe && !h.recipes.includes(c.recipe)) ||
+    (c.recipe && !h.recipes.includes(c.recipe) &&
+      !e.recipes?.some((row) => row.id === c.recipe && !row.archived && recipeKnown(s,h,row))) ||
     (c.profession && !eligibleProfession(s, h, c.profession))
   )
     return false;
@@ -30,7 +31,7 @@ function meetsConditions(s, hero, c = {}) {
   if (
     (c.npc && !h.contacts?.includes(c.npc)) ||
     (c.achievement &&
-      !s.portal.achievements.some(
+      !s.portal.achievements?.some(
         (a) =>
           a.id === c.achievement &&
           a.grants?.some((g) => g.recipient === "hero:" + hero),
@@ -39,7 +40,7 @@ function meetsConditions(s, hero, c = {}) {
     return false;
   if (
     c.quest &&
-    !e.completions.some((r) => r.hero === hero && r.quest === c.quest) &&
+    !e.completions.some((r) => r.hero === hero && r.quest === c.quest && r.success !== false) &&
     !s.contracts.some((r) => r.id === c.quest && r.status === "done")
   )
     return false;
@@ -57,13 +58,15 @@ function questAvailable(s, q, hero) {
     c = q.conditions || {};
   if (
     !t ||
+    ["locked", "done", "failed", "cancelled", "paused", "draft"].includes(q.status) ||
     q.archived ||
+    q.conditionsUnavailable ||
     q.hidden ||
     (q.region_id && q.region_id !== t.region) ||
     (q.location && q.location !== t.location)
   )
     return false;
-  if (!meetsConditions(s, hero, c)) return false;
+  if (!meetsConditions(s, hero, c) || pendingErrands(s, hero).some((row) => row.quest === q.id)) return false;
   return !e.completions.some(
     (r) =>
       r.hero === hero &&
@@ -79,13 +82,19 @@ function questAvailable(s, q, hero) {
 }
 function grant(s, r, hero) {
   const h = hero ? profile(s, hero) : null;
+  if (r.type === "recipe") {
+    requireThat(hero, "Укажите героя, которому достанется рецепт");
+    learnRecipe(s, hero, r.recipe_id);
+    return;
+  }
   if (r.type === "item") {
+    const item = byId(economy(s).items, r.item_id);
     deposit(
       s,
       r.item_id,
       hero ? "member:" + hero : "",
       integer(r.quantity, 1),
-      { hidden: !!r.secret },
+      { hidden: !!(r.secret || item.hidden) },
     );
     return;
   }
@@ -98,7 +107,7 @@ function grant(s, r, hero) {
   if (r.type === "rep") {
     const f = byId(s.factions, r.faction);
     integer(r.amount, -100000);
-    f.repPoints = Math.max(-6000, Math.min(42999, f.repPoints + r.amount));
+    f.repPoints = Math.max(-6000, Math.min(42999, (f.repPoints || 0) + r.amount));
     return;
   }
   if (r.type === "contact") {
@@ -133,93 +142,146 @@ function grant(s, r, hero) {
   }
   requireThat(false, "Неизвестная награда");
 }
+const errandModes = { check: "Проверка навыка", certain: "Гарантированный результат", master: "Решает мастер" };
+function errandMode(option) {
+  return option.mode || (option.encounter ? "master" : "check");
+}
+function pendingErrands(s, hero) {
+  return (s.engine.companionRequests || []).filter((row) =>
+    row.kind === "errand" && row.status === "pending" && (!hero || row.hero === hero));
+}
+function errandCost(s, q, hero) {
+  const cost = { hours: q.hours ?? 1, gold: q.cost_gold || 0, item: q.cost_item_id, qty: q.cost_quantity || 0 };
+  const reasons = [];
+  if (remaining(s, hero) < cost.hours) reasons.push("Недостаточно времени");
+  if (profile(s, hero).wallet < cost.gold) reasons.push("Недостаточно золота");
+  if (cost.item && s.company.inventory.filter((row) => row.owner === "member:" + hero &&
+      row.item_id === cost.item && !row.properties && !row.hidden).reduce((sum, row) => sum + row.qty, 0) < cost.qty)
+    reasons.push("Не хватает предметов");
+  return { ...cost, reasons };
+}
+const errandRewardTargets = {
+  item: ["item_id", (s) => s.engine.items],
+  rep: ["faction", (s) => s.factions],
+  contact: ["npc", (s) => s.portal.people],
+  discover: ["node", (s) => s.nodes],
+  achievement: ["achievement", (s) => s.portal.achievements],
+  recipe: ["recipe_id", (s) => s.engine.recipes],
+};
+function validateErrandReward(s, reward) {
+  requireThat(["success", "failure"].includes(reward.when), "Укажите исход для награды");
+  if (reward.type === "gold") integer(reward.amount, 0);
+  else {
+    requireThat(Object.hasOwn(errandRewardTargets, reward.type), "Неизвестная награда");
+    const [field, rows] = errandRewardTargets[reward.type];
+    requireThat((rows(s) || []).some((row) => row.id === reward[field]), "Запись для награды отсутствует в справочнике");
+  }
+  if (reward.type === "item") integer(reward.quantity, 1);
+  if (reward.type === "rep") integer(reward.amount, -100000, 100000);
+}
 register("errand", "master", (s, p) => {
-  adventure(s);
-  requireThat(p.title && p.options.length, "Нужны название и варианты");
-  const id = p.id || crypto.randomUUID();
-  const q = {
-    id,
-    title: p.title,
-    type: "local",
-    desc: p.desc,
-    region_id: p.region_id,
-    hours: integer(p.hours, 1),
-    repeat: p.repeat,
-    period: p.period || 0,
-    conditions: p.conditions || {},
-    status: "available",
-    rewards: [],
-  };
-  const prior = s.contracts.find((x) => x.id === id);
+  const e = adventure(s), id = p.id || crypto.randomUUID();
+  requireThat(p.title?.trim() && p.options?.length, "Нужны название и варианты");
+  const prior = s.contracts.find((row) => row.id === id);
   requireThat(!prior || prior.type === "local", "ID занят контрактом");
+  const q = {
+    id, title: p.title.trim(), type: "local", desc: p.desc, region_id: p.region_id,
+    hours: integer(p.hours, 0), repeat: p.repeat, period: p.period || 0,
+    conditions: p.conditions || {}, status: p.status ?? prior?.status ?? "available",
+  };
+  for (const key of ["location", "giver", "faction", "hidden", "cost_gold", "cost_item_id", "cost_quantity"])
+    if (Object.hasOwn(p, key)) q[key] = p[key];
+  for (const [key, rows] of [["location",s.nodes],["giver",s.portal.people],["faction",s.factions],
+    ["region_id",e.regions],["cost_item_id",e.items]])
+    if (q[key]) byId(rows || [], q[key]);
+  if (q.cost_item_id) integer(q.cost_quantity, 1);
+  if (q.cost_gold != null) integer(q.cost_gold, 0);
+  requireThat(!q.repeat || ["once","day","stay","period"].includes(q.repeat), "Некорректная периодичность");
+  if (q.repeat === "period") integer(q.period, 1);
   if (prior) Object.assign(prior, q);
-  else s.contracts.push(q);
+  else s.contracts.push({ ...q, rewards: [] });
   for (const o of p.options) {
-    integer(o.dc, 0, 100);
-    requireThat(o.name && Object.hasOwn(skills, o.skill), "Проверьте вариант");
-    const existing =
-      o.id &&
-      s.engine.solutions.find((x) => x.id === o.id && x.quest_id === id);
+    const mode = errandMode(o);
+    requireThat(o.name?.trim() && Object.hasOwn(errandModes, mode), "Проверьте вариант");
+    if (mode === "check") {
+      requireThat(Object.hasOwn(skills, o.skill), "Выберите навык");
+      integer(o.dc, 0, 100);
+    }
+    const existing = o.id && e.solutions.find((row) => row.id === o.id && row.quest_id === id);
     const key = existing?.id || crypto.randomUUID();
-    if (existing) Object.assign(existing, o);
-    else s.engine.solutions.push({ ...o, id: key, quest_id: id });
-    const reward = s.engine.rewards.find(
-      (r) => r.solution_id === key && r.when === "success" && r.type === "gold",
-    );
-    if (reward) reward.amount = integer(o.gold);
-    else if (o.gold)
-      s.engine.rewards.push({
-        id: crypto.randomUUID(),
-        solution_id: key,
-        type: "gold",
-        amount: integer(o.gold),
-        when: "success",
-      });
+    const fields = {name:o.name.trim(), skill:o.skill, stat:o.stat, tool:o.tool, dc:o.dc,
+      success:o.success, failure:o.failure, secret:!!o.secret};
+    const { rewards, gold } = o;
+    if (existing) Object.assign(existing, fields, {mode});
+    else e.solutions.push({ ...fields, mode, id:key, quest_id:id });
+    if (rewards != null) {
+      requireThat(Array.isArray(rewards), "Ожидался список наград");
+      for (const reward of rewards) validateErrandReward(s, reward);
+      e.rewards = e.rewards.filter((row) => row.solution_id !== key);
+      for (const reward of rewards) {
+        const id = validId(reward.id) ? reward.id : crypto.randomUUID();
+        requireThat(!e.rewards.some((row) => row.id === id), "ID награды уже используется");
+        e.rewards.push({ ...reward, id, solution_id:key });
+      }
+    } else if (gold != null) {
+      const reward = e.rewards.find((row) => row.solution_id === key && row.when === "success" && row.type === "gold");
+      if (reward) reward.amount = integer(gold);
+      else if (gold) e.rewards.push({ id:crypto.randomUUID(), solution_id:key, type:"gold", amount:integer(gold), when:"success" });
+    }
   }
 });
+function finishErrand(s, entry, success, result, rewards) {
+  for (const reward of rewards)
+    if (reward.when === (success ? "success" : "failure")) grant(s, reward, entry.hero);
+  const text = result || (success ? "Поручение выполнено" : "Поручение не удалось");
+  adventure(s).completions.push({
+    hero:entry.hero, quest:entry.quest, option:entry.option, stay:entry.stay, day:entry.day,
+    year:entry.year, success, result:text,
+  });
+  (s.journal ??= []).unshift({
+    id: crypto.randomUUID(), kind: "contract", title: entry.title, text, hidden: true,
+    day: s.company.day, year: s.company.year,
+  });
+}
+function resolveErrandRequest(s, request, p) {
+  requireThat(typeof p.approve === "boolean", "Выберите исход поручения");
+  requireThat(p.result == null || typeof p.result === "string" && p.result.length <= 4000, "Проверьте текст решения");
+  const approved = p.approve, resolution = request.resolution;
+  const result = p.result?.trim() || (approved ? resolution.success : resolution.failure) ||
+    (approved ? "Поручение выполнено" : "Поручение не удалось");
+  finishErrand(s, request, approved, result, resolution.rewards);
+  Object.assign(request, { status:approved ? "approved" : "declined", result });
+  delete request.resolution;
+}
 register("quest", "hero", (s, p) => {
-  const e = adventure(s),
-    q = byId(s.contracts, p.quest),
-    o = byId(e.solutions, p.option);
-  requireThat(
-    q.type === "local" && q.id === o.quest_id && questAvailable(s, q, p.hero),
-    "Поручение недоступно",
-  );
-  spend(s, p.hero, q.hours || 1, q.title);
-  const r = ability(profile(s, p.hero), {
-    skill: o.skill,
-    tool: o.tool,
-    stat: o.stat,
-    dc: o.dc,
-    mode: "normal",
-  });
-  e.rolls.unshift({ ...r, hero: p.hero, label: q.title });
-  for (const rw of e.rewards.filter(
-    (x) =>
-      x.solution_id === o.id && x.when === (r.success ? "success" : "failure"),
-  ))
-    grant(s, rw, p.hero);
-  const result = o.encounter
-    ? "Требуется решение мастера"
-    : r.success
-      ? o.success
-      : o.failure;
-  e.completions.push({
-    hero: p.hero,
-    quest: q.id,
-    option: o.id,
-    stay: currentStay(s).id,
-    day: s.company.day,
-    result,
-  });
-  s.journal.unshift({
-    id: crypto.randomUUID(),
-    kind: "contract",
-    title: q.title,
-    text: result || "",
-    day: s.company.day,
-    year: s.company.year,
-  });
+  const e = adventure(s), q = byId(s.contracts, p.quest), o = byId(e.solutions, p.option);
+  requireThat(q.type === "local" && q.id === o.quest_id && !o.hidden && !o.archived &&
+    s.engine.phase === "stay" && questAvailable(s, q, p.hero), "Поручение недоступно");
+  const cost = errandCost(s, q, p.hero);
+  requireThat(!cost.reasons.length, cost.reasons.join(" · "));
+  if (cost.hours) spend(s, p.hero, cost.hours, q.title);
+  if (cost.gold) {
+    const purse = profile(s, p.hero);
+    purse.wallet = tradeMoney(purse.wallet - cost.gold);
+  }
+  if (cost.item) take(s, cost.item, "member:" + p.hero, cost.qty, (row) => !row.hidden);
+  const entry = { hero:p.hero, quest:q.id, option:o.id, stay:currentStay(s).id, day:s.company.day, year:s.company.year, title:q.title };
+  const rewards = e.rewards.filter((row) => row.solution_id === o.id);
+  const mode = errandMode(o);
+  if (mode === "master") {
+    (e.companionRequests ??= []).unshift({
+      ...entry, id:crypto.randomUUID(), kind:"errand", status:"pending", message:o.name,
+      resolution:{ success:o.success, failure:o.failure, rewards:structuredClone(rewards) },
+    });
+    return;
+  }
+  let success = true;
+  if (mode === "check") {
+    const roll = ability(profile(s, p.hero), { skill:o.skill, tool:o.tool, stat:o.stat, dc:o.dc, mode:"normal" });
+    e.rolls.unshift({ ...roll, hero:p.hero, label:q.title, showDC:!o.secret && currentStay(s).showDC !== false });
+    success = roll.success;
+  }
+  finishErrand(s, entry, success, success ? o.success : o.failure, rewards);
 });
 register("session", "master", (s, p) => {
   const e = adventure(s);

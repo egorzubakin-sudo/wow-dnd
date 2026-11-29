@@ -111,9 +111,16 @@ function companionRequestRow(row) {
 }
 function companionRequestsPage() {
   if (player) return;
-  const rows = S.engine.companionRequests || [];
-  openModal("Обращения к спутникам", '<div class="stack">' + (rows.map((row) =>
-    '<div><small>' + esc(S.portal.people.find((x) => x.id === row.npc)?.title || "Персонаж") +
+  const rows = (S.engine.companionRequests || []).filter((row) => row.kind !== "errand");
+  openRequestList("Обращения к спутникам", rows);
+}
+function errandRequestsPage() {
+  if (player) return;
+  openRequestList("Поручения на рассмотрении", pendingErrands(S));
+}
+function openRequestList(title, rows) {
+  openModal(title, '<div class="stack">' + (rows.map((row) =>
+    '<div><small>' + esc(S.portal.people.find((x) => x.id === row.npc)?.title || (row.kind === "errand" ? "Поручение" : "Персонаж")) +
     ' · ' + esc(memberName(S.company.members.find((m) => m.id === row.hero))) +
     '</small>' + companionRequestRow(row) + '</div>').join("") || emptyScene("Обращений пока нет.")) + '</div>');
 }
@@ -123,8 +130,9 @@ function resolveCompanionDialog(id) {
   if (!row || row.status !== "pending") return;
   commandForm("Решение · " + row.title,
     '<p class="record-body">' + esc(row.message) + '</p>' +
-    pick("Ответ", "npcApprove", [["approve","Принять"],["decline","Отклонить"]], "approve") +
-    area("Что произошло", "npcResult"), "resolveCompanionRequest",
+    pick("Ответ", "npcApprove", row.kind === "errand" ?
+      [["approve","Успех"],["decline","Провал"]] : [["approve","Принять"],["decline","Отклонить"]], "approve") +
+    area("Что произошло", "npcResult", "", row.kind === "errand" ? "По умолчанию используется текст из поручения" : ""), "resolveCompanionRequest",
     () => ({ id, approve: val("npcApprove") === "approve", result: val("npcResult") }));
 }
 

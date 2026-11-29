@@ -52,6 +52,15 @@
   assert.equal(profile(s, "h").wallet, 5);
   assert.equal(remaining(s, "h"), 6);
   assert.throws(() => run(master, "resolveCompanionRequest", { id, approve: true, result: "Повтор" }), /уже рассмотрел/);
+  s.engine.recipes.push({id:"companion-blueprint",name:"Тайна рудокопа",item_id:"iron",profession_id:"smithing",hours:1,quantity:1,rank:4});
+  const lesson = {id:"teach",kind:"recipe",name:"Рассказать о чертеже",target:"companion-blueprint",states:["traveling"],gold:1,hours:0};
+  run(master,"npcParticipation",{id:"npc",value:{...config,actions:[...actions,lesson]}});
+  const ref = {npc:"npc",action:"teach"};
+  run(actor,"companionRequest",{hero:"h",ref,message:"Покажите, как это сделано"});
+  assert(!profile(s,"h").recipes.includes(lesson.target));
+  run(master,"resolveCompanionRequest",{id:s.engine.companionRequests[0].id,approve:true,result:"Показал"});
+  assert(profile(s,"h").recipes.includes(lesson.target));
+  assert.throws(() => run(actor,"companionRequest",{hero:"h",ref,message:"Ещё раз"}),/уже известен/);
   const settled = { ...config, companion: { state: "settled", location: "port" } };
   run(master, "npcParticipation", { id: "npc", value: settled });
   assert.throws(() => run(actor, "gather", { hero: "h", profession: "mining", companion: ore }), /другом поселении/);

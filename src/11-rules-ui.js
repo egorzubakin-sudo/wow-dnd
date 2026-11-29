@@ -84,7 +84,6 @@ function editMember(id, focusSection) {
   const unlisted = (rows, selected) =>
     selected.filter((value) => !rows.some(([key]) => key === value));
   const professions = pairs(catalog.professions).sort(byName);
-  const recipes = pairs(catalog.recipes).sort(byName);
   const tools = [
     ...new Set([
       ...heroToolChoices,
@@ -94,7 +93,6 @@ function editMember(id, focusSection) {
     ]),
   ].sort((a, b) => a.localeCompare(b, "ru"));
   const oldProfessions = unlisted(professions, p.professions);
-  const oldRecipes = unlisted(recipes, p.recipes);
   const describeMissing = (values) =>
     values.map((value, index) => [
       value,
@@ -190,21 +188,14 @@ function editMember(id, focusSection) {
       ) +
       heroFormSection(
         "heroTraining",
-        "Инструменты и известные рецепты",
+        "Инструменты",
         "<h3>Владение инструментами</h3>" +
           heroChecklist(
             "heroTool",
             tools.map((name) => [name, name]),
             p.tools,
           ) +
-          "<h3>Известные рецепты</h3>" +
-          (recipes.length || oldRecipes.length
-            ? heroChecklist(
-                "heroRecipe",
-                [...recipes, ...describeMissing(oldRecipes)],
-                p.recipes,
-              )
-            : '<p class="muted">Рецепты появятся после заполнения книги рецептов.</p>'),
+          (master && id ? '<p class="muted">Стартовые и изученные рецепты настраиваются в разделе «Ремесло → Знания героя».</p>' : ""),
       ) +
       heroFormSection(
         "heroPortrait",
@@ -288,7 +279,7 @@ function editMember(id, focusSection) {
             ),
             tools: checklist("heroTool"),
             professions: checklist("heroProfession"),
-            recipes: checklist("heroRecipe"),
+            ...(master ? { recipes:p.recipes } : {}),
             bonus: master ? num("bonus") : p.bonus,
             proficiency: master
               ? val("bv") === ""
@@ -419,11 +410,6 @@ function stayForm(edit = null) {
         "Показывать игрокам сложность занятий",
         "showDC",
         edit ? edit.showDC !== false : false,
-      ) +
-      check(
-        "Разрешить отъезд с открытыми проектами",
-        "early",
-        edit?.early ?? true,
       ),
     edit ? "editStay" : "stay",
     async () => ({
@@ -438,7 +424,6 @@ function stayForm(edit = null) {
       hours: num("hrs"),
       services: listText("services"),
       description: val("notes"),
-      early: $("early").checked,
     }),
   );
 }

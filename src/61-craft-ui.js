@@ -3,9 +3,37 @@ let craftTab = "recipes",
   craftRecipe = "",
   craftQuery = "",
   craftQuality = "",
-  craftFilter = "",
+  craftFilter = "known",
   craftSort = "name";
-let craftCompanionContext = null;
+let craftCompanionContext = null, craftPreferencesKey = "";
+function loadCraftPreferences() {
+  const key = "atlas-craft:" + (sharedGame?.campaign || "local") + ":" + actor?.nick;
+  if (key === craftPreferencesKey) return;
+  craftPreferencesKey = key;
+  let prefs = {};
+  try { prefs = JSON.parse(localStorage.getItem(key)) || {}; } catch {}
+  craftProfession = prefs.profession || "";
+  craftQuality = prefs.quality || "";
+  craftFilter = prefs.filter ?? "known";
+  craftSort = prefs.sort || "name";
+  craftRecipe = craftQuery = "";
+}
+function saveCraftPreferences() {
+  try {
+    localStorage.setItem(craftPreferencesKey,JSON.stringify({
+      profession:craftProfession,quality:craftQuality,filter:craftFilter,sort:craftSort,
+    }));
+  } catch {}
+}
+function openRecipeEntry(id) {
+  loadCraftPreferences();
+  const recipe = S.engine.recipes.find((r) => r.id === id);
+  if (!recipe) return;
+  craftProfession = recipe.profession_id;
+  craftRecipe = id;
+  craftFilter = craftQuery = craftQuality = "";
+  openCraftTab("recipes");
+}
 const professionRanks = [
   "Ученик",
   "Подмастерье",
@@ -14,6 +42,7 @@ const professionRanks = [
   "Мастер",
 ];
 function openCraftTab(section, profession = "", companion = null) {
+  loadCraftPreferences();
   craftCompanionContext = companion;
   craftTab = section;
   if (profession) {
@@ -24,9 +53,7 @@ function openCraftTab(section, profession = "", companion = null) {
   switchTab("craft");
 }
 function professionRank(p, id) {
-  return S.engine.requireTrainer
-    ? Math.min(bv(p), p.trained?.[id] || 2)
-    : bv(p);
+  return recipeRank(S, p, id);
 }
 function sourceLabel(source) {
   const names = { phb2024: "Книга игрока D&D 2024", dmg2024: "Руководство мастера D&D 2024", wow: "D&D: World of Warcraft" };
@@ -37,11 +64,7 @@ function sourceLabel(source) {
   return "";
 }
 function knownRecipe(p, r) {
-  return !!(
-    r.basic ||
-    p.recipes.includes(r.id) ||
-    activeEffects(S).some((e) => e.recipes?.includes(r.id))
-  );
+  return recipeKnown(S, p, r);
 }
 function recipeAvailability(hero, p, r, quote) {
   const reasons = [];
@@ -70,7 +93,7 @@ function recipeAvailability(hero, p, r, quote) {
     )
   )
     reasons.push("В сумках нет нужного оборудования");
-  if (r.conditions && !meetsConditions(S, hero, r.conditions))
+  if (r.conditionsUnavailable || r.conditions && !meetsConditions(S, hero, r.conditions))
     reasons.push("Особые условия рецепта не выполнены");
   if (!reasons.length && !canCraft(S, hero, r))
     reasons.push("Условия изготовления не выполнены");
@@ -94,12 +117,11 @@ function craftTabButton(label, id, container) {
   container.append(b);
 }
 function renderCraft() {
+  loadCraftPreferences();
   const hero = chosen(),
     member = hero ? heroOf(S, hero) : null,
     p = hero ? profile(S, hero) : null;
   const cover = safeImage(S.settings.visual?.covers?.craft);
-  if (craftProfession == null && S.engine.recipes.length)
-    craftProfession = S.engine.recipes[0].profession_id;
   $("main").innerHTML =
     '<div class="atlas-kit kit-craft"><div class="kit-sectionhead ' +
     (cover ? "kit-section-art" : "") +
@@ -130,6 +152,7 @@ function renderCraft() {
       ? visualMenu(
           "Управление ремеслом",
           visualAction("Редактор профессий", "professionEditor()") +
+            (hero ? visualAction("Знания героя", "recipeKnowledgeDialog(" + jsid(hero) + ")") : "") +
             visualAction("Недельный профиль ремесла", "craftTempoForm()") +
             visualAction("Обложка раздела", "editSectionCover('craft')"),
         )
@@ -164,9 +187,8 @@ function renderCraft() {
   else root.insertAdjacentHTML("afterend", companionPanel("craft"));
 }
 function drawProfessionPills() {
-  const table = S.engine.professions.filter((p) =>
-    S.engine.recipes.some((r) => r.profession_id === p.id),
-  );
+  const producers = new Set(S.engine.recipes.map((r) => r.profession_id));
+  const table = S.engine.professions.filter((p) => producers.has(p.id));
   const order = ["smithing", "alchemy", "cooking"];
   const rank = (id) => (order.includes(id) ? order.indexOf(id) : order.length);
   table.sort((a, b) => rank(a.id) - rank(b.id));
@@ -185,6 +207,7 @@ function drawProfessionPills() {
   const all = button("Все рецепты", () => {
     craftProfession = "";
     craftRecipe = "";
+    craftFilter = "";
     renderCraft();
   });
   all.className = "kit-tab";
@@ -323,7 +346,7 @@ function renderRecipeList(root, hero) {
       [
         ["", "Все"],
         ["known", "Известные"],
-        ["ready", "Можно изготовить"],
+        ["ready", "Могу изготовить"],
         ["missing", "Не хватает материалов"],
         ["locked", "Недоступные"],
       ],
@@ -340,37 +363,45 @@ function renderRecipeList(root, hero) {
       craftSort,
     ) +
     '</details><div id="recipeList" class="kit-recipe-list" aria-label="Рецепты"></div></div><article id="recipeDetail" class="kit-recipe-detail"></article></div>';
+  const items = new Map(S.engine.items.map((row) => [row.id,row]));
+  const available = new Map();
+  let limit = 40;
+  function quoteFor(r) {
+    if (!available.has(r.id)) {
+      let quote = null, reasons = ["Выберите героя"];
+      if (hero) {
+        try {
+          quote = projectQuote(S, {hero,recipe:r.id,qty:1});
+          reasons = recipeAvailability(hero,p,r,quote);
+        } catch (error) {
+          reasons = [error.message];
+        }
+      }
+      available.set(r.id, {quote,reasons});
+    }
+    return available.get(r.id);
+  }
   function refresh() {
     craftQuery = val("recipeQuery");
     craftProfession = val("recipeProfession");
     craftQuality = val("recipeQuality");
     craftFilter = val("recipeFilter");
     craftSort = val("recipeSort");
+    saveCraftPreferences();
+    const search = craftQuery.trim().toLocaleLowerCase("ru");
     const rows = S.engine.recipes
-      .map((r) => {
-        const item = S.engine.items.find((i) => i.id === r.item_id);
-        const quote = hero
-          ? projectQuote(S, { hero, recipe: r.id, qty: 1 })
-          : null;
-        const reasons = quote
-          ? recipeAvailability(hero, p, r, quote)
-          : ["Выберите героя"];
-        return { r, item, quote, reasons };
-      })
-      .filter(
-        ({ r, item, quote, reasons }) =>
-          (!craftProfession || r.profession_id === craftProfession) &&
-          (!craftQuality || item?.quality === craftQuality) &&
-          (r.name + " " + (item?.name || ""))
-            .toLocaleLowerCase("ru")
-            .includes(craftQuery.trim().toLocaleLowerCase("ru")) &&
-          (!craftFilter ||
-            (craftFilter === "known" && p && knownRecipe(p, r)) ||
-            (craftFilter === "ready" && !reasons.length) ||
-            (craftFilter === "missing" &&
-              quote?.materials.some((x) => x.have < x.qty)) ||
-            (craftFilter === "locked" && reasons.length)),
-      );
+      .filter((r) => !r.archived && (!player || !r.hidden) && (!craftProfession || r.profession_id === craftProfession) &&
+        (craftFilter !== "known" || p && learnedProfession(p,r.profession_id) && knownRecipe(p,r)))
+      .map((r) => ({r,item:items.get(r.item_id)}))
+      .filter(({r,item}) => {
+        if (player && (item?.hidden || item?.archived) || craftQuality && item?.quality !== craftQuality ||
+            search && !(r.name + " " + (item?.name || "")).toLocaleLowerCase("ru").includes(search)) return false;
+        if (!["ready","missing","locked"].includes(craftFilter)) return true;
+        const {quote,reasons} = quoteFor(r);
+        if (craftFilter === "ready") return !reasons.length;
+        if (craftFilter === "missing") return quote?.materials.some((row) => row.have < row.qty);
+        return reasons.length > 0;
+      });
     rows.sort(
       (a, b) =>
         (craftSort === "time"
@@ -390,7 +421,9 @@ function renderRecipeList(root, hero) {
       return;
     }
     craftRecipe = selected.r.id;
-    for (const row of rows) {
+    const pageRows = rows.slice(0,limit);
+    if (!pageRows.includes(selected)) pageRows.unshift(selected);
+    for (const row of pageRows) {
       const b = button(row.r.name, () => {
         craftRecipe = row.r.id;
         refresh();
@@ -406,12 +439,13 @@ function renderRecipeList(root, hero) {
         '">' +
         esc(row.r.name) +
         "</strong><small>" +
-        timeLabel(row.quote?.work ?? row.r.hours) +
+        timeLabel(row.r.hours) +
         " · " +
         esc(professionRanks[(row.r.rank || 2) - 2] || recipeQuality(row.item)) +
         '</small></span><span aria-hidden="true">›</span>';
       list.append(b);
     }
+    if (rows.length > limit) list.append(button("Показать ещё", () => { limit += 40; refresh(); }));
     renderRecipeDetail(detail, hero, p, selected.r, selected.item);
   }
   for (const id of [
@@ -421,7 +455,7 @@ function renderRecipeList(root, hero) {
     "recipeFilter",
     "recipeSort",
   ])
-    $(id).oninput = refresh;
+    $(id).oninput = () => { limit = 40; refresh(); };
   refresh();
 }
 function renderRecipeDetail(root, hero, p, r, item) {
@@ -572,7 +606,7 @@ function renderRecipeDetail(root, hero, p, r, item) {
                   (x.have >= x.qty ? "game-good" : "game-bad") +
                   '">' +
                   esc(x.have + " / " + x.qty) +
-                  "</strong></div>"
+                  "</strong></div>" + (x.have < x.qty ? materialRecipeLinks(x.item,r.id) : "")
                 );
               })
               .join("")
@@ -616,6 +650,46 @@ function renderRecipeDetail(root, hero, p, r, item) {
     if ($(id)) $(id).oninput = refresh;
   refresh();
 }
+function materialRecipeLinks(item, current) {
+  const ways = S.engine.recipes.filter((row) => row.item_id === item && row.id !== current && !row.archived &&
+    (!player || !row.hidden)).slice(0,3);
+  return ways.length ? '<div class="actions kit-ingredient-links">' +
+    ways.map((row) => visualAction("Изготовить материал · " + row.name,"openRecipeEntry(" + jsid(row.id) + ")","ghost")).join("") +
+    '</div>' : "";
+}
+function recipeKnowledgeDialog(hero) {
+  if (player || !hero) return;
+  const rows = S.engine.recipes.filter((row) => !row.archived);
+  const h = profile(S,hero);
+  form("Изученные рецепты · " + memberName(heroOf(S,hero)),
+    input("Найти рецепт","knowledgeQuery","search") + pick("Рецепт","knowledgeRecipe",[],"") +
+    pick("Действие","knowledgeAction",[["learn","Выдать рецепт"],["forget","Убрать из изученных"]],"learn"),
+    async () => {
+      const id = val("knowledgeRecipe");
+      requireThat(id,"Выберите рецепт");
+      await execute("recipeKnowledge",{hero,recipe:id,forget:val("knowledgeAction")==="forget"});
+      toast("Знания героя обновлены");
+    });
+  function draw() {
+    const term = val("knowledgeQuery").trim().toLowerCase(), forget = val("knowledgeAction") === "forget";
+    const choices = forget ? h.recipes.map((id) => rows.find((row) => row.id === id) || {id,name:id}) :
+      rows.filter((row) => !h.recipes.includes(row.id));
+    const matching = choices.filter((row) => row.name.toLowerCase().includes(term));
+    $("knowledgeRecipe").replaceChildren(...matching.slice(0,70).map((row) => new Option(row.name,row.id)));
+  }
+  $("knowledgeQuery").oninput = draw;
+  $("knowledgeAction").onchange = draw;
+  draw();
+}
+function learnBlueprintDialog(id) {
+  const stack = S.company.inventory.find((row) => row.id === id);
+  const item = stack && S.engine.items.find((row) => row.id === stack.item_id);
+  const recipe = item && S.engine.recipes.find((row) => row.id === item.blueprint_recipe_id);
+  const hero = stack?.owner?.startsWith("member:") && stack.owner.slice(7);
+  if (!hero || !recipe || !owned(actor,hero)) return;
+  commandForm("Изучить чертёж", "<p>" + esc(recipe.name) + "</p><p>Из сумок будет списан один чертёж.</p>",
+    "learnBlueprint", () => ({hero,stack:id}), "Изучить");
+}
 function renderProjects(root, hero) {
   root.classList.add("kit-projects");
   const groups = { active: [], paused: [], done: [] };
@@ -626,6 +700,7 @@ function renderProjects(root, hero) {
   };
   for (const j of S.engine.projects) {
     if (player && !owned(actor, j.hero)) continue;
+    if (root.id === "craftProjectRows" && (j.status !== "active" || j.hero !== hero)) continue;
     const canContinue =
       hero &&
       facilities(S, j.recipe) &&
@@ -645,7 +720,7 @@ function renderProjects(root, hero) {
         "beforeend",
         '<p class="muted">В этом списке пока нет проектов.</p>',
       );
-    for (const j of rows) {
+    for (const j of root.id === "craftProjectRows" ? rows.slice(0,4) : rows) {
       const row = document.createElement("article"),
         member = S.company.members.find((m) => m.id === j.hero);
       row.className = "project-row";

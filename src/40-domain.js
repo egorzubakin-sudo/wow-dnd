@@ -41,7 +41,7 @@ const tables = {
   items: [
     "Каталог предметов",
     "engine.items",
-    "id name category quality value_gp:num desc? icon? iconId? image? unit? profession_id:@professions? stackable:bool? hidden:bool? properties:json? original:bool? rules:json? base_item_id:@originalEquipment? craft_properties:json? craft_slots:int? magic_slots:int? trade_product:bool?",
+    "id name category quality value_gp:num desc? icon? iconId? image? unit? profession_id:@professions? stackable:bool? hidden:bool? properties:json? original:bool? rules:json? base_item_id:@originalEquipment? craft_properties:json? craft_slots:int? magic_slots:int? trade_product:bool? blueprint_recipe_id:@recipes?",
   ],
   professions: [
     "Профессии",
@@ -103,17 +103,17 @@ const tables = {
   errands: [
     "Местные поручения",
     "contracts",
-    "id title desc? hours:pos region_id:@regions? location:@nodes? giver:@people? faction:@factions? conditions:json? repeat? image? period:pos? hidden:bool?",
+    "id title desc? hours:int cost_gold:int? cost_item_id:@items? cost_quantity:pos? region_id:@regions? location:@nodes? giver:@people? faction:@factions? conditions:json? repeat? image? period:pos? hidden:bool?",
   ],
   solutions: [
     "Решения поручений",
     "engine.solutions",
-    "id quest_id:@errands name skill dc:int stat? tool? success? failure? encounter:bool?",
+    "id quest_id:@errands name mode? skill? dc:int? stat? tool? success? failure? encounter:bool? secret:bool?",
   ],
   rewards: [
     "Структурированные награды",
     "engine.rewards",
-    "id solution_id:@solutions type when amount:signed? item_id:@items? quantity:pos? secret:bool? faction:@factions? npc:@people? node:@nodes? achievement:@achievements?",
+    "id solution_id:@solutions type when amount:signed? item_id:@items? quantity:pos? secret:bool? faction:@factions? npc:@people? node:@nodes? achievement:@achievements? recipe_id:@recipes?",
   ],
   achievements: [
     "Достижения",
@@ -405,11 +405,18 @@ function rowFrom(k, row, categories = []) {
       "Проверьте количество и профессию",
     );
   if (k === "errands") {
+    requireThat(!!out.cost_item_id === !!out.cost_quantity, "Укажите предмет и количество для расхода");
     out.type = "local";
     out.status = "available";
   }
-  if (k === "solutions")
-    requireThat(Object.hasOwn(skills, out.skill), "Неизвестный навык");
+  if (k === "solutions") {
+    const mode = errandMode(out);
+    requireThat(Object.hasOwn(errandModes, mode), "Неизвестный способ решения поручения");
+    if (mode === "check") {
+      requireThat(Object.hasOwn(skills, out.skill), "Неизвестный навык");
+      integer(out.dc, 0, 100);
+    }
+  }
   if (k === "rewards") {
     requireThat(
       ["gold", "rep", "item", "contact", "discover", "achievement"].includes(
@@ -424,6 +431,7 @@ function rowFrom(k, row, categories = []) {
       discover: ["node"],
       contact: ["npc"],
       achievement: ["achievement"],
+      recipe: ["recipe_id"],
     };
     requireThat(
       req[out.type].every((key) => out[key] != null) &&
@@ -665,6 +673,9 @@ function planImport(s, pack, mode, options = {}) {
     }
   }
   if (hadMap) check(() => validateCartography(next), "Карты");
+  for (const request of pendingErrands(next))
+    for (const reward of request.resolution.rewards)
+      check(() => validateErrandReward(next, reward), "Награда ожидающего поручения " + request.title);
   check(() => validateTradeCatalog(next), "Экономика");
   return { next, count, issues, changes };
 }

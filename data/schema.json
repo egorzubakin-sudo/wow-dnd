@@ -2207,6 +2207,18 @@
           "example": false
         },
         {
+          "name": "blueprint_recipe_id",
+          "type": "@recipes",
+          "optional": true,
+          "purpose": "ID связанной записи из recipes",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": "recipes",
+          "example": "make-bar"
+        },
+        {
           "name": "source",
           "type": "json",
           "optional": true,
@@ -3055,6 +3067,18 @@
           "unit": null,
           "reference": null,
           "example": false
+        },
+        {
+          "name": "blueprint_recipe_id",
+          "type": "@recipes",
+          "optional": true,
+          "purpose": "ID связанной записи из recipes",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": "recipes",
+          "example": "make-bar"
         },
         {
           "name": "source",
@@ -4214,6 +4238,18 @@
           "example": false
         },
         {
+          "name": "blueprint_recipe_id",
+          "type": "@recipes",
+          "optional": true,
+          "purpose": "ID связанной записи из recipes",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": "recipes",
+          "example": "make-bar"
+        },
+        {
           "name": "source",
           "type": "json",
           "optional": true,
@@ -4526,6 +4562,18 @@
           "example": false
         },
         {
+          "name": "blueprint_recipe_id",
+          "type": "@recipes",
+          "optional": true,
+          "purpose": "ID связанной записи из recipes",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": "recipes",
+          "example": "make-bar"
+        },
+        {
           "name": "source",
           "type": "json",
           "optional": true,
@@ -4830,6 +4878,18 @@
           "unit": null,
           "reference": null,
           "example": false
+        },
+        {
+          "name": "blueprint_recipe_id",
+          "type": "@recipes",
+          "optional": true,
+          "purpose": "ID связанной записи из recipes",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": "recipes",
+          "example": "make-bar"
         },
         {
           "name": "source",
@@ -7119,13 +7179,49 @@
         },
         {
           "name": "hours",
-          "type": "pos",
+          "type": "int",
           "optional": false,
           "purpose": "Длительность занятия или работы",
           "allowed": null,
           "constraint": null,
           "default": null,
           "unit": "ч",
+          "reference": null,
+          "example": 1
+        },
+        {
+          "name": "cost_gold",
+          "type": "int",
+          "optional": true,
+          "purpose": "Поле cost_gold из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": 0
+        },
+        {
+          "name": "cost_item_id",
+          "type": "@items",
+          "optional": true,
+          "purpose": "ID связанной записи из items",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": "items",
+          "example": "ore"
+        },
+        {
+          "name": "cost_quantity",
+          "type": "pos",
+          "optional": true,
+          "purpose": "Поле cost_quantity из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
           "reference": null,
           "example": 1
         },
@@ -7286,7 +7382,7 @@
     },
     "solutions": {
       "title": "Решения поручений",
-      "notes": "",
+      "notes": "mode: check требует skill и dc. certain завершает поручение без броска. master передаёт его мастеру. Старый флаг encounter равнозначен master.",
       "fields": [
         {
           "name": "id",
@@ -7325,9 +7421,25 @@
           "example": "Помочь"
         },
         {
+          "name": "mode",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле mode из справочника",
+          "allowed": [
+            "check",
+            "certain",
+            "master"
+          ],
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "check"
+        },
+        {
           "name": "skill",
           "type": "text",
-          "optional": false,
+          "optional": true,
           "purpose": "Название навыка",
           "allowed": null,
           "constraint": null,
@@ -7339,7 +7451,7 @@
         {
           "name": "dc",
           "type": "int",
-          "optional": false,
+          "optional": true,
           "purpose": "Сложность проверки",
           "allowed": null,
           "constraint": null,
@@ -7409,6 +7521,18 @@
           "example": false
         },
         {
+          "name": "secret",
+          "type": "bool",
+          "optional": true,
+          "purpose": "Скрытая награда или достижение",
+          "allowed": null,
+          "constraint": null,
+          "default": false,
+          "unit": null,
+          "reference": null,
+          "example": false
+        },
+        {
           "name": "source",
           "type": "json",
           "optional": true,
@@ -7447,7 +7571,7 @@
     },
     "rewards": {
       "title": "Структурированные награды",
-      "notes": "type: gold, item, rep, contact, discover, achievement. when: success или failure. Для item обязательны item_id и quantity, для rep — faction и amount.",
+      "notes": "type: gold, item, rep, contact, discover, achievement, recipe. Для recipe нужен recipe_id. when: success или failure. Для item обязательны item_id и quantity, для rep — faction и amount.",
       "fields": [
         {
           "name": "id",
@@ -7484,7 +7608,8 @@
             "item",
             "contact",
             "discover",
-            "achievement"
+            "achievement",
+            "recipe"
           ],
           "constraint": null,
           "default": null,
@@ -7602,6 +7727,18 @@
           "unit": null,
           "reference": "achievements",
           "example": "atlas-first-find"
+        },
+        {
+          "name": "recipe_id",
+          "type": "@recipes",
+          "optional": true,
+          "purpose": "ID связанной записи из recipes",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": "recipes",
+          "example": "make-bar"
         },
         {
           "name": "source",

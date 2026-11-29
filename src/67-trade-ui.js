@@ -2,6 +2,7 @@ function goldText(value) {
   return Number(value).toLocaleString("ru-RU", { maximumFractionDigits: 2 }) + " зм";
 }
 function openTradeRecipe(id, companion = null) {
+  loadCraftPreferences();
   const r = S.engine.recipes.find((x) => x.id === id);
   if (!r) return;
   craftProfession = r.profession_id;

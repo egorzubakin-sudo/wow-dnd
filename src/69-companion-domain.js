@@ -114,6 +114,8 @@ function companionActionState(s, actor, hero, ref) {
   const target = companionTarget(s, action);
   if (action.target && (!target || target.archived || (target.hidden && actor.role !== "master")))
     return denied("Связанная запись недоступна");
+  if (action.kind === "recipe" && target && recipeKnown(s, profile(s,hero), target))
+    return denied("Рецепт уже известен");
   return { npc, action, target, mechanic: companionMechanic(s, action) };
 }
 
@@ -167,12 +169,14 @@ register("companionRequest", "hero", (s, p, actor) => {
 register("resolveCompanionRequest", "master", (s, p, actor) => {
   const r = byId(s.engine.companionRequests || [], p.id);
   requireThat(r.status === "pending", "Мастер уже рассмотрел обращение");
+  if (r.kind === "errand") return resolveErrandRequest(s, r, p);
   requireThat(typeof p.result === "string" && p.result.trim() && p.result.length <= 4000, "Запишите решение мастера");
   if (p.approve === true) {
-    const { reason, action, mechanic } = companionActionState(s, actor, r.hero, { npc: r.npc, action: r.action });
+    const { reason, action, target, mechanic } = companionActionState(s, actor, r.hero, { npc: r.npc, action: r.action });
     requireThat(!reason && !mechanic, reason || "Взаимодействие изменилось");
     requireThat(action.gold === r.gold && action.hours === r.hours, "Условия обращения изменились");
     chargeCompanionAction(s, r.hero, action);
+    if (action.kind === "recipe" && target) learnRecipe(s,r.hero,target.id);
   }
   Object.assign(r, { status: p.approve === true ? "approved" : "declined", result: p.result.trim() });
 });

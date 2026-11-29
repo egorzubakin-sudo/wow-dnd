@@ -130,6 +130,21 @@ function validateBackup(raw) {
       tradeMoney(rental.cost);
     }
   }
+  for (const item of e.items || [])
+    if (item.blueprint_recipe_id)
+      requireThat((e.recipes || []).some((row) => row.id === item.blueprint_recipe_id), "Рецепт чертежа не найден");
+  for (const quest of raw.contracts || []) if (quest.type === "local") {
+    if (quest.cost_gold != null) integer(quest.cost_gold, 0);
+    if (quest.cost_item_id) {
+      integer(quest.cost_quantity, 1);
+      requireThat((e.items || []).some((row) => row.id === quest.cost_item_id), "Предмет для поручения не найден");
+    }
+  }
+  for (const request of pendingErrands(raw)) {
+    requireThat((raw.company.members || []).some((hero) => hero.id === request.hero) &&
+      Array.isArray(request.resolution?.rewards), "Некорректное ожидающее поручение");
+    for (const reward of request.resolution.rewards) validateErrandReward(raw, reward);
+  }
   const packageKeys = new Set();
   for (const pack of e.contentPackages || []) {
     contentMetadata(pack);

@@ -3798,7 +3798,7 @@ function deleteFaction(id){if(player||!confirm('Удалить фракцию? �
 function editCompany(){if(player)return;const c=S.company;openModal('Вольная компания',`<form id="cForm">${field('Название','cn',c.name,'text','required')}${field('Год после открытия Тёмного портала','cy',c.year,'number','min="1" required')}${field('День кампании','cday',c.day,'number','min="1" required')}${field('Казна, зм','cg',c.gold,'number','min="0" step="0.01" required')}${area('Описание хартии','cnotes',c.notes)}${controls()}</form>`);$('cForm').onsubmit=e=>{e.preventDefault();c.name=val('cn').trim()||'Вольная компания';if(!S.journey){c.year=int(val('cy'),1);c.day=int(val('cday'),1)}c.gold=Math.max(0,n(val('cg')));c.notes=val('cnotes');closeModal();commit()}}
 function treasury(){if(player)return;openModal('Казна компании',`<form id="trForm">${field('Изменение, зм (отрицательное — расход)','ta',0,'number','step="0.01" required')}${field('Назначение','tt','','text','required')}${controls('Записать операцию')}</form>`);$('trForm').onsubmit=e=>{e.preventDefault();const a=n(val('ta'));if(S.company.gold+a<0){toast('Недостаточно средств');return}S.company.gold=Math.round((S.company.gold+a)*100)/100;log('gold',val('tt'),`${a>=0?'+':''}${a} зм. Остаток: ${S.company.gold} зм.`);closeModal();commit()}}
 function advanceTime(){if(player||S.journey)return;openModal('Течение времени',`<form id="timeForm">${field('Дней','td',1,'number','min="1" required')}${field('Причина','tn','Отдых и дела в лагере')}${controls('Продвинуть календарь')}</form>`);$('timeForm').onsubmit=e=>{e.preventDefault();const days=int(val('td'),1);S.company.day+=days;log('time',val('tn')||'Течение времени',`Прошло ${days} дн.`);closeModal();commit()}}
-function removeMember(id){if(player)return;if(accounts.some(a=>a.heroes.includes(id))||S.company.inventory.some(x=>x.owner==='member:'+id&&x.qty>0)||S.engine.profiles?.[id]?.wallet||S.engine.projects?.some(j=>j.hero===id&&j.status==='active'))return toast('Перед удалением переназначьте аккаунт, имущество и открытые проекты героя.');if(S.journey?.guide===id){toast('Проводник сейчас в пути');return}if(confirm('Удалить участника?')){S.company.members=S.company.members.filter(m=>m.id!==id);commit()}}
+function removeMember(id){if(player)return;if(pendingErrands(S,id).length)return toast('Сначала рассмотрите открытые поручения героя.');if(accounts.some(a=>a.heroes.includes(id))||S.company.inventory.some(x=>x.owner==='member:'+id&&x.qty>0)||S.engine.profiles?.[id]?.wallet||S.engine.projects?.some(j=>j.hero===id&&j.status==='active'))return toast('Перед удалением переназначьте аккаунт, имущество и открытые проекты героя.');if(S.journey?.guide===id){toast('Проводник сейчас в пути');return}if(confirm('Удалить участника?')){S.company.members=S.company.members.filter(m=>m.id!==id);commit()}}
 function renderCamp(){$('main').innerHTML=`<div class="screen">${header('Лагерь компании','Четыре ветки развития. Отметки отражают решения за игровым столом.')}<div class="cards">${TALENTS.map(([branch,items])=>`<div class="card"><h3>${esc(branch)}</h3>${items.map((t,i)=>`<div class="row rule"><span class="tag">${i+1}</span><div style="flex:1"><strong>${esc(t)}</strong><br><small>${[100,300,750][i]} зм · ориентировочная стоимость</small></div>${player?`<span class="tag">${S.company.talents[t]?'Открыто':'Закрыто'}</span>`:`<button class="${S.company.talents[t]?'active':''}" onclick="toggleTalent(${jsid(t)})">${S.company.talents[t]?'Открыто':'Отметить'}</button>`}</div>`).join('')}</div>`).join('')}</div><div class="pagehead" style="margin-top:24px"><h2>Специалисты лагеря</h2>${!player?'<button onclick="editStaff()">＋ Специалист</button>':''}</div><div class="cards">${S.company.staff.map(s=>`<div class="card"><h3>${esc(s.name)}</h3><small>${esc(s.role)}</small>${affiliationBadge(s)}<p>${esc(s.desc)}</p>${!player?`<div class="actions"><button onclick="editStaff(${jsid(s.id)})">Изменить</button><button class="danger ghost" onclick="removeStaff(${jsid(s.id)})">Удалить</button></div>`:''}</div>`).join('')||'<div class="empty">Специалистов пока нет.</div>'}</div></div>`}
 function toggleTalent(t){if(player)return;const branch=TALENTS.find(b=>b[1].includes(t))?.[1];if(!branch)return;const i=branch.indexOf(t),v=!!S.company.talents[t];if(!v&&i>0&&!S.company.talents[branch[i-1]]){toast('Сначала откройте предыдущую ступень');return}if(v&&branch.slice(i+1).some(x=>S.company.talents[x])){toast('Сначала закройте следующие ступени');return}if(!confirm(v?'Закрыть талант?':'Отметить улучшение полученным? Казна автоматически не изменится.'))return;S.company.talents[t]=!v;log('camp',v?'Улучшение закрыто: '+t:'Улучшение лагеря: '+t);commit()}
 function editStaff(id){if(player)return;const s=id?S.company.staff.find(x=>x.id===id):{name:'',role:'',desc:''};if(!s)return;openModal('Специалист лагеря',`<form id="sForm">${field('Имя','sn',s.name,'text','required')}${field('Профессия','sr',s.role)}${affiliationFields('saff','srank',s)}${area('Описание','sd',s.desc)}${controls()}</form>`);bindAffiliation('saff','srank');$('sForm').onsubmit=e=>{e.preventDefault();const obj={...s,id:id||uid(),name:val('sn').trim(),role:val('sr'),desc:val('sd'),...readAffiliation('saff','srank')};if(id)Object.assign(s,obj);else S.company.staff.push(obj);closeModal();commit()}}
@@ -4139,6 +4139,12 @@ function applyCommand(source, actor, name, payload, key) {
   cmd.run(next, payload, actor);
   let event = name,
     recipient = payload.hero;
+  if (name === "quest" || name === "resolveCompanionRequest" && next.engine.companionRequests?.find((row) =>
+      row.id === payload.id && row.kind === "errand")) {
+    const resolution = next.engine.completions.at(-1);
+    event = next.engine.completions.length > (source.engine.completions || []).length && resolution?.success ? "quest" : "";
+    recipient = resolution?.hero;
+  }
   if (name === "gather" && !currentStay(next).history.at(-1)?.item_id)
     event = "";
   if (name === "work" || name === "staffWork") {
@@ -4172,6 +4178,8 @@ function applyCommand(source, actor, name, payload, key) {
       "resolveCompanionRequest",
       "gather",
       "quest",
+      "learnBlueprint",
+      "recipeKnowledge",
       "project",
       "craft",
       "work",
@@ -4180,6 +4188,7 @@ function applyCommand(source, actor, name, payload, key) {
       "disenchant",
       "assemble",
       "closeStay",
+      "adjustStayTime",
       "transfer",
       "grantCatalogItem",
       "merge",
@@ -4211,6 +4220,7 @@ function applyCommand(source, actor, name, payload, key) {
           id,
           item_id: (b || a).item_id,
           owner: (b || a).owner,
+          hidden: !!(b || a).hidden,
           change,
         });
     }
@@ -4721,7 +4731,7 @@ register("profile", "hero", (s, p, actor) => {
   const h = profile(s, p.hero),
     v = p.value;
   const catalog = economy(s);
-  for (const values of [v.tools, v.professions, v.recipes])
+  for (const values of [v.tools, v.professions, ...(master ? [v.recipes] : [])])
     requireThat(
       Array.isArray(values) &&
         values.every((value) => typeof value === "string" && value.trim()),
@@ -4744,7 +4754,7 @@ register("profile", "hero", (s, p, actor) => {
     "Профессия отсутствует в справочнике",
   );
   requireThat(
-    v.recipes.every(
+    !master || v.recipes.every(
       (id) =>
         h.recipes.includes(id) || catalog.recipes.some((row) => row.id === id),
     ),
@@ -4766,7 +4776,7 @@ register("profile", "hero", (s, p, actor) => {
     skills: v.skills,
     tools: v.tools,
     professions,
-    recipes: v.recipes,
+    recipes: master ? [...new Set(v.recipes)] : h.recipes,
     professionsLimited: professions.length <= 2,
     bonus: master ? v.bonus : h.bonus,
     proficiency: master ? v.proficiency : h.proficiency,
@@ -4907,15 +4917,19 @@ register("editStay", "master", (s, p) => {
   s.company.location = location.id;
 });
 register("rest", "hero", (s, p) => spend(s, p.hero, p.hours, "Отдых"));
+register("adjustStayTime", "master", (s, p) => {
+  const t = currentStay(s);
+  requireThat(t && s.engine.phase === "stay", "Нужна активная стоянка");
+  heroOf(s, p.hero);
+  integer(p.minutes, 0, t.days * t.hours * 60);
+  const previous = t.spent[p.hero] || 0;
+  const updated = roundedHours(t.days * t.hours - p.minutes / 60);
+  t.spent[p.hero] = updated;
+  t.history.push({hero:p.hero, hours:roundedHours(updated-previous), activity:"Правка времени мастером", day:s.company.day});
+});
 register("closeStay", "master", (s) => {
   const t = currentStay(s);
   requireThat(t, "Стоянка закрыта");
-  if (!t.early)
-    requireThat(
-      !(t.plans || []).some((p) => !p.done) &&
-        !(s.engine.projects || []).some((p) => p.status === "active"),
-      "Остались незавершённые проекты",
-    );
   for (const m of s.company.members) {
     const h = remaining(s, m.id);
     if (h) spend(s, m.id, h, "Отдых");
@@ -5027,7 +5041,6 @@ function editMember(id, focusSection) {
   const unlisted = (rows, selected) =>
     selected.filter((value) => !rows.some(([key]) => key === value));
   const professions = pairs(catalog.professions).sort(byName);
-  const recipes = pairs(catalog.recipes).sort(byName);
   const tools = [
     ...new Set([
       ...heroToolChoices,
@@ -5037,7 +5050,6 @@ function editMember(id, focusSection) {
     ]),
   ].sort((a, b) => a.localeCompare(b, "ru"));
   const oldProfessions = unlisted(professions, p.professions);
-  const oldRecipes = unlisted(recipes, p.recipes);
   const describeMissing = (values) =>
     values.map((value, index) => [
       value,
@@ -5133,21 +5145,14 @@ function editMember(id, focusSection) {
       ) +
       heroFormSection(
         "heroTraining",
-        "Инструменты и известные рецепты",
+        "Инструменты",
         "<h3>Владение инструментами</h3>" +
           heroChecklist(
             "heroTool",
             tools.map((name) => [name, name]),
             p.tools,
           ) +
-          "<h3>Известные рецепты</h3>" +
-          (recipes.length || oldRecipes.length
-            ? heroChecklist(
-                "heroRecipe",
-                [...recipes, ...describeMissing(oldRecipes)],
-                p.recipes,
-              )
-            : '<p class="muted">Рецепты появятся после заполнения книги рецептов.</p>'),
+          (master && id ? '<p class="muted">Стартовые и изученные рецепты настраиваются в разделе «Ремесло → Знания героя».</p>' : ""),
       ) +
       heroFormSection(
         "heroPortrait",
@@ -5231,7 +5236,7 @@ function editMember(id, focusSection) {
             ),
             tools: checklist("heroTool"),
             professions: checklist("heroProfession"),
-            recipes: checklist("heroRecipe"),
+            ...(master ? { recipes:p.recipes } : {}),
             bonus: master ? num("bonus") : p.bonus,
             proficiency: master
               ? val("bv") === ""
@@ -5362,11 +5367,6 @@ function stayForm(edit = null) {
         "Показывать игрокам сложность занятий",
         "showDC",
         edit ? edit.showDC !== false : false,
-      ) +
-      check(
-        "Разрешить отъезд с открытыми проектами",
-        "early",
-        edit?.early ?? true,
       ),
     edit ? "editStay" : "stay",
     async () => ({
@@ -5381,7 +5381,6 @@ function stayForm(edit = null) {
       hours: num("hrs"),
       services: listText("services"),
       description: val("notes"),
-      early: $("early").checked,
     }),
   );
 }
@@ -8228,10 +8227,10 @@ function deposit(s, item_id, owner, qty, extra = {}) {
       qty,
     });
 }
-function take(s, item, owner, amount) {
+function take(s, item, owner, amount, visible = () => true) {
   integer(amount, 1);
   const rows = s.company.inventory.filter(
-    (x) => x.item_id === item && x.owner === owner && !x.properties,
+    (x) => x.item_id === item && x.owner === owner && !x.properties && visible(x),
   );
   requireThat(
     rows.reduce((n, x) => n + x.qty, 0) >= amount,
@@ -8474,9 +8473,40 @@ function facilities(s, r) {
   return !!stay && (!r.service || facilityLevel(s, r.service) >= (r.facility_rank || 1)) &&
     (!r.locations?.length || r.locations.includes(stay.location));
 }
+function recipeKnown(s, h, r) {
+  return h.recipes.includes(r.id) || activeEffects(s).some((effect) => effect.recipes?.includes(r.id)) ||
+    (r.basic && learnedProfession(h, r.profession_id) && recipeRank(s, h, r.profession_id) >= (r.rank || 2));
+}
+function recipeRank(s, h, profession) {
+  return s.engine.requireTrainer ? Math.min(bv(h), h.trained?.[profession] || 2) : bv(h);
+}
+function learnRecipe(s, hero, id) {
+  const recipe = byId(economy(s).recipes, id), h = profile(s, hero);
+  requireThat(!recipe.archived, "Рецепт в архиве");
+  if (!h.recipes.includes(id)) h.recipes.push(id);
+}
+register("recipeKnowledge", "master", (s, p) => {
+  const h = profile(s, p.hero);
+  if (p.forget) {
+    requireThat(h.recipes.includes(p.recipe), "Этот рецепт не изучен лично");
+    h.recipes = h.recipes.filter((id) => id !== p.recipe);
+  } else learnRecipe(s, p.hero, p.recipe);
+});
+register("learnBlueprint", "hero", (s, p) => {
+  const stack = byId(s.company.inventory, p.stack);
+  requireThat(stack.owner === "member:" + p.hero && stack.qty > 0 && !stack.hidden, "Чертёж должен быть в личных сумках");
+  const item = byId(economy(s).items, stack.item_id);
+  requireThat(item.blueprint_recipe_id && !item.archived && !item.hidden, "Чертёж недоступен");
+  const recipe = byId(s.engine.recipes, item.blueprint_recipe_id);
+  const output = byId(s.engine.items, recipe.item_id);
+  requireThat(!recipe.hidden && !output.hidden && !output.archived, "Рецепт недоступен");
+  requireThat(!recipeKnown(s, profile(s, p.hero), recipe), "Рецепт уже известен");
+  learnRecipe(s, p.hero, recipe.id);
+  if (--stack.qty === 0) s.company.inventory = s.company.inventory.filter((row) => row.id !== stack.id);
+});
 function canCraft(s, hero, r) {
   const h = profile(s, hero);
-  if (!meetsConditions(s, hero, r.conditions)) return false;
+  if (r.conditionsUnavailable || !meetsConditions(s, hero, r.conditions)) return false;
   if (
     !(r.equipment || []).every((id) =>
       s.company.inventory.some(
@@ -8486,13 +8516,9 @@ function canCraft(s, hero, r) {
   )
     return false;
   return (
-    (s.engine.requireTrainer
-      ? Math.min(bv(h), h.trained?.[r.profession_id] || 2)
-      : bv(h)) >= (r.rank || 2) &&
+    recipeRank(s, h, r.profession_id) >= (r.rank || 2) &&
     eligibleProfession(s, h, r.profession_id) &&
-    (r.basic ||
-      h.recipes.includes(r.id) ||
-      activeEffects(s).some((e) => e.recipes?.includes(r.id))) &&
+    recipeKnown(s, h, r) &&
     (r.tools || []).every((t) => h.tools.includes(t)) &&
     facilities(s, r)
   );
@@ -8676,7 +8702,8 @@ function meetsConditions(s, hero, c = {}) {
     return false;
   if (
     (c.skill && !h.skills[c.skill]) ||
-    (c.recipe && !h.recipes.includes(c.recipe)) ||
+    (c.recipe && !h.recipes.includes(c.recipe) &&
+      !e.recipes?.some((row) => row.id === c.recipe && !row.archived && recipeKnown(s,h,row))) ||
     (c.profession && !eligibleProfession(s, h, c.profession))
   )
     return false;
@@ -8696,7 +8723,7 @@ function meetsConditions(s, hero, c = {}) {
   if (
     (c.npc && !h.contacts?.includes(c.npc)) ||
     (c.achievement &&
-      !s.portal.achievements.some(
+      !s.portal.achievements?.some(
         (a) =>
           a.id === c.achievement &&
           a.grants?.some((g) => g.recipient === "hero:" + hero),
@@ -8705,7 +8732,7 @@ function meetsConditions(s, hero, c = {}) {
     return false;
   if (
     c.quest &&
-    !e.completions.some((r) => r.hero === hero && r.quest === c.quest) &&
+    !e.completions.some((r) => r.hero === hero && r.quest === c.quest && r.success !== false) &&
     !s.contracts.some((r) => r.id === c.quest && r.status === "done")
   )
     return false;
@@ -8723,13 +8750,15 @@ function questAvailable(s, q, hero) {
     c = q.conditions || {};
   if (
     !t ||
+    ["locked", "done", "failed", "cancelled", "paused", "draft"].includes(q.status) ||
     q.archived ||
+    q.conditionsUnavailable ||
     q.hidden ||
     (q.region_id && q.region_id !== t.region) ||
     (q.location && q.location !== t.location)
   )
     return false;
-  if (!meetsConditions(s, hero, c)) return false;
+  if (!meetsConditions(s, hero, c) || pendingErrands(s, hero).some((row) => row.quest === q.id)) return false;
   return !e.completions.some(
     (r) =>
       r.hero === hero &&
@@ -8745,13 +8774,19 @@ function questAvailable(s, q, hero) {
 }
 function grant(s, r, hero) {
   const h = hero ? profile(s, hero) : null;
+  if (r.type === "recipe") {
+    requireThat(hero, "Укажите героя, которому достанется рецепт");
+    learnRecipe(s, hero, r.recipe_id);
+    return;
+  }
   if (r.type === "item") {
+    const item = byId(economy(s).items, r.item_id);
     deposit(
       s,
       r.item_id,
       hero ? "member:" + hero : "",
       integer(r.quantity, 1),
-      { hidden: !!r.secret },
+      { hidden: !!(r.secret || item.hidden) },
     );
     return;
   }
@@ -8764,7 +8799,7 @@ function grant(s, r, hero) {
   if (r.type === "rep") {
     const f = byId(s.factions, r.faction);
     integer(r.amount, -100000);
-    f.repPoints = Math.max(-6000, Math.min(42999, f.repPoints + r.amount));
+    f.repPoints = Math.max(-6000, Math.min(42999, (f.repPoints || 0) + r.amount));
     return;
   }
   if (r.type === "contact") {
@@ -8799,93 +8834,146 @@ function grant(s, r, hero) {
   }
   requireThat(false, "Неизвестная награда");
 }
+const errandModes = { check: "Проверка навыка", certain: "Гарантированный результат", master: "Решает мастер" };
+function errandMode(option) {
+  return option.mode || (option.encounter ? "master" : "check");
+}
+function pendingErrands(s, hero) {
+  return (s.engine.companionRequests || []).filter((row) =>
+    row.kind === "errand" && row.status === "pending" && (!hero || row.hero === hero));
+}
+function errandCost(s, q, hero) {
+  const cost = { hours: q.hours ?? 1, gold: q.cost_gold || 0, item: q.cost_item_id, qty: q.cost_quantity || 0 };
+  const reasons = [];
+  if (remaining(s, hero) < cost.hours) reasons.push("Недостаточно времени");
+  if (profile(s, hero).wallet < cost.gold) reasons.push("Недостаточно золота");
+  if (cost.item && s.company.inventory.filter((row) => row.owner === "member:" + hero &&
+      row.item_id === cost.item && !row.properties && !row.hidden).reduce((sum, row) => sum + row.qty, 0) < cost.qty)
+    reasons.push("Не хватает предметов");
+  return { ...cost, reasons };
+}
+const errandRewardTargets = {
+  item: ["item_id", (s) => s.engine.items],
+  rep: ["faction", (s) => s.factions],
+  contact: ["npc", (s) => s.portal.people],
+  discover: ["node", (s) => s.nodes],
+  achievement: ["achievement", (s) => s.portal.achievements],
+  recipe: ["recipe_id", (s) => s.engine.recipes],
+};
+function validateErrandReward(s, reward) {
+  requireThat(["success", "failure"].includes(reward.when), "Укажите исход для награды");
+  if (reward.type === "gold") integer(reward.amount, 0);
+  else {
+    requireThat(Object.hasOwn(errandRewardTargets, reward.type), "Неизвестная награда");
+    const [field, rows] = errandRewardTargets[reward.type];
+    requireThat((rows(s) || []).some((row) => row.id === reward[field]), "Запись для награды отсутствует в справочнике");
+  }
+  if (reward.type === "item") integer(reward.quantity, 1);
+  if (reward.type === "rep") integer(reward.amount, -100000, 100000);
+}
 register("errand", "master", (s, p) => {
-  adventure(s);
-  requireThat(p.title && p.options.length, "Нужны название и варианты");
-  const id = p.id || crypto.randomUUID();
-  const q = {
-    id,
-    title: p.title,
-    type: "local",
-    desc: p.desc,
-    region_id: p.region_id,
-    hours: integer(p.hours, 1),
-    repeat: p.repeat,
-    period: p.period || 0,
-    conditions: p.conditions || {},
-    status: "available",
-    rewards: [],
-  };
-  const prior = s.contracts.find((x) => x.id === id);
+  const e = adventure(s), id = p.id || crypto.randomUUID();
+  requireThat(p.title?.trim() && p.options?.length, "Нужны название и варианты");
+  const prior = s.contracts.find((row) => row.id === id);
   requireThat(!prior || prior.type === "local", "ID занят контрактом");
+  const q = {
+    id, title: p.title.trim(), type: "local", desc: p.desc, region_id: p.region_id,
+    hours: integer(p.hours, 0), repeat: p.repeat, period: p.period || 0,
+    conditions: p.conditions || {}, status: p.status ?? prior?.status ?? "available",
+  };
+  for (const key of ["location", "giver", "faction", "hidden", "cost_gold", "cost_item_id", "cost_quantity"])
+    if (Object.hasOwn(p, key)) q[key] = p[key];
+  for (const [key, rows] of [["location",s.nodes],["giver",s.portal.people],["faction",s.factions],
+    ["region_id",e.regions],["cost_item_id",e.items]])
+    if (q[key]) byId(rows || [], q[key]);
+  if (q.cost_item_id) integer(q.cost_quantity, 1);
+  if (q.cost_gold != null) integer(q.cost_gold, 0);
+  requireThat(!q.repeat || ["once","day","stay","period"].includes(q.repeat), "Некорректная периодичность");
+  if (q.repeat === "period") integer(q.period, 1);
   if (prior) Object.assign(prior, q);
-  else s.contracts.push(q);
+  else s.contracts.push({ ...q, rewards: [] });
   for (const o of p.options) {
-    integer(o.dc, 0, 100);
-    requireThat(o.name && Object.hasOwn(skills, o.skill), "Проверьте вариант");
-    const existing =
-      o.id &&
-      s.engine.solutions.find((x) => x.id === o.id && x.quest_id === id);
+    const mode = errandMode(o);
+    requireThat(o.name?.trim() && Object.hasOwn(errandModes, mode), "Проверьте вариант");
+    if (mode === "check") {
+      requireThat(Object.hasOwn(skills, o.skill), "Выберите навык");
+      integer(o.dc, 0, 100);
+    }
+    const existing = o.id && e.solutions.find((row) => row.id === o.id && row.quest_id === id);
     const key = existing?.id || crypto.randomUUID();
-    if (existing) Object.assign(existing, o);
-    else s.engine.solutions.push({ ...o, id: key, quest_id: id });
-    const reward = s.engine.rewards.find(
-      (r) => r.solution_id === key && r.when === "success" && r.type === "gold",
-    );
-    if (reward) reward.amount = integer(o.gold);
-    else if (o.gold)
-      s.engine.rewards.push({
-        id: crypto.randomUUID(),
-        solution_id: key,
-        type: "gold",
-        amount: integer(o.gold),
-        when: "success",
-      });
+    const fields = {name:o.name.trim(), skill:o.skill, stat:o.stat, tool:o.tool, dc:o.dc,
+      success:o.success, failure:o.failure, secret:!!o.secret};
+    const { rewards, gold } = o;
+    if (existing) Object.assign(existing, fields, {mode});
+    else e.solutions.push({ ...fields, mode, id:key, quest_id:id });
+    if (rewards != null) {
+      requireThat(Array.isArray(rewards), "Ожидался список наград");
+      for (const reward of rewards) validateErrandReward(s, reward);
+      e.rewards = e.rewards.filter((row) => row.solution_id !== key);
+      for (const reward of rewards) {
+        const id = validId(reward.id) ? reward.id : crypto.randomUUID();
+        requireThat(!e.rewards.some((row) => row.id === id), "ID награды уже используется");
+        e.rewards.push({ ...reward, id, solution_id:key });
+      }
+    } else if (gold != null) {
+      const reward = e.rewards.find((row) => row.solution_id === key && row.when === "success" && row.type === "gold");
+      if (reward) reward.amount = integer(gold);
+      else if (gold) e.rewards.push({ id:crypto.randomUUID(), solution_id:key, type:"gold", amount:integer(gold), when:"success" });
+    }
   }
 });
+function finishErrand(s, entry, success, result, rewards) {
+  for (const reward of rewards)
+    if (reward.when === (success ? "success" : "failure")) grant(s, reward, entry.hero);
+  const text = result || (success ? "Поручение выполнено" : "Поручение не удалось");
+  adventure(s).completions.push({
+    hero:entry.hero, quest:entry.quest, option:entry.option, stay:entry.stay, day:entry.day,
+    year:entry.year, success, result:text,
+  });
+  (s.journal ??= []).unshift({
+    id: crypto.randomUUID(), kind: "contract", title: entry.title, text, hidden: true,
+    day: s.company.day, year: s.company.year,
+  });
+}
+function resolveErrandRequest(s, request, p) {
+  requireThat(typeof p.approve === "boolean", "Выберите исход поручения");
+  requireThat(p.result == null || typeof p.result === "string" && p.result.length <= 4000, "Проверьте текст решения");
+  const approved = p.approve, resolution = request.resolution;
+  const result = p.result?.trim() || (approved ? resolution.success : resolution.failure) ||
+    (approved ? "Поручение выполнено" : "Поручение не удалось");
+  finishErrand(s, request, approved, result, resolution.rewards);
+  Object.assign(request, { status:approved ? "approved" : "declined", result });
+  delete request.resolution;
+}
 register("quest", "hero", (s, p) => {
-  const e = adventure(s),
-    q = byId(s.contracts, p.quest),
-    o = byId(e.solutions, p.option);
-  requireThat(
-    q.type === "local" && q.id === o.quest_id && questAvailable(s, q, p.hero),
-    "Поручение недоступно",
-  );
-  spend(s, p.hero, q.hours || 1, q.title);
-  const r = ability(profile(s, p.hero), {
-    skill: o.skill,
-    tool: o.tool,
-    stat: o.stat,
-    dc: o.dc,
-    mode: "normal",
-  });
-  e.rolls.unshift({ ...r, hero: p.hero, label: q.title });
-  for (const rw of e.rewards.filter(
-    (x) =>
-      x.solution_id === o.id && x.when === (r.success ? "success" : "failure"),
-  ))
-    grant(s, rw, p.hero);
-  const result = o.encounter
-    ? "Требуется решение мастера"
-    : r.success
-      ? o.success
-      : o.failure;
-  e.completions.push({
-    hero: p.hero,
-    quest: q.id,
-    option: o.id,
-    stay: currentStay(s).id,
-    day: s.company.day,
-    result,
-  });
-  s.journal.unshift({
-    id: crypto.randomUUID(),
-    kind: "contract",
-    title: q.title,
-    text: result || "",
-    day: s.company.day,
-    year: s.company.year,
-  });
+  const e = adventure(s), q = byId(s.contracts, p.quest), o = byId(e.solutions, p.option);
+  requireThat(q.type === "local" && q.id === o.quest_id && !o.hidden && !o.archived &&
+    s.engine.phase === "stay" && questAvailable(s, q, p.hero), "Поручение недоступно");
+  const cost = errandCost(s, q, p.hero);
+  requireThat(!cost.reasons.length, cost.reasons.join(" · "));
+  if (cost.hours) spend(s, p.hero, cost.hours, q.title);
+  if (cost.gold) {
+    const purse = profile(s, p.hero);
+    purse.wallet = tradeMoney(purse.wallet - cost.gold);
+  }
+  if (cost.item) take(s, cost.item, "member:" + p.hero, cost.qty, (row) => !row.hidden);
+  const entry = { hero:p.hero, quest:q.id, option:o.id, stay:currentStay(s).id, day:s.company.day, year:s.company.year, title:q.title };
+  const rewards = e.rewards.filter((row) => row.solution_id === o.id);
+  const mode = errandMode(o);
+  if (mode === "master") {
+    (e.companionRequests ??= []).unshift({
+      ...entry, id:crypto.randomUUID(), kind:"errand", status:"pending", message:o.name,
+      resolution:{ success:o.success, failure:o.failure, rewards:structuredClone(rewards) },
+    });
+    return;
+  }
+  let success = true;
+  if (mode === "check") {
+    const roll = ability(profile(s, p.hero), { skill:o.skill, tool:o.tool, stat:o.stat, dc:o.dc, mode:"normal" });
+    e.rolls.unshift({ ...roll, hero:p.hero, label:q.title, showDC:!o.secret && currentStay(s).showDC !== false });
+    success = roll.success;
+  }
+  finishErrand(s, entry, success, success ? o.success : o.failure, rewards);
 });
 register("session", "master", (s, p) => {
   const e = adventure(s);
@@ -8914,164 +9002,176 @@ register("session", "master", (s, p) => {
   });
 });
 
+const errandRewardLabels = {
+  gold:"Золото", item:"Предмет или материал", rep:"Репутация", contact:"Знакомство с NPC",
+  discover:"Открытие места", achievement:"Достижение", recipe:"Изучение рецепта",
+};
+function errandChoices(rows) {
+  return [["", "Без выбора"], ...(rows || []).map((row) => [row.id, row.name || row.title || row.id])
+    .sort((a,b) => a[1].localeCompare(b[1], "ru"))];
+}
 function errandEditor(quest = null) {
-  const c = quest?.conditions || {},
-    existing = quest
-      ? S.engine.solutions.filter((o) => o.quest_id === quest.id)
-      : [];
+  const c = quest?.conditions || {}, e = adventure(S);
   const constraints = [
-    ["race", "Раса"],
-    ["class", "Класс"],
-    ["profession", "Профессия"],
-    ["skill", "Владение навыком"],
-    ["item", "Нужен предмет"],
-    ["recipe", "Нужен рецепт"],
-    ["npc", "Знакомство с NPC"],
-    ["achievement", "Достижение"],
-    ["quest", "Предыдущее задание"],
-    ["faction", "Фракция"],
+    ["profession","Профессия",e.professions], ["item","Нужен предмет",e.items],
+    ["recipe","Нужен рецепт",e.recipes], ["npc","Знакомство с NPC",S.portal.people],
+    ["achievement","Достижение",S.portal.achievements],
+    ["quest","Предыдущее задание",S.contracts.filter((row) => row.id !== quest?.id)],
+    ["faction","Фракция для условия репутации",S.factions],
   ];
-  const conditions =
-    "<details><summary>Условия доступности</summary>" +
-    constraints
-      .map(([k, n]) => input(n, "cond-" + k, "text", c[k] || ""))
-      .join("") +
-    input("Минимальный уровень", "cond-level", "number", c.level || 1) +
-    input("Очки репутации", "cond-rep", "number", c.rep || 0) +
-    "</details>";
-  form(
-    "Местное поручение",
-    input("Название", "qt", "text", quest?.title || "", "required") +
-      area("Вступление", "qd", quest?.desc || "") +
-      pick(
-        "Регион",
-        "qr",
-        [["", "Любой"], ...pairs(S.engine.regions)],
-        quest?.region_id || "",
-      ) +
-      input("Часов", "qh", "number", quest?.hours || 1) +
-      pick(
-        "Повторять",
-        "repeat",
-        [
-          ["once", "Однократно"],
-          ["day", "Раз в игровой день"],
-          ["stay", "Раз за стоянку"],
-          ["period", "Через указанное число дней"],
-        ],
-        quest?.repeat || "once",
-      ) +
-      input("Период в игровых днях", "period", "number", quest?.period || 1) +
-      conditions +
-      '<div id="optionsBox"></div><button type="button" id="addOption">Добавить решение</button>',
+  const key = crypto.randomUUID();
+  form("Местное поручение",
+    input("Название","qt","text",quest?.title || "","required") + area("Вступление","qd",quest?.desc || "") +
+    '<div class="cols">' +
+    pick("Место","questLocation",errandChoices(S.nodes),quest?.location || "") +
+    pick("Регион","qr",errandChoices(e.regions),quest?.region_id || "") +
+    pick("NPC","questGiver",errandChoices(S.portal.people),quest?.giver || "") +
+    pick("Фракция","questFaction",errandChoices(S.factions),quest?.faction || "") + '</div>' +
+    check("Скрыть поручение от игроков","questPrivate",quest?.hidden) +
+    '<details><summary>Расходы и повторение</summary>' +
+    input("Часов","qh","number",quest?.hours ?? 1,'min="0" required') +
+    input("Золото, зм","questGold","number",quest?.cost_gold || 0,'min="0"') +
+    pick("Расходуемый предмет","questCostItem",errandChoices(e.items),quest?.cost_item_id || "") +
+    input("Количество предметов","questCostQty","number",quest?.cost_quantity || 1,'min="1"') +
+    pick("Повторять","repeat", [["once","Однократно"],["day","Раз в игровой день"],["stay","Раз за стоянку"],
+      ["period","Через указанное число дней"]],quest?.repeat || "once") +
+    input("Период в игровых днях","period","number",quest?.period || 1,'min="1"') + '</details>' +
+    '<details><summary>Условия доступности</summary>' +
+    constraints.map(([id,label,rows]) => pick(label,"cond-"+id,errandChoices(rows),c[id] || "")).join("") +
+    pick("Владение навыком","cond-skill",[["","Без требования"],...Object.keys(skills).map((name) => [name,name])],c.skill || "") +
+    input("Раса","cond-race","text",c.race || "") + input("Класс","cond-class","text",c.class || "") +
+    input("Минимальный уровень","cond-level","number",c.level || 1,'min="1" max="20"') +
+    input("Очки репутации","cond-rep","number",c.rep || 0) + '</details>' +
+    '<div class="stack" id="optionsBox"></div><button type="button" id="addOption">Добавить решение</button>',
     async () => {
-      const options = [...$("optionsBox").children].map((el, i) => ({
-        id: el.dataset.id || undefined,
-        name: val("op" + i),
-        skill: val("skill" + i),
-        dc: num("dc" + i),
-        success: val("win" + i),
-        failure: val("loss" + i),
-        gold: num("gold" + i),
-        tool: val("tool" + i),
-        encounter: $("enc" + i).checked,
-      }));
-      const filters = Object.fromEntries(
-        constraints.map(([k]) => [k, val("cond-" + k)]).filter(([, v]) => v),
-      );
+      const filters = { ...c };
+      for (const id of [...constraints.map(([id]) => id),"skill","race","class"]) filters[id] = val("cond-"+id);
       filters.level = num("cond-level");
       filters.rep = num("cond-rep");
+      const options = [...$("optionsBox").children].map((el,i) => ({
+        id: el.dataset.id || undefined, stat: el.dataset.stat || undefined, name: val("op"+i),
+        mode:val("questMode"+i), skill:val("skill"+i), dc:num("dc"+i), tool:val("tool"+i),
+        success:val("win"+i), failure:val("loss"+i), secret:$("secretCheck"+i).checked,
+        rewards:[...el.querySelectorAll(".errand-reward")].map(readErrandReward),
+      }));
       await execute("errand", {
-        id: quest?.id,
-        title: val("qt"),
-        desc: val("qd"),
-        region_id: val("qr"),
-        hours: num("qh"),
-        repeat: val("repeat"),
-        period: val("repeat") === "period" ? num("period") : 0,
-        conditions: filters,
-        options,
-      });
-    },
-  );
+        id:quest?.id, title:val("qt"), desc:val("qd"), location:val("questLocation"), region_id:val("qr"),
+        giver:val("questGiver"), faction:val("questFaction"), hidden:$("questPrivate").checked,
+        hours:num("qh"), cost_gold:num("questGold"), cost_item_id:val("questCostItem"),
+        cost_quantity:val("questCostItem") ? num("questCostQty") : 0,
+        repeat:val("repeat"), period:val("repeat") === "period" ? num("period") : 0, conditions:filters, options,
+      },key);
+    });
   function add(o = {}) {
-    const i = $("optionsBox").children.length,
-      el = document.createElement("details");
-    el.open = true;
+    const i = $("optionsBox").children.length, el = document.createElement("details");
+    el.open = i === 0 || !o.id;
     el.dataset.id = o.id || "";
-    const gold =
-      S.engine.rewards.find(
-        (x) =>
-          x.solution_id === o.id && x.type === "gold" && x.when === "success",
-      )?.amount || 0;
-    el.innerHTML =
-      "<summary>Решение " +
-      (i + 1) +
-      "</summary>" +
-      input("Действие", "op" + i, "text", o.name || "", "required") +
-      pick(
-        "Навык",
-        "skill" + i,
-        Object.keys(skills).map((k) => [k, k]),
-        o.skill || "Атлетика",
-      ) +
-      input("Инструмент", "tool" + i, "text", o.tool || "") +
-      input("Сл", "dc" + i, "number", o.dc ?? 10) +
-      input("Успех", "win" + i, "text", o.success || "") +
-      input("Неудача", "loss" + i, "text", o.failure || "") +
-      input("Награда при успехе, зм", "gold" + i, "number", gold) +
-      check("Сцену решает мастер", "enc" + i, o.encounter);
+    el.dataset.stat = o.stat || "";
+    el.innerHTML = "<summary>Решение " + (i+1) + "</summary>" +
+      input("Действие","op"+i,"text",o.name || "","required") +
+      pick("Способ решения","questMode"+i,Object.entries(errandModes),errandMode(o)) +
+      '<div id="questCheck'+i+'">' +
+      pick("Навык","skill"+i,Object.keys(skills).map((name) => [name,name]),o.skill || "Атлетика") +
+      input("Инструмент","tool"+i,"text",o.tool || "") + input("Сл","dc"+i,"number",o.dc ?? 10,'min="0" max="100"') +
+      check("Скрыть сложность","secretCheck"+i,o.secret) + '</div>' +
+      area("Результат успеха","win"+i,o.success || "") + area("Результат провала","loss"+i,o.failure || "") +
+      '<div class="stack" id="questRewards'+i+'"></div><div class="actions" id="rewardActions'+i+'"></div>';
     $("optionsBox").append(el);
+    const toggle = () => { $("questCheck"+i).hidden = val("questMode"+i) !== "check"; };
+    $("questMode"+i).onchange = toggle;
+    toggle();
+    const rewards = $("questRewards"+i);
+    if (o.id) for (const reward of e.rewards.filter((row) => row.solution_id === o.id))
+      addErrandReward(rewards,reward);
+    for (const [when,label] of [["success","Добавить награду за успех"],["failure","Добавить награду за провал"]]) {
+      const control = button(label, () => addErrandReward(rewards,{when,type:"gold"}));
+      control.type = "button";
+      $("rewardActions"+i).append(control);
+    }
   }
   $("addOption").onclick = () => add();
-  if (existing.length) existing.forEach(add);
+  const rows = quest ? e.solutions.filter((o) => o.quest_id === quest.id) : [];
+  if (rows.length) rows.forEach(add);
   else add();
 }
+function addErrandReward(list, reward) {
+  const line = document.createElement("div"), key = crypto.randomUUID();
+  line.className = "kit-panel errand-reward";
+  line.dataset.id = reward.id || "";
+  line.dataset.when = reward.when;
+  line.innerHTML = pick(reward.when === "success" ? "Награда за успех" : "Награда за провал",key,
+    Object.entries(errandRewardLabels),reward.type) + '<div data-reward-fields></div>' +
+    check("Скрытая награда",key+"secret",reward.secret);
+  list.append(line);
+  const fields = line.querySelector("[data-reward-fields]");
+  function draw(saved = {}) {
+    const type = val(key), target = errandRewardTargets[type];
+    fields.innerHTML = (target ? pick(errandRewardLabels[type],key+"target",errandChoices(target[1](S)),saved[target[0]] || "") : "") +
+      (["gold","rep","item"].includes(type) ? input(type === "item" ? "Количество" : "Размер награды",key+"amount","number",
+        (type === "item" ? saved.quantity : saved.amount) ?? 1, 'required') : "");
+  }
+  const remove = button("Убрать награду", () => line.remove());
+  remove.type = "button";
+  line.append(remove);
+  $(key).onchange = () => draw();
+  draw(reward);
+}
+function readErrandReward(line) {
+  const key = line.querySelector("select").id, type = val(key), target = errandRewardTargets[type];
+  return { id:line.dataset.id || undefined, when:line.dataset.when, type, secret:$(key+"secret").checked,
+    ...(target ? {[target[0]]:val(key+"target")} : {}),
+    ...(["gold","rep"].includes(type) ? {amount:num(key+"amount")} : {}),
+    ...(type === "item" ? {quantity:num(key+"amount")} : {}) };
+}
+function errandCostLabel(cost) {
+  const item = S.engine.items.find((row) => row.id === cost.item);
+  return [cost.hours && timeLabel(cost.hours),cost.gold && goldText(cost.gold),
+    cost.item && (item?.name || "Предмет") + " × " + cost.qty].filter(Boolean).join(" · ") || "Без расхода";
+}
 function localBoard(questId = null, companion = null, terms = "") {
-  const hero = chosen(),
-    e = adventure(S);
-  openModal(
-    "Местные поручения",
-    terms + '<section class="stack" id="localBoard"></section>',
-  );
+  const hero = chosen(), e = adventure(S);
+  openModal("Местные поручения", terms + '<section class="stack" id="localBoard"></section>');
   const box = $("localBoard");
-  for (const q of S.contracts.filter(
-    (q) =>
-      (!questId || q.id === questId) &&
-      q.type === "local" &&
-      questAvailable(S, q, hero),
-  )) {
-    const el = document.createElement("article");
+  if (!hero || !owned(actor, hero)) {
+    box.textContent = "Выберите героя, чтобы посмотреть поручения.";
+    return;
+  }
+  for (const q of S.contracts.filter((q) => (!questId || q.id === questId) && q.type === "local" && questAvailable(S,q,hero))) {
+    const el = document.createElement("article"), cost = errandCost(S,q,hero);
     el.className = "quest-card";
-    el.innerHTML =
-      "<h3>" +
-      esc(q.title) +
-      "</h3><p>" +
-      esc(q.desc) +
-      "</p><small>" +
-      esc(q.hours) +
-      " ч.</small>";
-    for (const o of e.solutions.filter((x) => x.quest_id === q.id))
-      el.append(
-        button(o.name, () =>
-          commandForm(
-            q.title,
-            "<p>" +
-              esc(o.name) +
-              " · " +
-              esc(o.skill) +
-              " · Сл " +
-              esc(o.dc) +
-              "</p>",
-            "quest",
-            () => ({ hero, quest: q.id, option: o.id, companion }),
-            "Выполнить",
-          ),
-        ),
-      );
+    const npc = S.portal.people.find((row) => row.id === q.giver && (!player || !row.hidden));
+    el.innerHTML = "<h3>" + esc(q.title) + "</h3><p>" + esc(q.desc || "") +
+      "</p><small>" + esc([npc?.title,errandCostLabel(cost),...cost.reasons].filter(Boolean).join(" · ")) + "</small>";
+    for (const o of e.solutions.filter((row) => row.quest_id === q.id && !row.hidden && !row.archived)) {
+      const control = button(o.name, () => localErrandDialog(q,o,hero,companion,cost,terms));
+      control.disabled = cost.reasons.length > 0;
+      el.append(control);
+    }
     box.append(el);
   }
+  if (!companion) {
+    for (const row of pendingErrands(S,hero).filter((row) => !questId || row.quest === questId))
+      box.insertAdjacentHTML("beforeend",companionRequestRow(row));
+    const recent = [...e.completions].reverse().filter((row) => row.hero === hero && (!questId || row.quest === questId)).slice(0,3);
+    for (const row of recent) {
+      const q = S.contracts.find((q) => q.id === row.quest && (!player || !q.hidden));
+      if (q) box.insertAdjacentHTML("beforeend",'<article class="quest-card"><b>' + esc(q.title) + '</b><p>' + esc(row.result || "") + '</p></article>');
+    }
+  }
   if (!box.children.length) box.textContent = "Доступных поручений пока нет.";
+}
+function localErrandDialog(q,o,hero,companion,cost,terms) {
+  const mode = errandMode(o), key = crypto.randomUUID();
+  const details = [o.name,errandModes[mode],mode === "check" && o.skill,
+    mode === "check" && !o.secret && currentStay(S)?.showDC !== false && o.dc != null && "Сл " + o.dc].filter(Boolean);
+  form(q.title,terms + "<p>" + esc(details.join(" · ")) + "</p><p>" + esc(errandCostLabel(cost)) + "</p>",
+    async () => {
+      await execute("quest",{hero,quest:q.id,option:o.id,companion},key);
+      const queued = pendingErrands(S,hero).some((row) => row.quest === q.id);
+      const result = [...S.engine.completions].reverse().find((row) => row.hero === hero && row.quest === q.id);
+      openModal(q.title,'<p class="record-body">' + esc(queued ? "Поручение ожидает решения мастера." :
+        result?.result || "Результат записан.") + '</p>');
+    }, mode === "master" ? "Передать мастеру" : "Выполнить");
 }
 function sessionEditor() {
   form(
@@ -9086,6 +9186,10 @@ function sessionEditor() {
       input("Краткое содержание", "sum", "text", "", "required") +
       area("Текстовый лог", "logTxt") +
       input("Загрузить лог (.txt)", "logFile", "file") +
+      '<details><summary>Выдать рецепт за приключение</summary>' +
+      pick("Герой","sessionRecipeHero",errandChoices(S.company.members),"") +
+      pick("Рецепт","sessionRecipe",errandChoices(S.engine.recipes.filter((row) => !row.archived)),"") +
+      '<button type="button" id="addSessionRecipe">Добавить выдачу рецепта</button></details>' +
       area("Последствия JSON", "effects", "[]") +
       input("Загрузить последствия (.json)", "effectFile", "file") +
       check("Скрыть запись летописи", "privateSession", false),
@@ -9112,6 +9216,15 @@ function sessionEditor() {
     },
     "Проверить",
   );
+  $("addSessionRecipe").onclick = () => {
+    try {
+      const hero = val("sessionRecipeHero"), recipe_id = val("sessionRecipe"), effects = JSON.parse(val("effects"));
+      requireThat(hero && recipe_id && Array.isArray(effects), "Выберите героя и рецепт");
+      effects.push({type:"recipe",hero,recipe_id});
+      $("effects").value = JSON.stringify(effects,null,2);
+      toast("Выдача рецепта добавлена");
+    } catch (error) { toast(error.message); }
+  };
   $("logFile").onchange = async (e) => {
     if (e.target.files[0]) $("logTxt").value = await e.target.files[0].text();
   };
@@ -9175,7 +9288,7 @@ const tables = {
   items: [
     "Каталог предметов",
     "engine.items",
-    "id name category quality value_gp:num desc? icon? iconId? image? unit? profession_id:@professions? stackable:bool? hidden:bool? properties:json? original:bool? rules:json? base_item_id:@originalEquipment? craft_properties:json? craft_slots:int? magic_slots:int? trade_product:bool?",
+    "id name category quality value_gp:num desc? icon? iconId? image? unit? profession_id:@professions? stackable:bool? hidden:bool? properties:json? original:bool? rules:json? base_item_id:@originalEquipment? craft_properties:json? craft_slots:int? magic_slots:int? trade_product:bool? blueprint_recipe_id:@recipes?",
   ],
   professions: [
     "Профессии",
@@ -9237,17 +9350,17 @@ const tables = {
   errands: [
     "Местные поручения",
     "contracts",
-    "id title desc? hours:pos region_id:@regions? location:@nodes? giver:@people? faction:@factions? conditions:json? repeat? image? period:pos? hidden:bool?",
+    "id title desc? hours:int cost_gold:int? cost_item_id:@items? cost_quantity:pos? region_id:@regions? location:@nodes? giver:@people? faction:@factions? conditions:json? repeat? image? period:pos? hidden:bool?",
   ],
   solutions: [
     "Решения поручений",
     "engine.solutions",
-    "id quest_id:@errands name skill dc:int stat? tool? success? failure? encounter:bool?",
+    "id quest_id:@errands name mode? skill? dc:int? stat? tool? success? failure? encounter:bool? secret:bool?",
   ],
   rewards: [
     "Структурированные награды",
     "engine.rewards",
-    "id solution_id:@solutions type when amount:signed? item_id:@items? quantity:pos? secret:bool? faction:@factions? npc:@people? node:@nodes? achievement:@achievements?",
+    "id solution_id:@solutions type when amount:signed? item_id:@items? quantity:pos? secret:bool? faction:@factions? npc:@people? node:@nodes? achievement:@achievements? recipe_id:@recipes?",
   ],
   achievements: [
     "Достижения",
@@ -9539,11 +9652,18 @@ function rowFrom(k, row, categories = []) {
       "Проверьте количество и профессию",
     );
   if (k === "errands") {
+    requireThat(!!out.cost_item_id === !!out.cost_quantity, "Укажите предмет и количество для расхода");
     out.type = "local";
     out.status = "available";
   }
-  if (k === "solutions")
-    requireThat(Object.hasOwn(skills, out.skill), "Неизвестный навык");
+  if (k === "solutions") {
+    const mode = errandMode(out);
+    requireThat(Object.hasOwn(errandModes, mode), "Неизвестный способ решения поручения");
+    if (mode === "check") {
+      requireThat(Object.hasOwn(skills, out.skill), "Неизвестный навык");
+      integer(out.dc, 0, 100);
+    }
+  }
   if (k === "rewards") {
     requireThat(
       ["gold", "rep", "item", "contact", "discover", "achievement"].includes(
@@ -9558,6 +9678,7 @@ function rowFrom(k, row, categories = []) {
       discover: ["node"],
       contact: ["npc"],
       achievement: ["achievement"],
+      recipe: ["recipe_id"],
     };
     requireThat(
       req[out.type].every((key) => out[key] != null) &&
@@ -9799,6 +9920,9 @@ function planImport(s, pack, mode, options = {}) {
     }
   }
   if (hadMap) check(() => validateCartography(next), "Карты");
+  for (const request of pendingErrands(next))
+    for (const reward of request.resolution.rewards)
+      check(() => validateErrandReward(next, reward), "Награда ожидающего поручения " + request.title);
   check(() => validateTradeCatalog(next), "Экономика");
   return { next, count, issues, changes };
 }
@@ -9903,11 +10027,12 @@ const formatNotes = {
     "rank: требуемый бонус владения. gold: стоимость в зм на один экземпляр. equipment: массив ID инструментов из каталога. experiment: объект с полями skill и dc.",
   ingredients:
     "Количество списывается при резервировании проекта. Одна строка связывает один рецепт с одним ингредиентом.",
+  solutions: "mode: check требует skill и dc. certain завершает поручение без броска. master передаёт его мастеру. Старый флаг encounter равнозначен master.",
   loot: "weight: положительный относительный вес. min_margin: минимальное превышение Сл. stock: остаток в регионе. min_quantity и max_quantity включительны.",
   errands:
     "repeat: once, stay, day или period. При period задайте period в игровых днях. conditions поддерживает race, class, level, skill, profession, item, recipe, faction, rep, npc, achievement, quest.",
   rewards:
-    "type: gold, item, rep, contact, discover, achievement. when: success или failure. Для item обязательны item_id и quantity, для rep — faction и amount.",
+    "type: gold, item, rep, contact, discover, achievement, recipe. Для recipe нужен recipe_id. when: success или failure. Для item обязательны item_id и quantity, для rep — faction и amount.",
   diplomacy:
     "state: alliance, cooperation, neutral, truce, tension, hostility, war.",
   professions:
@@ -9940,7 +10065,8 @@ const formatEnums = {
   repeat: ["once", "stay", "day", "period"], time_policy: ["atlas-weekly"],
   state: ["alliance", "cooperation", "neutral", "truce", "tension", "hostility", "war"],
   kind: { maps: ["world","continent","region","local"], professions: ["gathering", "production"], news: ["news", "rumors"] },
-  type: { rewards: ["gold", "rep", "item", "contact", "discover", "achievement"] },
+  type: { rewards: ["gold", "rep", "item", "contact", "discover", "achievement", "recipe"] },
+  mode: { solutions: ["check","certain","master"] },
 };
 const fieldPurposes = {
   id: "Постоянный ключ записи", name: "Отображаемое имя", title: "Отображаемый заголовок",
@@ -10353,6 +10479,21 @@ function validateBackup(raw) {
       integer(rental.tier, 1, 3);
       tradeMoney(rental.cost);
     }
+  }
+  for (const item of e.items || [])
+    if (item.blueprint_recipe_id)
+      requireThat((e.recipes || []).some((row) => row.id === item.blueprint_recipe_id), "Рецепт чертежа не найден");
+  for (const quest of raw.contracts || []) if (quest.type === "local") {
+    if (quest.cost_gold != null) integer(quest.cost_gold, 0);
+    if (quest.cost_item_id) {
+      integer(quest.cost_quantity, 1);
+      requireThat((e.items || []).some((row) => row.id === quest.cost_item_id), "Предмет для поручения не найден");
+    }
+  }
+  for (const request of pendingErrands(raw)) {
+    requireThat((raw.company.members || []).some((hero) => hero.id === request.hero) &&
+      Array.isArray(request.resolution?.rewards), "Некорректное ожидающее поручение");
+    for (const reward of request.resolution.rewards) validateErrandReward(raw, reward);
   }
   const packageKeys = new Set();
   for (const pack of e.contentPackages || []) {
@@ -11292,6 +11433,9 @@ function journalPanel() {
     gather: "Добыча",
     transfer: "Передача",
     quest: "Местное поручение",
+    learnBlueprint: "Изучен чертёж",
+    recipeKnowledge: "Изменены изученные рецепты",
+    adjustStayTime: "Мастер изменил время",
     rest: "Отдых",
     roll: "Проверка",
     session: "Приключение",
@@ -11384,8 +11528,8 @@ function gameIcon(symbol, image) {
   );
 }
 function timeLabel(hours) {
-  const minutes = Math.round(hours * 60);
-  return [
+  const minutes = Math.round(Math.abs(hours || 0) * 60);
+  return (hours < 0 ? "−" : "") + [
     minutes >= 60 || !minutes ? Math.floor(minutes / 60) + " ч." : "",
     minutes % 60 ? (minutes % 60) + " мин." : "",
   ]
@@ -11404,6 +11548,21 @@ function professionRequirements(p) {
       .join(" · ") || "Владение не требуется"
   );
 }
+function closeStaySummary(stay) {
+  const plans = (stay.plans || []).filter((row) => !row.done).length;
+  const projects = S.engine.projects.filter((row) => row.status === "active").length;
+  return "<p>Оставшееся время будет учтено как отдых.</p>" +
+    (projects ? "<p>Проекты в работе · " + projects + ". Прогресс и материалы перейдут на следующую стоянку.</p>" : "") +
+    (plans ? "<p>Невыполненные планы · " + plans + ". Они останутся в истории этой стоянки.</p>" : "");
+}
+function adjustStayTimeDialog() {
+  const stay = currentStay(S), hero = chosen();
+  if (player || !hero || !stay) return;
+  commandForm("Оставшееся время · " + memberName(heroOf(S,hero)),
+    input("Минут до конца стоянки","stayMinutes","number",Math.round(remaining(S,hero)*60),
+      'min="0" max="' + (stay.days*stay.hours*60) + '" step="1" required'),
+    "adjustStayTime", () => ({hero,minutes:num("stayMinutes")}));
+}
 function stayAdmin() {
   const stay = currentStay(S);
   openModal(
@@ -11415,10 +11574,11 @@ function stayAdmin() {
   if (stay)
     box.append(
       button("Параметры стоянки", () => stayForm(stay)),
+      ...(chosen() ? [button("Изменить оставшееся время", adjustStayTimeDialog)] : []),
       button("Завершить стоянку", () =>
         commandForm(
           "Завершить стоянку",
-          "<p>Оставшееся время будет учтено как отдых.</p>",
+          closeStaySummary(stay),
           "closeStay",
           () => ({}),
           "Завершить",
@@ -11769,19 +11929,18 @@ function renderStay() {
     actions +
     "</section>" +
     '<div class="kit-staylayout"><section>' +
-    kitSubhead("Чем займёмся сегодня?", "Добыча и исследование") +
+    kitSubhead("Местные события и поручения") +
+    stayLocalNews(stay) + '<div class="kit-panel kit-task-panel" id="stayTasks"></div>' +
+    kitSubhead("Текущие задания и проекты") +
+    '<div class="kit-panel stack" id="stayActive"></div>' +
+    kitSubhead("Занятия", "Добыча, исследование и ремесло") +
     (stay.limits ? '<p class="kit-notice">' + esc(stay.limits) + "</p>" : "") +
-    '<div class="kit-activitygrid" id="activitiesGrid"></div>' +
-    kitSubhead("Местные дела") +
-    '<div class="kit-panel kit-task-panel" id="stayTasks"></div></section>' +
-    '<aside class="kit-sticky"><div class="kit-toolbar">' +
-    kitHeroSelect(hero) +
-    "</div>" +
-    kitStayHero(hero, stay) +
-    kitSubhead("Сегодня") +
-    '<div class="kit-panel">' +
-    kitStayHistory(hero, stay, place) +
-    "</div></aside></div></div>";
+    '<div class="actions" id="stayDailyActions"></div><div class="kit-activitygrid" id="activitiesGrid"></div>' +
+    kitSubhead("Торговля и инфраструктура") + '<div class="kit-panel kit-task-panel" id="stayServices"></div>' +
+    '<details class="kit-panel"><summary>История и дополнительные действия</summary>' +
+    '<div class="kit-task-panel" id="stayMore"></div>' + kitStayHistory(hero, stay, place) + "</details></section>" +
+    '<aside class="kit-sticky"><div class="kit-toolbar">' + kitHeroSelect(hero) +
+    "</div>" + kitStayHero(hero, stay) + "</aside></div></div>";
   bindKitHero();
   const list = $("activitiesGrid");
   if (hero && owned(actor, hero)) {
@@ -11844,6 +12003,23 @@ function renderStay() {
   if (!list.children.length)
     list.innerHTML = emptyScene("Выберите героя, чтобы увидеть занятия.");
   drawKitStayTasks(hero, stay, master);
+  drawStayActive(hero,stay);
+}
+function stayLocalNews(stay) {
+  return ["news","rumors"].flatMap((kind) => publicItems(kind).filter((row) => !row.archived &&
+    (row.location === stay.location || stay.region && row.region_id === stay.region)).map((row) => ({kind,row}))).slice(0,4)
+    .map(({kind,row}) => kitHomeRow(row.title,portalMeta(row),"news","openPortalRecord("+jsid(kind)+","+jsid(row.id)+")")).join("");
+}
+function drawStayActive(hero,stay) {
+  const root = $("stayActive");
+  const contracts = S.contracts.filter((q) => q.type !== "local" && q.status === "active" && !q.archived &&
+    (!player || !q.hidden) && (!q.location || q.location === stay.location));
+  root.innerHTML = contracts.slice(0,4).map((q) => kitHomeRow(q.title,"Действующее задание","contracts",
+    "openMapQuest("+jsid(q.id)+")")).join("");
+  const projects = S.engine.projects.filter((row) => row.status === "active" && row.hero === hero);
+  root.insertAdjacentHTML("beforeend",projects.slice(0,4).map((row) => kitHomeRow(row.name,"Осталось "+timeLabel(row.left),"craft",
+    "openCraftTab('projects')")).join(""));
+  if (!root.children.length) root.innerHTML = emptyScene("Пока нет текущих заданий и проектов героя.");
 }
 function kitStayHistory(hero, stay, place) {
   const rows = stay.history
@@ -11881,7 +12057,7 @@ function kitStayHistory(hero, stay, place) {
 }
 function drawKitStayTasks(hero, stay, master) {
   const box = $("stayTasks");
-  function task(name, detail, icon, action) {
+  function task(name, detail, icon, action, destination = box) {
     const control = button(name, action);
     control.className = "kit-listrow";
     control.setAttribute("aria-label", name);
@@ -11892,7 +12068,7 @@ function drawKitStayTasks(hero, stay, master) {
       "</b><small>" +
       esc(detail) +
       '</small></span><span aria-hidden="true">›</span>';
-    box.append(control);
+    destination.append(control);
     return control;
   }
   if (hero && owned(actor, hero)) {
@@ -11902,7 +12078,7 @@ function drawKitStayTasks(hero, stay, master) {
     if (local[0])
       task(
         local[0].title,
-        "Местное поручение · " + timeLabel(local[0].hours),
+        "Местное поручение · " + errandCostLabel(errandCost(S,local[0],hero)),
         "contracts",
         () => localBoard(local[0].id),
       );
@@ -11910,12 +12086,12 @@ function drawKitStayTasks(hero, stay, master) {
       "Местные поручения",
       local.length
         ? "Доступные поручения · " + local.length
-        : "Пока нет доступных поручений",
+        : pendingErrands(S,hero).length ? "Ожидают решения мастера · " + pendingErrands(S,hero).length : "Пока нет доступных поручений",
       "contracts",
       () => localBoard(),
     );
     if (localMarket(S, actor).length)
-      task("Торговля", "Местный рынок", "bank", () => openCraftTab("trade"));
+      task("Торговля", "Местный рынок", "bank", () => openCraftTab("trade"), $("stayServices"));
     task("Отдохнуть", "Провести время у костра", "rest", () =>
       commandForm(
         "Отдых",
@@ -11928,13 +12104,13 @@ function drawKitStayTasks(hero, stay, master) {
         ),
         "rest",
         () => ({ hero, hours: num("rh") }),
-      ),
+      ), $("stayDailyActions"),
     ).disabled = remaining(S, hero) < 1;
     task(
       "Расписание и история",
       "Записки о времени на стоянке",
       "journal",
-      plansPage,
+      plansPage, $("stayMore"),
     );
   }
   if (
@@ -11946,8 +12122,11 @@ function drawKitStayTasks(hero, stay, master) {
       "Работа специалистов",
       "Распределить работу в лагере",
       "gear",
-      staffWorkDialog,
+      staffWorkDialog, $("stayServices"),
     );
+  if (master && pendingErrands(S).length)
+    task("Поручения на рассмотрении", "Ожидают решения · " + pendingErrands(S).length, "contracts", errandRequestsPage);
+  task("Инфраструктура лагеря", "Улучшения и специалисты", "camp", () => switchTab("camp"), $("stayServices"));
   if (!box.children.length)
     box.innerHTML = emptyScene("Дела компании доступны назначенным героям.");
   box.insertAdjacentHTML("afterend", companionPanel("stay"));
@@ -11958,9 +12137,37 @@ let craftTab = "recipes",
   craftRecipe = "",
   craftQuery = "",
   craftQuality = "",
-  craftFilter = "",
+  craftFilter = "known",
   craftSort = "name";
-let craftCompanionContext = null;
+let craftCompanionContext = null, craftPreferencesKey = "";
+function loadCraftPreferences() {
+  const key = "atlas-craft:" + (sharedGame?.campaign || "local") + ":" + actor?.nick;
+  if (key === craftPreferencesKey) return;
+  craftPreferencesKey = key;
+  let prefs = {};
+  try { prefs = JSON.parse(localStorage.getItem(key)) || {}; } catch {}
+  craftProfession = prefs.profession || "";
+  craftQuality = prefs.quality || "";
+  craftFilter = prefs.filter ?? "known";
+  craftSort = prefs.sort || "name";
+  craftRecipe = craftQuery = "";
+}
+function saveCraftPreferences() {
+  try {
+    localStorage.setItem(craftPreferencesKey,JSON.stringify({
+      profession:craftProfession,quality:craftQuality,filter:craftFilter,sort:craftSort,
+    }));
+  } catch {}
+}
+function openRecipeEntry(id) {
+  loadCraftPreferences();
+  const recipe = S.engine.recipes.find((r) => r.id === id);
+  if (!recipe) return;
+  craftProfession = recipe.profession_id;
+  craftRecipe = id;
+  craftFilter = craftQuery = craftQuality = "";
+  openCraftTab("recipes");
+}
 const professionRanks = [
   "Ученик",
   "Подмастерье",
@@ -11969,6 +12176,7 @@ const professionRanks = [
   "Мастер",
 ];
 function openCraftTab(section, profession = "", companion = null) {
+  loadCraftPreferences();
   craftCompanionContext = companion;
   craftTab = section;
   if (profession) {
@@ -11979,9 +12187,7 @@ function openCraftTab(section, profession = "", companion = null) {
   switchTab("craft");
 }
 function professionRank(p, id) {
-  return S.engine.requireTrainer
-    ? Math.min(bv(p), p.trained?.[id] || 2)
-    : bv(p);
+  return recipeRank(S, p, id);
 }
 function sourceLabel(source) {
   const names = { phb2024: "Книга игрока D&D 2024", dmg2024: "Руководство мастера D&D 2024", wow: "D&D: World of Warcraft" };
@@ -11992,11 +12198,7 @@ function sourceLabel(source) {
   return "";
 }
 function knownRecipe(p, r) {
-  return !!(
-    r.basic ||
-    p.recipes.includes(r.id) ||
-    activeEffects(S).some((e) => e.recipes?.includes(r.id))
-  );
+  return recipeKnown(S, p, r);
 }
 function recipeAvailability(hero, p, r, quote) {
   const reasons = [];
@@ -12025,7 +12227,7 @@ function recipeAvailability(hero, p, r, quote) {
     )
   )
     reasons.push("В сумках нет нужного оборудования");
-  if (r.conditions && !meetsConditions(S, hero, r.conditions))
+  if (r.conditionsUnavailable || r.conditions && !meetsConditions(S, hero, r.conditions))
     reasons.push("Особые условия рецепта не выполнены");
   if (!reasons.length && !canCraft(S, hero, r))
     reasons.push("Условия изготовления не выполнены");
@@ -12049,12 +12251,11 @@ function craftTabButton(label, id, container) {
   container.append(b);
 }
 function renderCraft() {
+  loadCraftPreferences();
   const hero = chosen(),
     member = hero ? heroOf(S, hero) : null,
     p = hero ? profile(S, hero) : null;
   const cover = safeImage(S.settings.visual?.covers?.craft);
-  if (craftProfession == null && S.engine.recipes.length)
-    craftProfession = S.engine.recipes[0].profession_id;
   $("main").innerHTML =
     '<div class="atlas-kit kit-craft"><div class="kit-sectionhead ' +
     (cover ? "kit-section-art" : "") +
@@ -12085,6 +12286,7 @@ function renderCraft() {
       ? visualMenu(
           "Управление ремеслом",
           visualAction("Редактор профессий", "professionEditor()") +
+            (hero ? visualAction("Знания героя", "recipeKnowledgeDialog(" + jsid(hero) + ")") : "") +
             visualAction("Недельный профиль ремесла", "craftTempoForm()") +
             visualAction("Обложка раздела", "editSectionCover('craft')"),
         )
@@ -12119,9 +12321,8 @@ function renderCraft() {
   else root.insertAdjacentHTML("afterend", companionPanel("craft"));
 }
 function drawProfessionPills() {
-  const table = S.engine.professions.filter((p) =>
-    S.engine.recipes.some((r) => r.profession_id === p.id),
-  );
+  const producers = new Set(S.engine.recipes.map((r) => r.profession_id));
+  const table = S.engine.professions.filter((p) => producers.has(p.id));
   const order = ["smithing", "alchemy", "cooking"];
   const rank = (id) => (order.includes(id) ? order.indexOf(id) : order.length);
   table.sort((a, b) => rank(a.id) - rank(b.id));
@@ -12140,6 +12341,7 @@ function drawProfessionPills() {
   const all = button("Все рецепты", () => {
     craftProfession = "";
     craftRecipe = "";
+    craftFilter = "";
     renderCraft();
   });
   all.className = "kit-tab";
@@ -12278,7 +12480,7 @@ function renderRecipeList(root, hero) {
       [
         ["", "Все"],
         ["known", "Известные"],
-        ["ready", "Можно изготовить"],
+        ["ready", "Могу изготовить"],
         ["missing", "Не хватает материалов"],
         ["locked", "Недоступные"],
       ],
@@ -12295,37 +12497,45 @@ function renderRecipeList(root, hero) {
       craftSort,
     ) +
     '</details><div id="recipeList" class="kit-recipe-list" aria-label="Рецепты"></div></div><article id="recipeDetail" class="kit-recipe-detail"></article></div>';
+  const items = new Map(S.engine.items.map((row) => [row.id,row]));
+  const available = new Map();
+  let limit = 40;
+  function quoteFor(r) {
+    if (!available.has(r.id)) {
+      let quote = null, reasons = ["Выберите героя"];
+      if (hero) {
+        try {
+          quote = projectQuote(S, {hero,recipe:r.id,qty:1});
+          reasons = recipeAvailability(hero,p,r,quote);
+        } catch (error) {
+          reasons = [error.message];
+        }
+      }
+      available.set(r.id, {quote,reasons});
+    }
+    return available.get(r.id);
+  }
   function refresh() {
     craftQuery = val("recipeQuery");
     craftProfession = val("recipeProfession");
     craftQuality = val("recipeQuality");
     craftFilter = val("recipeFilter");
     craftSort = val("recipeSort");
+    saveCraftPreferences();
+    const search = craftQuery.trim().toLocaleLowerCase("ru");
     const rows = S.engine.recipes
-      .map((r) => {
-        const item = S.engine.items.find((i) => i.id === r.item_id);
-        const quote = hero
-          ? projectQuote(S, { hero, recipe: r.id, qty: 1 })
-          : null;
-        const reasons = quote
-          ? recipeAvailability(hero, p, r, quote)
-          : ["Выберите героя"];
-        return { r, item, quote, reasons };
-      })
-      .filter(
-        ({ r, item, quote, reasons }) =>
-          (!craftProfession || r.profession_id === craftProfession) &&
-          (!craftQuality || item?.quality === craftQuality) &&
-          (r.name + " " + (item?.name || ""))
-            .toLocaleLowerCase("ru")
-            .includes(craftQuery.trim().toLocaleLowerCase("ru")) &&
-          (!craftFilter ||
-            (craftFilter === "known" && p && knownRecipe(p, r)) ||
-            (craftFilter === "ready" && !reasons.length) ||
-            (craftFilter === "missing" &&
-              quote?.materials.some((x) => x.have < x.qty)) ||
-            (craftFilter === "locked" && reasons.length)),
-      );
+      .filter((r) => !r.archived && (!player || !r.hidden) && (!craftProfession || r.profession_id === craftProfession) &&
+        (craftFilter !== "known" || p && learnedProfession(p,r.profession_id) && knownRecipe(p,r)))
+      .map((r) => ({r,item:items.get(r.item_id)}))
+      .filter(({r,item}) => {
+        if (player && (item?.hidden || item?.archived) || craftQuality && item?.quality !== craftQuality ||
+            search && !(r.name + " " + (item?.name || "")).toLocaleLowerCase("ru").includes(search)) return false;
+        if (!["ready","missing","locked"].includes(craftFilter)) return true;
+        const {quote,reasons} = quoteFor(r);
+        if (craftFilter === "ready") return !reasons.length;
+        if (craftFilter === "missing") return quote?.materials.some((row) => row.have < row.qty);
+        return reasons.length > 0;
+      });
     rows.sort(
       (a, b) =>
         (craftSort === "time"
@@ -12345,7 +12555,9 @@ function renderRecipeList(root, hero) {
       return;
     }
     craftRecipe = selected.r.id;
-    for (const row of rows) {
+    const pageRows = rows.slice(0,limit);
+    if (!pageRows.includes(selected)) pageRows.unshift(selected);
+    for (const row of pageRows) {
       const b = button(row.r.name, () => {
         craftRecipe = row.r.id;
         refresh();
@@ -12361,12 +12573,13 @@ function renderRecipeList(root, hero) {
         '">' +
         esc(row.r.name) +
         "</strong><small>" +
-        timeLabel(row.quote?.work ?? row.r.hours) +
+        timeLabel(row.r.hours) +
         " · " +
         esc(professionRanks[(row.r.rank || 2) - 2] || recipeQuality(row.item)) +
         '</small></span><span aria-hidden="true">›</span>';
       list.append(b);
     }
+    if (rows.length > limit) list.append(button("Показать ещё", () => { limit += 40; refresh(); }));
     renderRecipeDetail(detail, hero, p, selected.r, selected.item);
   }
   for (const id of [
@@ -12376,7 +12589,7 @@ function renderRecipeList(root, hero) {
     "recipeFilter",
     "recipeSort",
   ])
-    $(id).oninput = refresh;
+    $(id).oninput = () => { limit = 40; refresh(); };
   refresh();
 }
 function renderRecipeDetail(root, hero, p, r, item) {
@@ -12527,7 +12740,7 @@ function renderRecipeDetail(root, hero, p, r, item) {
                   (x.have >= x.qty ? "game-good" : "game-bad") +
                   '">' +
                   esc(x.have + " / " + x.qty) +
-                  "</strong></div>"
+                  "</strong></div>" + (x.have < x.qty ? materialRecipeLinks(x.item,r.id) : "")
                 );
               })
               .join("")
@@ -12571,6 +12784,46 @@ function renderRecipeDetail(root, hero, p, r, item) {
     if ($(id)) $(id).oninput = refresh;
   refresh();
 }
+function materialRecipeLinks(item, current) {
+  const ways = S.engine.recipes.filter((row) => row.item_id === item && row.id !== current && !row.archived &&
+    (!player || !row.hidden)).slice(0,3);
+  return ways.length ? '<div class="actions kit-ingredient-links">' +
+    ways.map((row) => visualAction("Изготовить материал · " + row.name,"openRecipeEntry(" + jsid(row.id) + ")","ghost")).join("") +
+    '</div>' : "";
+}
+function recipeKnowledgeDialog(hero) {
+  if (player || !hero) return;
+  const rows = S.engine.recipes.filter((row) => !row.archived);
+  const h = profile(S,hero);
+  form("Изученные рецепты · " + memberName(heroOf(S,hero)),
+    input("Найти рецепт","knowledgeQuery","search") + pick("Рецепт","knowledgeRecipe",[],"") +
+    pick("Действие","knowledgeAction",[["learn","Выдать рецепт"],["forget","Убрать из изученных"]],"learn"),
+    async () => {
+      const id = val("knowledgeRecipe");
+      requireThat(id,"Выберите рецепт");
+      await execute("recipeKnowledge",{hero,recipe:id,forget:val("knowledgeAction")==="forget"});
+      toast("Знания героя обновлены");
+    });
+  function draw() {
+    const term = val("knowledgeQuery").trim().toLowerCase(), forget = val("knowledgeAction") === "forget";
+    const choices = forget ? h.recipes.map((id) => rows.find((row) => row.id === id) || {id,name:id}) :
+      rows.filter((row) => !h.recipes.includes(row.id));
+    const matching = choices.filter((row) => row.name.toLowerCase().includes(term));
+    $("knowledgeRecipe").replaceChildren(...matching.slice(0,70).map((row) => new Option(row.name,row.id)));
+  }
+  $("knowledgeQuery").oninput = draw;
+  $("knowledgeAction").onchange = draw;
+  draw();
+}
+function learnBlueprintDialog(id) {
+  const stack = S.company.inventory.find((row) => row.id === id);
+  const item = stack && S.engine.items.find((row) => row.id === stack.item_id);
+  const recipe = item && S.engine.recipes.find((row) => row.id === item.blueprint_recipe_id);
+  const hero = stack?.owner?.startsWith("member:") && stack.owner.slice(7);
+  if (!hero || !recipe || !owned(actor,hero)) return;
+  commandForm("Изучить чертёж", "<p>" + esc(recipe.name) + "</p><p>Из сумок будет списан один чертёж.</p>",
+    "learnBlueprint", () => ({hero,stack:id}), "Изучить");
+}
 function renderProjects(root, hero) {
   root.classList.add("kit-projects");
   const groups = { active: [], paused: [], done: [] };
@@ -12581,6 +12834,7 @@ function renderProjects(root, hero) {
   };
   for (const j of S.engine.projects) {
     if (player && !owned(actor, j.hero)) continue;
+    if (root.id === "craftProjectRows" && (j.status !== "active" || j.hero !== hero)) continue;
     const canContinue =
       hero &&
       facilities(S, j.recipe) &&
@@ -12600,7 +12854,7 @@ function renderProjects(root, hero) {
         "beforeend",
         '<p class="muted">В этом списке пока нет проектов.</p>',
       );
-    for (const j of rows) {
+    for (const j of root.id === "craftProjectRows" ? rows.slice(0,4) : rows) {
       const row = document.createElement("article"),
         member = S.company.members.find((m) => m.id === j.hero);
       row.className = "project-row";
@@ -13409,6 +13663,7 @@ function goldText(value) {
   return Number(value).toLocaleString("ru-RU", { maximumFractionDigits: 2 }) + " зм";
 }
 function openTradeRecipe(id, companion = null) {
+  loadCraftPreferences();
   const r = S.engine.recipes.find((x) => x.id === id);
   if (!r) return;
   craftProfession = r.profession_id;
@@ -14053,6 +14308,8 @@ function companionActionState(s, actor, hero, ref) {
   const target = companionTarget(s, action);
   if (action.target && (!target || target.archived || (target.hidden && actor.role !== "master")))
     return denied("Связанная запись недоступна");
+  if (action.kind === "recipe" && target && recipeKnown(s, profile(s,hero), target))
+    return denied("Рецепт уже известен");
   return { npc, action, target, mechanic: companionMechanic(s, action) };
 }
 
@@ -14106,12 +14363,14 @@ register("companionRequest", "hero", (s, p, actor) => {
 register("resolveCompanionRequest", "master", (s, p, actor) => {
   const r = byId(s.engine.companionRequests || [], p.id);
   requireThat(r.status === "pending", "Мастер уже рассмотрел обращение");
+  if (r.kind === "errand") return resolveErrandRequest(s, r, p);
   requireThat(typeof p.result === "string" && p.result.trim() && p.result.length <= 4000, "Запишите решение мастера");
   if (p.approve === true) {
-    const { reason, action, mechanic } = companionActionState(s, actor, r.hero, { npc: r.npc, action: r.action });
+    const { reason, action, target, mechanic } = companionActionState(s, actor, r.hero, { npc: r.npc, action: r.action });
     requireThat(!reason && !mechanic, reason || "Взаимодействие изменилось");
     requireThat(action.gold === r.gold && action.hours === r.hours, "Условия обращения изменились");
     chargeCompanionAction(s, r.hero, action);
+    if (action.kind === "recipe" && target) learnRecipe(s,r.hero,target.id);
   }
   Object.assign(r, { status: p.approve === true ? "approved" : "declined", result: p.result.trim() });
 });
@@ -15445,6 +15704,8 @@ openItem = function (id) {
       equipmentDetails(x, catalog) +
       '<div class="actions">' +
       uxFavButton("item", id) +
+      (catalog?.blueprint_recipe_id && x.qty > 0 && !x.hidden && x.owner?.startsWith("member:") &&
+        owned(actor,x.owner.slice(7)) ? visualAction("Изучить чертёж","learnBlueprintDialog(" + args + ")","primary") : "") +
       (x.qty > 0 &&
       x.owner?.startsWith("member:") &&
       owned(actor, x.owner.slice(7))
@@ -15548,7 +15809,8 @@ renderContracts = function () {
     ? visualMenu("Управление заданиями",
         visualAction("Новое задание", "editContract()") +
         visualAction("Новая поставка", "editDelivery()") +
-        visualAction("Новое местное поручение", "errandEditor()"))
+        visualAction("Новое местное поручение", "errandEditor()") +
+        visualAction("Поручения на рассмотрении" + (pendingErrands(S).length ? " · " + pendingErrands(S).length : ""), "errandRequestsPage()"))
     : "";
   const selected = rows.find((q) => q.id === selectedBoardQuest) || rows[0];
   selectedBoardQuest = selected?.id || "";
@@ -16612,6 +16874,7 @@ function renderHome() {
     ["achievements", points, "Достижения", "achievements", "openCompanyAchievements()"],
   ];
   $("main").innerHTML = `<div class="atlas-kit kit-home">
+    ${homePhasePanel(hero, stay, active, phase, chronicle)}
     <section class="kit-wideart kit-welcome">
       <img class="kit-cover-image" src="${esc(uxPrepare().cover || kitArtUrl("hero"))}" alt="">
       <div class="kit-herotext">
@@ -16638,7 +16901,6 @@ function renderHome() {
           safeImage(x.image) || kitArtUrl(kind === "rumors" ? "market" : "news")),
         ).join("") || emptyScene("Вестник ждёт первых сообщений.")}</div>
       </section><aside>
-        ${homePhasePanel(hero, stay, active, phase, chronicle)}
         ${kitSubhead("Письма и достижения")}
         <div class="kit-panel kit-feed">
           ${kitHomeRow(letters[0]?.title || "Почта", letters.length + " новых", "mail", "switchTab('mail')")}
@@ -16646,8 +16908,8 @@ function renderHome() {
         </div>
       </aside>
     </div>` : ""}
-    ${p.shortcuts ? '<div class="kit-home-shortcuts">' + links.filter(([id]) => p.tiles[id] !== false)
-      .map(([id, label, detail, action]) => kitHomeRow(label, detail, id, action || "switchTab(" + jsid(id) + ")")).join("") + '</div>' : ""}
+    ${p.shortcuts ? '<details><summary>Быстрые ссылки</summary><div class="kit-home-shortcuts">' + links.filter(([id]) => p.tiles[id] !== false)
+      .map(([id, label, detail, action]) => kitHomeRow(label, detail, id, action || "switchTab(" + jsid(id) + ")")).join("") + '</div></details>' : ""}
     ${p.footer ? '<div class="actions kit-home-footer">' +
       kitLink("Книга знакомств", "switchTab('people')", "people") +
       kitLink("Фракции", "switchTab('factions')", "factions") +
@@ -16678,6 +16940,7 @@ function homePhasePanel(hero, stay, active, phase, chronicle) {
     const errands = hero && owned(actor, hero) ? S.contracts.filter((q) => q.type === "local" && questAvailable(S, q, hero)) : [];
     const projects = S.engine.projects.filter((p) => p.status === "active" && p.hero === hero);
     controls = kitLink("Открыть стоянку", "switchTab('stay')", "stay", "primary") +
+
       activities.slice(0, 3).map((p) => kitHomeRow(p.name, "Доступное занятие", "stay",
         "openHomeActivity(" + jsid(p.id) + ")")).join("") +
       companionRows("stay").filter((entry) => !entry.reason).slice(0, 2).map(({npc, action}) =>
@@ -16714,7 +16977,11 @@ function homePhasePanel(hero, stay, active, phase, chronicle) {
   }
   return '<section class="kit-panel kit-today home-phase"><div class="eyebrow">Сейчас · ' +
     esc(phases[phase] || "") + '</div><h3>' + esc(title) + '</h3><p class="muted">' + esc(detail) +
-    '</p><div class="actions home-phase-actions">' + controls + '</div></section>';
+    '</p><div class="actions home-phase-actions">' +
+    (!player && pendingErrands(S).length ? kitHomeRow("Рассмотреть поручения","На рассмотрении · "+pendingErrands(S).length,
+      "contracts","errandRequestsPage()") : "") +
+    (hero && pendingErrands(S,hero).length ? kitHomeRow("Поручения ожидают ответа","На рассмотрении · "+pendingErrands(S,hero).length,
+      "contracts","localBoard()") : "") + controls + '</div></section>';
 }
 function openHomeActivity(id) {
   const stay = currentStay(S), hero = chosen();
@@ -16815,7 +17082,8 @@ function renderHero() {
   const member = heroOf(S, hero), p = profile(S, hero), canAct = owned(actor, hero);
   const profileTabs = [["stats","Характеристики"],["bio","Биография"],["professions","Профессии"]];
   const options = (canAct ? visualAction("Редактировать профиль", "editMember(" + jsid(hero) + ")") : "") +
-    (!player ? visualAction("Посмотреть от лица героя", "previewHero(" + jsid(hero) + ")") : "");
+    (!player ? visualAction("Изученные рецепты", "recipeKnowledgeDialog(" + jsid(hero) + ")") +
+      visualAction("Посмотреть от лица героя", "previewHero(" + jsid(hero) + ")") : "");
   root.innerHTML = `<div class="atlas-kit kit-hero-page">
     <div class="kit-sectionhead"><div><div class="eyebrow">Мой герой</div><h2>${esc(memberName(member))}</h2>
     <p>${esc(kitHeroDescription(p))}</p></div><div class="actions">${kitHeroSelect(hero)}${visualMenu("Действия с героем", options)}</div></div>
@@ -17128,9 +17396,16 @@ function companionRequestRow(row) {
 }
 function companionRequestsPage() {
   if (player) return;
-  const rows = S.engine.companionRequests || [];
-  openModal("Обращения к спутникам", '<div class="stack">' + (rows.map((row) =>
-    '<div><small>' + esc(S.portal.people.find((x) => x.id === row.npc)?.title || "Персонаж") +
+  const rows = (S.engine.companionRequests || []).filter((row) => row.kind !== "errand");
+  openRequestList("Обращения к спутникам", rows);
+}
+function errandRequestsPage() {
+  if (player) return;
+  openRequestList("Поручения на рассмотрении", pendingErrands(S));
+}
+function openRequestList(title, rows) {
+  openModal(title, '<div class="stack">' + (rows.map((row) =>
+    '<div><small>' + esc(S.portal.people.find((x) => x.id === row.npc)?.title || (row.kind === "errand" ? "Поручение" : "Персонаж")) +
     ' · ' + esc(memberName(S.company.members.find((m) => m.id === row.hero))) +
     '</small>' + companionRequestRow(row) + '</div>').join("") || emptyScene("Обращений пока нет.")) + '</div>');
 }
@@ -17140,8 +17415,9 @@ function resolveCompanionDialog(id) {
   if (!row || row.status !== "pending") return;
   commandForm("Решение · " + row.title,
     '<p class="record-body">' + esc(row.message) + '</p>' +
-    pick("Ответ", "npcApprove", [["approve","Принять"],["decline","Отклонить"]], "approve") +
-    area("Что произошло", "npcResult"), "resolveCompanionRequest",
+    pick("Ответ", "npcApprove", row.kind === "errand" ?
+      [["approve","Успех"],["decline","Провал"]] : [["approve","Принять"],["decline","Отклонить"]], "approve") +
+    area("Что произошло", "npcResult", "", row.kind === "errand" ? "По умолчанию используется текст из поручения" : ""), "resolveCompanionRequest",
     () => ({ id, approve: val("npcApprove") === "approve", result: val("npcResult") }));
 }
 

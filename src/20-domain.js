@@ -103,10 +103,10 @@ function deposit(s, item_id, owner, qty, extra = {}) {
       qty,
     });
 }
-function take(s, item, owner, amount) {
+function take(s, item, owner, amount, visible = () => true) {
   integer(amount, 1);
   const rows = s.company.inventory.filter(
-    (x) => x.item_id === item && x.owner === owner && !x.properties,
+    (x) => x.item_id === item && x.owner === owner && !x.properties && visible(x),
   );
   requireThat(
     rows.reduce((n, x) => n + x.qty, 0) >= amount,
@@ -349,9 +349,40 @@ function facilities(s, r) {
   return !!stay && (!r.service || facilityLevel(s, r.service) >= (r.facility_rank || 1)) &&
     (!r.locations?.length || r.locations.includes(stay.location));
 }
+function recipeKnown(s, h, r) {
+  return h.recipes.includes(r.id) || activeEffects(s).some((effect) => effect.recipes?.includes(r.id)) ||
+    (r.basic && learnedProfession(h, r.profession_id) && recipeRank(s, h, r.profession_id) >= (r.rank || 2));
+}
+function recipeRank(s, h, profession) {
+  return s.engine.requireTrainer ? Math.min(bv(h), h.trained?.[profession] || 2) : bv(h);
+}
+function learnRecipe(s, hero, id) {
+  const recipe = byId(economy(s).recipes, id), h = profile(s, hero);
+  requireThat(!recipe.archived, "Рецепт в архиве");
+  if (!h.recipes.includes(id)) h.recipes.push(id);
+}
+register("recipeKnowledge", "master", (s, p) => {
+  const h = profile(s, p.hero);
+  if (p.forget) {
+    requireThat(h.recipes.includes(p.recipe), "Этот рецепт не изучен лично");
+    h.recipes = h.recipes.filter((id) => id !== p.recipe);
+  } else learnRecipe(s, p.hero, p.recipe);
+});
+register("learnBlueprint", "hero", (s, p) => {
+  const stack = byId(s.company.inventory, p.stack);
+  requireThat(stack.owner === "member:" + p.hero && stack.qty > 0 && !stack.hidden, "Чертёж должен быть в личных сумках");
+  const item = byId(economy(s).items, stack.item_id);
+  requireThat(item.blueprint_recipe_id && !item.archived && !item.hidden, "Чертёж недоступен");
+  const recipe = byId(s.engine.recipes, item.blueprint_recipe_id);
+  const output = byId(s.engine.items, recipe.item_id);
+  requireThat(!recipe.hidden && !output.hidden && !output.archived, "Рецепт недоступен");
+  requireThat(!recipeKnown(s, profile(s, p.hero), recipe), "Рецепт уже известен");
+  learnRecipe(s, p.hero, recipe.id);
+  if (--stack.qty === 0) s.company.inventory = s.company.inventory.filter((row) => row.id !== stack.id);
+});
 function canCraft(s, hero, r) {
   const h = profile(s, hero);
-  if (!meetsConditions(s, hero, r.conditions)) return false;
+  if (r.conditionsUnavailable || !meetsConditions(s, hero, r.conditions)) return false;
   if (
     !(r.equipment || []).every((id) =>
       s.company.inventory.some(
@@ -361,13 +392,9 @@ function canCraft(s, hero, r) {
   )
     return false;
   return (
-    (s.engine.requireTrainer
-      ? Math.min(bv(h), h.trained?.[r.profession_id] || 2)
-      : bv(h)) >= (r.rank || 2) &&
+    recipeRank(s, h, r.profession_id) >= (r.rank || 2) &&
     eligibleProfession(s, h, r.profession_id) &&
-    (r.basic ||
-      h.recipes.includes(r.id) ||
-      activeEffects(s).some((e) => e.recipes?.includes(r.id))) &&
+    recipeKnown(s, h, r) &&
     (r.tools || []).every((t) => h.tools.includes(t)) &&
     facilities(s, r)
   );

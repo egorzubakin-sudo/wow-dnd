@@ -45,6 +45,12 @@ function applyCommand(source, actor, name, payload, key) {
   cmd.run(next, payload, actor);
   let event = name,
     recipient = payload.hero;
+  if (name === "quest" || name === "resolveCompanionRequest" && next.engine.companionRequests?.find((row) =>
+      row.id === payload.id && row.kind === "errand")) {
+    const resolution = next.engine.completions.at(-1);
+    event = next.engine.completions.length > (source.engine.completions || []).length && resolution?.success ? "quest" : "";
+    recipient = resolution?.hero;
+  }
   if (name === "gather" && !currentStay(next).history.at(-1)?.item_id)
     event = "";
   if (name === "work" || name === "staffWork") {
@@ -78,6 +84,8 @@ function applyCommand(source, actor, name, payload, key) {
       "resolveCompanionRequest",
       "gather",
       "quest",
+      "learnBlueprint",
+      "recipeKnowledge",
       "project",
       "craft",
       "work",
@@ -86,6 +94,7 @@ function applyCommand(source, actor, name, payload, key) {
       "disenchant",
       "assemble",
       "closeStay",
+      "adjustStayTime",
       "transfer",
       "grantCatalogItem",
       "merge",
@@ -117,6 +126,7 @@ function applyCommand(source, actor, name, payload, key) {
           id,
           item_id: (b || a).item_id,
           owner: (b || a).owner,
+          hidden: !!(b || a).hidden,
           change,
         });
     }

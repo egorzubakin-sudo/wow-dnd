@@ -105,7 +105,7 @@ register("profile", "hero", (s, p, actor) => {
   const h = profile(s, p.hero),
     v = p.value;
   const catalog = economy(s);
-  for (const values of [v.tools, v.professions, v.recipes])
+  for (const values of [v.tools, v.professions, ...(master ? [v.recipes] : [])])
     requireThat(
       Array.isArray(values) &&
         values.every((value) => typeof value === "string" && value.trim()),
@@ -128,7 +128,7 @@ register("profile", "hero", (s, p, actor) => {
     "Профессия отсутствует в справочнике",
   );
   requireThat(
-    v.recipes.every(
+    !master || v.recipes.every(
       (id) =>
         h.recipes.includes(id) || catalog.recipes.some((row) => row.id === id),
     ),
@@ -150,7 +150,7 @@ register("profile", "hero", (s, p, actor) => {
     skills: v.skills,
     tools: v.tools,
     professions,
-    recipes: v.recipes,
+    recipes: master ? [...new Set(v.recipes)] : h.recipes,
     professionsLimited: professions.length <= 2,
     bonus: master ? v.bonus : h.bonus,
     proficiency: master ? v.proficiency : h.proficiency,
@@ -291,15 +291,19 @@ register("editStay", "master", (s, p) => {
   s.company.location = location.id;
 });
 register("rest", "hero", (s, p) => spend(s, p.hero, p.hours, "Отдых"));
+register("adjustStayTime", "master", (s, p) => {
+  const t = currentStay(s);
+  requireThat(t && s.engine.phase === "stay", "Нужна активная стоянка");
+  heroOf(s, p.hero);
+  integer(p.minutes, 0, t.days * t.hours * 60);
+  const previous = t.spent[p.hero] || 0;
+  const updated = roundedHours(t.days * t.hours - p.minutes / 60);
+  t.spent[p.hero] = updated;
+  t.history.push({hero:p.hero, hours:roundedHours(updated-previous), activity:"Правка времени мастером", day:s.company.day});
+});
 register("closeStay", "master", (s) => {
   const t = currentStay(s);
   requireThat(t, "Стоянка закрыта");
-  if (!t.early)
-    requireThat(
-      !(t.plans || []).some((p) => !p.done) &&
-        !(s.engine.projects || []).some((p) => p.status === "active"),
-      "Остались незавершённые проекты",
-    );
   for (const m of s.company.members) {
     const h = remaining(s, m.id);
     if (h) spend(s, m.id, h, "Отдых");

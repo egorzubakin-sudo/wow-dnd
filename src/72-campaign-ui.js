@@ -509,6 +509,8 @@ openItem = function (id) {
       equipmentDetails(x, catalog) +
       '<div class="actions">' +
       uxFavButton("item", id) +
+      (catalog?.blueprint_recipe_id && x.qty > 0 && !x.hidden && x.owner?.startsWith("member:") &&
+        owned(actor,x.owner.slice(7)) ? visualAction("Изучить чертёж","learnBlueprintDialog(" + args + ")","primary") : "") +
       (x.qty > 0 &&
       x.owner?.startsWith("member:") &&
       owned(actor, x.owner.slice(7))
@@ -612,7 +614,8 @@ renderContracts = function () {
     ? visualMenu("Управление заданиями",
         visualAction("Новое задание", "editContract()") +
         visualAction("Новая поставка", "editDelivery()") +
-        visualAction("Новое местное поручение", "errandEditor()"))
+        visualAction("Новое местное поручение", "errandEditor()") +
+        visualAction("Поручения на рассмотрении" + (pendingErrands(S).length ? " · " + pendingErrands(S).length : ""), "errandRequestsPage()"))
     : "";
   const selected = rows.find((q) => q.id === selectedBoardQuest) || rows[0];
   selectedBoardQuest = selected?.id || "";

@@ -93,11 +93,12 @@ const formatNotes = {
     "rank: требуемый бонус владения. gold: стоимость в зм на один экземпляр. equipment: массив ID инструментов из каталога. experiment: объект с полями skill и dc.",
   ingredients:
     "Количество списывается при резервировании проекта. Одна строка связывает один рецепт с одним ингредиентом.",
+  solutions: "mode: check требует skill и dc. certain завершает поручение без броска. master передаёт его мастеру. Старый флаг encounter равнозначен master.",
   loot: "weight: положительный относительный вес. min_margin: минимальное превышение Сл. stock: остаток в регионе. min_quantity и max_quantity включительны.",
   errands:
     "repeat: once, stay, day или period. При period задайте period в игровых днях. conditions поддерживает race, class, level, skill, profession, item, recipe, faction, rep, npc, achievement, quest.",
   rewards:
-    "type: gold, item, rep, contact, discover, achievement. when: success или failure. Для item обязательны item_id и quantity, для rep — faction и amount.",
+    "type: gold, item, rep, contact, discover, achievement, recipe. Для recipe нужен recipe_id. when: success или failure. Для item обязательны item_id и quantity, для rep — faction и amount.",
   diplomacy:
     "state: alliance, cooperation, neutral, truce, tension, hostility, war.",
   professions:
@@ -130,7 +131,8 @@ const formatEnums = {
   repeat: ["once", "stay", "day", "period"], time_policy: ["atlas-weekly"],
   state: ["alliance", "cooperation", "neutral", "truce", "tension", "hostility", "war"],
   kind: { maps: ["world","continent","region","local"], professions: ["gathering", "production"], news: ["news", "rumors"] },
-  type: { rewards: ["gold", "rep", "item", "contact", "discover", "achievement"] },
+  type: { rewards: ["gold", "rep", "item", "contact", "discover", "achievement", "recipe"] },
+  mode: { solutions: ["check","certain","master"] },
 };
 const fieldPurposes = {
   id: "Постоянный ключ записи", name: "Отображаемое имя", title: "Отображаемый заголовок",
