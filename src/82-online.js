@@ -67,6 +67,7 @@ async function onlineWorkspace(client) {
     generation++;
     clearPreviews();
     document.body.classList.add("locked");
+    parkCampaignFileControls();
     root.replaceChildren();
     $("nav").replaceChildren();
     gate.innerHTML = '<h2>Warcraft: Век Авантюристов</h2><p>Вход в онлайн-кампанию</p>' +
@@ -102,6 +103,7 @@ async function onlineWorkspace(client) {
       '<span><strong>Warcraft: Век Авантюристов</strong><small>Онлайн-кампания</small></span></div>' +
       '<div class="kit-topmeta"><button id="onlineSignOut" type="button">Выйти</button></div>';
     $("nav").hidden = true;
+    parkCampaignFileControls();
     root.innerHTML = '<div class="atlas-kit online-workspace"><header class="kit-sectionhead"><div><h2>' +
       esc(campaign?.name || "Кампании") + '</h2>' +
       (membership ? '<p>' + esc(membership.nickname + " · " + roles[membership.role]) + '</p>' : "") +
@@ -171,7 +173,7 @@ async function onlineWorkspace(client) {
         if (refreshScene) {
           generation++;
           clearPreviews();
-          $("onlineScene").replaceChildren();
+          $("onlineScene")?.replaceChildren();
           scene = "";
           if (!busy) void run(refreshScene);
         }
@@ -199,10 +201,11 @@ async function onlineWorkspace(client) {
     sharedGame.enter();
   }
   function panel(name, html) {
+    const element = $("onlineScene");
+    if (!element || sharedGame) return null;
     generation++;
     clearPreviews();
     scene = name;
-    const element = $("onlineScene");
     element.hidden = false;
     element.innerHTML = html;
     return element;
@@ -232,7 +235,7 @@ async function onlineWorkspace(client) {
       [...points.values()].map((p) => '<g transform="translate(' + p.x + ' ' + p.y +
         ')"><circle r="8" fill="#edce90"/><text y="24" text-anchor="middle" fill="#fff0cf">' +
         esc(p.name) + '</text></g>').join("") + '</svg>');
-    if (world.map_path) await loadImage(world.map_path, el.querySelector("#onlineMapImage"));
+    if (el && world.map_path) await loadImage(world.map_path, el.querySelector("#onlineMapImage"));
   }
   async function getHeroes() {
     heroes = await unwrap(client.from("atlas_heroes").select("hero_id,name,portrait_path")
@@ -244,11 +247,13 @@ async function onlineWorkspace(client) {
       (rows.length ? '<div class="company-roster">' + rows.map((hero, index) =>
         '<button class="company-member-open" data-online-hero="' + index + '">' + esc(hero.name) + '</button>').join("") + '</div>' :
         '<p>Доступных героев пока нет.</p>'));
+    if (!el) return;
     for (const button of el.querySelectorAll("[data-online-hero]")) button.onclick = () => run(async () => {
       const hero = rows[Number(button.dataset.onlineHero)];
       const profile = panel("heroes", '<h3>' + esc(hero.name) + '</h3>' +
         (hero.portrait_path ? '<img id="onlinePortrait" class="kit-avatar" alt="">' : "") +
         '<p><button id="onlineHeroBack">К списку героев</button></p>');
+      if (!profile) return;
       profile.querySelector("#onlineHeroBack").onclick = () => run(showHeroes);
       if (hero.portrait_path) await loadImage(hero.portrait_path, profile.querySelector("#onlinePortrait"));
     });
@@ -272,6 +277,7 @@ async function onlineWorkspace(client) {
       '<div id="onlineHeroLinks"><h4>Привязать героев</h4>' +
       heroes.map((hero, i) => check(hero.name,"onlineAssign" + i,assigned.has(hero.hero_id))).join("") +
       '</div><button class="primary">Сохранить профиль</button></form>');
+    if (!el) return;
     for (const button of el.querySelectorAll("[data-online-member]"))
       button.onclick = () => run(() => showAccounts(users[Number(button.dataset.onlineMember)].user_id));
     $("onlineNewMember").onclick = () => run(() => showAccounts());
@@ -293,7 +299,7 @@ async function onlineWorkspace(client) {
   }
   async function showData() {
     const stages = await rpc("atlas_manage_uploads", { p_abandon: false });
-    panel("data", '<h3>Импорт и экспорт</h3><form id="onlineImport">' +
+    const el = panel("data", '<h3>Импорт и экспорт</h3><form id="onlineImport">' +
       '<div class="field"><label for="onlineBackupFile">Сохранение Атласа JSON</label><input id="onlineBackupFile" type="file" accept=".json,application/json" required></div>' +
       check("Открыть участникам схему известных мест и маршрутов", "onlineShareWorld", false) +
       check("Открыть подложку общей карты и личные портреты владельцам героев", "onlineShareImages", false) +
@@ -301,6 +307,7 @@ async function onlineWorkspace(client) {
       '<div class="actions"><button class="primary" type="submit">Импортировать кампанию</button>' +
       '<button type="button" id="onlineExport">Скачать JSON кампании</button></div></form>' +
       (stages.length ? '<div class="actions"><button id="onlineCleanup">Очистить незавершённые и прежние загрузки</button></div>' : ""));
+    if (!el) return;
     $("onlineImport").onsubmit = (event) => {
       event.preventDefault();
       return run(async () => {

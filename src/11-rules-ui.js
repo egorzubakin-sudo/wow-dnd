@@ -363,6 +363,7 @@ function rollForm(stat = "", skill = "") {
         sides: m && +m[2],
       },commandKey);
       openModal("Проверка героя",rollCard(S.engine.rolls.find((row) => row.hero === hero),true));
+      atlasActionFeedback("roll");
     },
     "Бросить",
   );

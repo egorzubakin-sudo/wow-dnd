@@ -192,7 +192,7 @@ function activityDialog(hero, profession, stay, companion = null, terms = "") {
       const roll = S.engine.rolls.find((row) => row.hero === hero && row.label === profession.name);
       const loot = gatheredResources(result).map((row) => {
         const item = S.engine.items.find((item) => item.id === row.item_id);
-        return item ? "<li>"+itemIcon(item)+esc(item.name)+" × "+esc(row.qty)+(row.rare ? " · Редкая находка" : "")+"</li>" : "";
+        return item ? '<li' + (row.rare || ["rare","epic","legendary"].includes(item.quality) ? ' class="atlas-rare-reward"' : '') + '>'+itemIcon(item)+esc(item.name)+" × "+esc(row.qty)+(row.rare ? " · Редкая находка" : "")+"</li>" : "";
       }).join("");
       openModal(profession.name,rollCard(roll,true) +
         (loot ? '<ul class="atlas-gather-loot">'+loot+"</ul>" : "<p>"+esc(result?.result || "Добычи не оказалось.")+"</p>")+
@@ -201,6 +201,7 @@ function activityDialog(hero, profession, stay, companion = null, terms = "") {
       actions.className = "actions atlas-gather-actions";
       actions.append(button("Открыть сумки",bagPage),button("К занятиям",closeModal));
       $("modalBody").append(actions);
+      atlasActionFeedback("gather");
     },
     "Отправиться на вылазку",
   );
@@ -270,7 +271,7 @@ function kitStayHero(hero, stay) {
     (known.length ? "<small>" + esc(known.join(" · ")) + "</small>" : "") +
     "</div></div>" +
     '<div class="kit-time"><span class="muted">Свободное время</span><b>' +
-    esc(timeLabel(hours)) +
+    atlasMeter(stay.id+":"+hero,hours,"time") +
     " <small>/ " +
     esc(timeLabel(total)) +
     "</small></b></div>" +

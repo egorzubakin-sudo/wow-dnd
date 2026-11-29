@@ -524,6 +524,7 @@ function journalPanel() {
     deliveryContract: "Настроена поставка",
     craftTempo: "Изменён темп ремесла",
     contentImport: "Импорт пакета контента",
+    catalogRemove: "Удаление записей каталога",
     matchMissingIcons: "Подбор иконок каталога",
     contentArchive: "Архивирование пакета",
     npcParticipation: "Изменено участие NPC в компании",

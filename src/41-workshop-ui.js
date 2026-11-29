@@ -348,6 +348,8 @@ function workshop(initialTable = "regions") {
     button("Скачать спецификацию для генерации контента", downloadContentSpecification),
     button("Редактор записей", () => catalogRecords(key())),
     button("Пакеты контента", contentWorkshop),
+    button("Очистить справочники",() => catalogClearDialog(key())),
+    button("Скачать резерв перед удалением",downloadCatalogBackup),
     missingIconsButton(),
   );
   const reset = () => {

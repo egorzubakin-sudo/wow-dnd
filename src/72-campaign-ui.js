@@ -253,7 +253,9 @@ function openFactionPanel(id, selected = factionPanel) {
 }
 function slotButton(x) {
   const quality = ITEM_QUAL.find((q) => q[0] === x.quality) || ITEM_QUAL[0];
-  const image = stackIconSrc(x);
+  const catalog = S.engine.items.find((row) => row.id === x.item_id);
+  const image = stackIconSrc(x,catalog);
+  const desc = x.desc || catalog?.desc, price = x.value_gp ?? catalog?.value_gp;
   return (
     '<button class="item-slot inventory-slot" style="--quality:' +
     quality[2] +
@@ -266,7 +268,9 @@ function slotButton(x) {
       x.name +
         " · " +
         quality[1] +
-        (x.desc ? " · " + excerpt(x.desc, 100) : ""),
+        " · " + x.qty + " шт." +
+        (price != null ? " · " + goldText(price) + " за ед." : "") +
+        (desc ? " · " + excerpt(desc, 100) : ""),
     ) +
     '">' +
     (image

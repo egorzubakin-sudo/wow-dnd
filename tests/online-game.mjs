@@ -278,3 +278,20 @@ assert.deepEqual([...new Uint8Array(await mediaResponse.arrayBuffer())],[7,8,9])
   assert.equal(matched.status,200);
   assert.equal(matched.data.document.engine.items[0].image,manual);
 }
+
+{
+  document = structuredClone(fixture);
+  const pack = {format:"atlas-content",schemaVersion:1,id:"demo.online-removal",name:"Пакет",description:"Удаление",
+    author:"Атлас",version:"1.0.0",dependencies:[],sources:[{origin:"demo"}],
+    tables:{items:[{id:"discard",name:"Лишняя запись",category:"Прочее",quality:"common",value_gp:1}]}};
+  const install = () => call(master,command("contentImport",{pack},revision));
+  assert.equal((await install()).status,200);
+  const forbidden = await call(player,command("catalogRemove",{packageId:pack.id},revision));
+  assert.equal(forbidden.status,422);
+  const oldRevision = revision;
+  assert.equal((await call(master,command("catalogRemove",{packageId:pack.id},revision,"delete-package"))).status,200);
+  assert.equal(document.engine.items.some((row) => row.id === "discard"),false);
+  assert.equal((await call(master,command("catalogRemove",{packageId:pack.id},revision,"delete-package"))).status,200);
+  assert.equal(revision,oldRevision+1);
+  assert.equal((await install()).status,200);
+}

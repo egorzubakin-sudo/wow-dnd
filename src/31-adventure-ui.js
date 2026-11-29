@@ -174,12 +174,14 @@ function localBoard(questId = null, companion = null, terms = "") {
 function errandRewardSummary(entry, hero) {
   const labels = (entry?.rewards || []).filter((row) => !player || !row.secret && (!row.hero_id || row.hero_id === hero))
     .map((row) => {
-      if (row.type === "gold") return esc(goldText(row.amount) + (row.recipient === "company" ? " в казну" : ""));
+      if (row.type === "gold") return '<span class="atlas-reward-line">' +
+        esc(goldText(row.amount) + (row.recipient === "company" ? " в казну" : "")) + '</span>';
       const target = errandRewardTargets[row.type];
       const record = target && target[1](S).find((item) => item.id === row[target[0]]);
       if (player && target && (!record || record.hidden)) return "";
       const label = [row.type === "item" && row.quantity ? row.quantity + " ×" : "",record?.name || record?.title || errandRewardLabels[row.type]].filter(Boolean).join(" ");
-      return rewardItemIcon(row) + esc(label);
+      return '<span class="atlas-reward-line' + (["rare","epic","legendary"].includes(record?.quality) ? ' atlas-rare-reward' : '') + '">' +
+        rewardItemIcon(row) + esc(label) + '</span>';
     }).filter(Boolean);
   return labels.length ? '<p class="success quest-reward-summary">Награды · ' + labels.join(" · ") + '</p>' : "";
 }
@@ -193,9 +195,12 @@ function localErrandDialog(q,o,hero,companion,cost,terms) {
       await execute("quest",{hero,quest:q.id,option:o.id,companion},key);
       const queued = pendingErrands(S,hero).some((row) => row.quest === q.id);
       const result = [...S.engine.completions].reverse().find((row) => row.hero === hero && row.quest === q.id);
-      openModal(q.title,'<p class="record-body">' + esc(queued ? "Поручение ожидает решения мастера." :
+      openModal(q.title,(!queued && result?.success ?
+        '<div class="quest-result-seal">' + uiIcon("check") + '<strong>Задание выполнено</strong></div>' : '') +
+        '<p class="record-body">' + esc(queued ? "Поручение ожидает решения мастера." :
         result?.result || "Результат записан.") + '</p>' + (queued ? "" : errandRewardSummary(result,hero)) +
         (mode === "check" ? rollCard(S.engine.rolls.find((row) => row.hero === hero && row.label === q.title),true) : ""));
+      atlasActionFeedback("quest");
     }, mode === "master" ? "Передать мастеру" : "Выполнить");
 }
 function sessionEditor() {

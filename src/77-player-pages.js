@@ -51,7 +51,7 @@ function renderHero() {
         ${sectionArt(member.image, "portrait", "", "", iconPath(iconDefaults.components.hero))}
         <div class="eyebrow">${esc(member.role || "Участник компании")}</div>
         ${affiliationBadge(member)}
-        <div class="hero-wallet"><div><small>Личный кошелёк</small><strong>${esc(goldText(p.wallet))}</strong></div>${heroWalletActions(hero)}</div>
+        <div class="hero-wallet"><div><small>Личный кошелёк</small><strong>${atlasMeter(hero,p.wallet,"gold")}</strong></div>${heroWalletActions(hero)}</div>
         <div class="kit-quick">
           ${kitLink("Сумки", "switchTab('bags')", "bank")}
           ${kitLink("Рецепты", "openCraftTab('recipes')", "craft")}
@@ -117,7 +117,7 @@ function personalSlots(hero) {
 }
 function personalBagContent(hero) {
   return '<div class="hero-wallet"><div><small>Личный кошелёк</small><strong>' +
-    esc(goldText(profile(S, hero).wallet)) + '</strong></div>' + heroWalletActions(hero) +
+    atlasMeter(hero,profile(S, hero).wallet,"gold") + '</strong></div>' + heroWalletActions(hero) +
     '</div><section id="bagRows" class="personal-bags">' +
     (personalSlots(hero) ||
       emptyScene("Сумки пусты")) + '</section>';
@@ -200,7 +200,7 @@ function renderCompany() {
     </section>
     <div class="company-summary">
       <section class="kit-panel"><h3>Хартия</h3><p class="record-body">${esc(c.notes || "Хартия пока не заполнена.")}</p></section>
-      <section class="kit-panel"><h3>Общая казна</h3><div class="hero-wallet"><strong>${esc(goldText(c.gold))}</strong>
+      <section class="kit-panel"><h3>Общая казна</h3><div class="hero-wallet"><strong>${atlasMeter("company",c.gold,"gold")}</strong>
         ${!player ? visualMenu("Управление казной", visualAction("Операция с казной", "treasury()") + visualAction("Установить остаток", "setGold()")) : ""}
       </div><div class="actions">${kitLink("Общий банк", "switchTab('bank')", "bank")}${kitLink("Лагерь", "switchTab('camp')", "camp")}</div></section>
     </div>

@@ -115,6 +115,10 @@ def intercept(route):
                 assert args['revision']==server_revision
                 spent=game_state['engine']['stays'][0]['spent']
                 spent['h1']=spent.get('h1',0)+args['payload']['hours']
+            elif args['name']=='catalogRemove':
+                assert args['revision']==server_revision
+                assert args['payload']=={'entries':[{'table':'items','id':'disposable'}]}
+                game_state['engine']['items']=[row for row in game_state['engine']['items'] if row['id']!='disposable']
             else:
                 assert args['name']=='masterSave'
                 game_state.update(deepcopy(args['payload']['document']))
@@ -155,7 +159,7 @@ def intercept(route):
     if path.endswith('/atlas_manage_uploads') and active_user == master_id:
         return respond([])
     if path.endswith('/atlas_begin_import') and active_user == master_id:
-        assert request.post_data_json == {'p_campaign': campaign_id, 'p_revision': 0}
+        assert request.post_data_json == {'p_campaign': campaign_id, 'p_revision': server_revision}
         return respond(import_id)
     if path.endswith('/atlas_finish_import') and active_user == master_id:
         args = request.post_data_json
@@ -163,7 +167,7 @@ def intercept(route):
         uploaded_doc = args['p_document']
         assert uploaded_doc['settings']['heroIcon'] == uploaded_doc['company']['members'][0]['image']
         assert uploaded_doc['settings']['heroIcon'].startswith('atlas-storage:v1:')
-        assert len(uploaded) == 1
+        assert uploaded
         server_revision += 1
         return respond(server_revision)
     if path.endswith('/atlas_export_campaign') and active_user == master_id:
@@ -337,6 +341,32 @@ try:
         assert page.locator('[data-node="town"]').count()==1
         assert not page.locator('#mapAdd').count()
 
+        game_state['engine']['items'].append({'id':'disposable','name':'Запись для удаления',
+            'category':'Прочее','quality':'common','value_gp':1})
+        server_revision += 1
+        send_revision(master_id,server_revision)
+        master_page.wait_for_function("S.engine.items.some(item=>item.id==='disposable')")
+        master_page.evaluate("switchTab('workshop'); catalogRecords('items')")
+        master_page.get_by_role('checkbox',name='Выбрать «Запись для удаления»').check()
+        master_page.get_by_role('button',name='Удалить выбранные · 1').click()
+        master_page.get_by_role('button',name='Подтвердить удаление').click()
+        master_page.wait_for_function("!S.engine.items.some(item=>item.id==='disposable')")
+        master_page.evaluate("contentWorkshop()")
+        with master_page.expect_download() as reserve:
+            master_page.get_by_role('button',name='Скачать резерв перед удалением').click()
+        assert any(row['id']=='disposable' for row in json.loads(reserve.value.path().read_text())['engine']['items'])
+        # Leave directly from Workshop, where the legacy file controls have moved into #main.
+        master_page.evaluate("sharedGame.settings('data')")
+        master_page.locator('#exportBtn').wait_for(state='attached')
+        master_page.locator('#onlineBackupFile').set_input_files(
+            {'name':'restore.json','mimeType':'application/json','buffer':json.dumps(backup).encode()})
+        master_page.locator('#onlineShareWorld').check()
+        master_page.get_by_role('button',name='Импортировать кампанию',exact=True).click()
+        master_page.get_by_text('Кампания импортирована',exact=True).wait_for()
+        master_page.locator('#onlinePlay').click()
+        master_page.wait_for_function("sharedGame && actor?.role === 'master'")
+        master_page.evaluate("switchTab('workshop')")
+        assert master_page.locator('#workshopFiles #exportBtn').is_visible()
         assert not errors, errors
         browser.close()
 finally:

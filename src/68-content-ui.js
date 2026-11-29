@@ -3,55 +3,122 @@ function downloadContentSpecification() {
   downloadText("atlas-content-specification.json", JSON.stringify(schemaDoc()));
 }
 function listImportChanges(rows) {
-  const labels = { new: "Создание", update: "Обновление", skip: "Пропуск", conflict: "Конфликт" };
+  const labels = { new: "Создание", update: "Обновление", skip: "Пропуск", conflict: "Конфликт", remove: "Удаление", unregister: "Удаление регистрации" };
   return rows.slice(0, 80).map((r) => labels[r.change] + " · " + r.table + " / " + r.id).join("\n") +
     (rows.length > 80 ? "\n… ещё " + (rows.length - 80) + " записей" : "");
 }
+function openCatalogRemoval(request, back) {
+  const plan = planCatalogRemoval(S,request);
+  const total = plan.changes.filter((row) => row.change === "remove").length;
+  const body = '<p>Записей к удалению · <b>' + total + '</b></p>' +
+    (request.packageId ? '<p>Регистрация пакета будет удалена.</p>' : "") +
+    (request.registrationOnly ? '<p>Содержимое пакета останется в справочниках.</p>' : "") +
+    (plan.issues.length ? '<p class="game-bad">Удаление заблокировано зависимостями.</p>' : "") +
+    '<pre id="catalogRemovalReport" class="catalog-removal-report" role="status">' +
+    esc([...plan.issues,...listImportChanges(plan.changes).split("\n")].filter(Boolean).join("\n") || "Нет записей для удаления.") +
+    '</pre><div id="catalogRemovalActions" class="actions"></div>';
+  openModal("Предпросмотр удаления",body);
+  if (back) $("catalogRemovalActions").append(button("Назад",back));
+  if (plan.count.errors || !plan.changes.length) return;
+  const remove = button("Подтвердить удаление", async () => {
+    const requestKey = remove.dataset.key ||= crypto.randomUUID();
+    remove.disabled = true;
+    try {
+      await execute("catalogRemove",request,requestKey);
+      if (back) back();
+      else closeModal();
+      toast("Удаление завершено. Резерв доступен в Мастерской.","success");
+    } finally { remove.disabled = false; }
+  });
+  remove.className = "danger";
+  $("catalogRemovalActions").append(remove);
+}
+function catalogClearDialog(initialTable) {
+  const choices = Object.keys(tables).filter((table) => records(S,table).length || table === initialTable);
+  openModal("Очистка справочников",'<p>Выберите справочники, которые нужно очистить за одну операцию.</p>' +
+    '<div class="catalog-clear-options">' + choices.map((table,i) =>
+      check(tables[table][0] + " · " + records(S,table).length,"clearCatalog"+i,table === initialTable)).join("") +
+    '</div><div class="actions" id="catalogClearActions"></div>');
+  $("catalogClearActions").append(button("Проверить очистку", () => {
+    const selected = choices.filter((_,i) => $("clearCatalog"+i).checked);
+    if (!selected.length) return toast("Выберите хотя бы один справочник.");
+    openCatalogRemoval({tables:selected},() => workshop(initialTable));
+  }));
+}
+const catalogBrowse = new Map();
 function catalogRecords(table, hero = "") {
   if (player || !Object.hasOwn(tables, table)) return;
   const itemCatalog = table === "items";
   const categories = itemCatalog ? [...new Set(records(S, table).map((row) => row.category))].filter(Boolean).sort() : [];
   const pageSize = 60;
-  let page = 0;
+  const view = catalogBrowse.get(table) || {query:"",category:"",page:0,scroll:0};
+  catalogBrowse.set(table,view);
+  const selected = new Set();
   openModal(tables[table][0], '<div class="engine-form"><div class="actions" id="catalogActions"></div>' +
-    input("Поиск по имени или ID", "catalogQuery", "search") +
-    (itemCatalog ? pick("Категория", "catalogCategory", [["", "Все категории"], ...categories.map((c) => [c, c])], "") : "") +
+    input("Поиск по имени или ID", "catalogQuery", "search",view.query) +
+    (itemCatalog ? pick("Категория", "catalogCategory", [["", "Все категории"], ...categories.map((c) => [c, c])], view.category) : "") +
     '<div id="catalogRows"></div><div id="catalogPages" class="actions"></div></div>');
   $("catalogActions").append(button(itemCatalog ? "Новый предмет в каталоге" : "Новая запись", () => editCatalogRow(table)),
     button("CSV и JSON", () => workshop(table)));
+  const deleteSelected = button("Удалить выбранные", () => openCatalogRemoval({
+    entries:[...selected].map((id) => ({table,id})),
+  },() => catalogRecords(table,hero)));
+  deleteSelected.className = "danger";
+  $("catalogActions").append(deleteSelected,button("Очистить справочники",() => catalogClearDialog(table)));
   function draw() {
-    const query = val("catalogQuery").trim().toLowerCase();
-    const category = $("catalogCategory")?.value;
+    view.query = val("catalogQuery");
+    view.category = $("catalogCategory")?.value || "";
+    const query = view.query.trim().toLowerCase();
+    const category = view.category;
+    deleteSelected.textContent = "Удалить выбранные" + (selected.size ? " · " + selected.size : "");
+    deleteSelected.disabled = !selected.size;
     const candidates = records(S, table).filter((row) =>
       (!category || row.category === category) && (row.id + " " + catalogRowLabel(row)).toLowerCase().includes(query));
     if (itemCatalog) candidates.sort((a, b) => String(catalogRowLabel(a)).localeCompare(catalogRowLabel(b), "ru"));
     const panel = $("catalogRows");
     panel.innerHTML = candidates.length ? "<small>Найдено · " + candidates.length + "</small>" :
-      emptyScene("Записи пока не найдены.");
-    for (const row of candidates.slice(page * pageSize, (page + 1) * pageSize)) {
-      const control = button(catalogRowLabel(row) + " · " + (itemCatalog ? row.category : row.id),
-        () => itemCatalog ? openCatalogItem(row.id, hero) : editCatalogRow(table, row));
+      emptyScene(query || category ? "По этим фильтрам ничего не найдено." : "Справочник пока пуст.");
+    const totalPages = Math.ceil(candidates.length / pageSize);
+    view.page = Math.max(0, Math.min(view.page,totalPages-1));
+    for (const row of candidates.slice(view.page * pageSize, (view.page + 1) * pageSize)) {
+      const control = button(catalogRowLabel(row) + " · " + (itemCatalog ? row.category : row.id), () => {
+        view.scroll = $("modalBody").scrollTop;
+        if (itemCatalog) openCatalogItem(row.id,hero);
+        else editCatalogRow(table,row);
+      });
       control.className = "kit-listrow";
       const path = tables[table][1];
       if (path === "engine.items" || path === "engine.recipes")
         control.insertAdjacentHTML("afterbegin",path === "engine.items" ? itemIcon(row) : recipeIcon(row));
-      panel.append(control);
+      const line = document.createElement("div"), select = document.createElement("input");
+      line.className = "catalog-select-row";
+      select.type = "checkbox";
+      select.checked = selected.has(row.id);
+      select.setAttribute("aria-label","Выбрать «"+catalogRowLabel(row)+"»");
+      select.onchange = () => {
+        if (select.checked) selected.add(row.id);
+        else selected.delete(row.id);
+        deleteSelected.disabled = !selected.size;
+        deleteSelected.textContent = "Удалить выбранные" + (selected.size ? " · " + selected.size : "");
+      };
+      line.append(select,control);
+      panel.append(line);
     }
     const pages = $("catalogPages");
     pages.replaceChildren();
-    const totalPages = Math.ceil(candidates.length / pageSize);
-    if (itemCatalog && totalPages > 1) {
-      const previous = button("Назад", () => { page--; draw(); });
-      const next = button("Далее", () => { page++; draw(); });
-      previous.disabled = page === 0;
-      next.disabled = page + 1 === totalPages;
-      pages.append(previous, `${page + 1} / ${totalPages}`, next);
+    if (totalPages > 1) {
+      const previous = button("Назад", () => { view.page--; draw(); });
+      const next = button("Далее", () => { view.page++; draw(); });
+      previous.disabled = view.page === 0;
+      next.disabled = view.page + 1 === totalPages;
+      pages.append(previous, `${view.page + 1} / ${totalPages}`, next);
     }
   }
-  $("catalogQuery").oninput = () => { page = 0; draw(); };
+  $("catalogQuery").oninput = () => { view.page = view.scroll = 0; draw(); };
   if (itemCatalog) $("catalogActions").append(missingIconsButton(draw));
-  if (itemCatalog) $("catalogCategory").onchange = () => { page = 0; draw(); };
+  if (itemCatalog) $("catalogCategory").onchange = () => { view.page = view.scroll = 0; draw(); };
   draw();
+  $("modalBody").scrollTop = view.scroll;
 }
 function catalogRowLabel(row) {
   return row.name || row.title || [row.service, row.item_id, row.node_id].filter(Boolean).join(" · ") || row.id;
@@ -82,6 +149,7 @@ function openCatalogItem(id, hero = "") {
   give.className = "primary";
   $("catalogItemActions").append(give,
     button("Редактировать в каталоге", () => editCatalogRow("items", item)),
+    button("Удалить запись", () => openCatalogRemoval({entries:[{table:"items",id}]},() => catalogRecords("items",hero))),
     button("К списку предметов", () => catalogRecords("items", hero)));
 }
 function editCatalogRow(table, old = null) {
@@ -120,6 +188,12 @@ function editCatalogRow(table, old = null) {
       else await execute("import", { pack: { [table]: [next] }, mode: old ? "update" : "new" });
       toast("Запись сохранена");
     }, "Сохранить запись");
+  if (old) {
+    const remove = button("Удалить запись", () => openCatalogRemoval({entries:[{table,id:old.id}]},() => catalogRecords(table)));
+    remove.type = "button";
+    remove.className = "danger";
+    $("engineForm").append(remove);
+  }
   if (!tradeRecipe) return;
   function readIngredients() {
     return ingredients.map((_, i) => ({ item_id: val("tradeIngredient" + i), quantity: num("tradeAmount" + i) }));
@@ -162,6 +236,7 @@ function contentWorkshop() {
     '<div class="actions" id="packageConfirm"></div></section>');
   $("packageTools").append(
     button("Скачать спецификацию для генерации контента", downloadContentSpecification),
+    button("Скачать резерв перед удалением",downloadCatalogBackup),
     button("Шаблон пакета", () => downloadText("atlas-content-template.json", JSON.stringify(blankContentPackage(), null, 2))),
     button("Собрать пакет из справочников", buildContentPack),
     button("Учебный пакет торговли", () => {
@@ -187,6 +262,11 @@ function contentWorkshop() {
         (pack.archived ? " · архив" : "")) + '</p><div class="actions"></div>';
     const buttons = row.lastElementChild;
     buttons.append(button("Экспорт пакета", () => downloadText(pack.id + ".json", JSON.stringify(exportContentPack(S, pack.id), null, 2))));
+    const remove = button("Удалить пакет и записи", () => openCatalogRemoval({packageId:pack.id},contentWorkshop));
+    remove.className = "danger";
+    buttons.append(button("Удалить только регистрацию", () => openCatalogRemoval({
+      packageId:pack.id,registrationOnly:true,
+    },contentWorkshop)),remove);
     if (!pack.archived) buttons.append(button("Архивировать пакет", async () => {
       if (!confirm("Архивировать пакет? Записи и история кампании сохранятся.")) return;
       await execute("contentArchive", { id: pack.id });

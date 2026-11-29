@@ -3729,6 +3729,43 @@ body.atlas-kit-active { font-size: 16px; }
 .atlas-gather-loot li { display: flex; align-items: center; gap: .55rem; }
 .atlas-gather-actions { gap: .65rem; margin-block-start: .85rem; }
 .quest-reward-summary .kit-iconbox { vertical-align: middle; margin-inline-end: .3rem; }
+
+/* Catalog actions and short, non-blocking feedback. */
+.catalog-select-row { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: .6rem; }
+.catalog-select-row input { margin: .45rem; width: 1.15rem; height: 1.15rem; accent-color: #b99153; }
+.catalog-select-row .kit-listrow { min-width: 0; text-align: start; overflow-wrap: anywhere; }
+.catalog-clear-options { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,15rem),1fr)); gap: .3rem .8rem; margin-block: .8rem; }
+.catalog-removal-report { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 16rem; overflow: auto; }
+:where(.atlas-kit,.modal) button:focus-visible { outline: 2px solid #e9c987; outline-offset: 3px; }
+:where(.atlas-kit,.modal) button:where(:not(:disabled)) { transition: background-color 150ms,border-color 150ms,filter 150ms; }
+:where(.atlas-kit,.modal) button:where(:not(:disabled)):active { filter: brightness(.88); }
+:where(.atlas-kit,.modal) button:disabled { cursor: not-allowed; }
+:where(.atlas-kit,.modal) button[aria-busy="true"] { cursor: progress; opacity: .72; }
+button[aria-busy="true"]::after { content: " …"; margin-inline-start: .2rem; }
+#engineError:not(:empty), #toast[data-tone="error"] { color: #ffb5a3; }
+#toast[data-tone="success"] { border-color: #94ac75; }
+#toast[data-tone="quest"], .quest-result-seal { color: #ffe1a3; border: 1px solid #b18b50; background: #30271a; }
+#toast[data-tone="quest"]::before { content: "✓ "; }
+.quest-result-seal { display: flex; align-items: center; gap: .5rem; padding: .45rem .7rem; border-radius: .45rem; margin-block-end: .65rem; width: fit-content; }
+.ux-ach-popup { border-color: #cc9e54; background: linear-gradient(125deg,#46341c,#21271f); }
+.ux-ach-popup:not([hidden]), .atlas-fresh-seal { animation: atlas-seal-in 450ms ease-out; }
+.atlas-panel-in { animation: atlas-panel-in 150ms ease-out; }
+.atlas-fresh-roll .atlas-die-d20 { animation: atlas-die-in 380ms cubic-bezier(.22,.8,.27,1.12); }
+.atlas-fresh-rewards li, .atlas-fresh-rewards .atlas-reward-line { animation: atlas-panel-in 200ms ease-out both; }
+.atlas-fresh-rewards :is(li,.atlas-reward-line):nth-child(2) { animation-delay: 65ms; }
+.atlas-fresh-rewards :is(li,.atlas-reward-line):nth-child(3) { animation-delay: 130ms; }
+.atlas-fresh-rewards :is(li,.atlas-reward-line):nth-child(n+4) { animation-delay: 195ms; }
+.atlas-fresh-rewards .atlas-rare-reward { animation-name: atlas-rare-in; animation-duration: 800ms; border-radius: .35rem; }
+.atlas-reward-line { display: inline-block; }
+@keyframes atlas-panel-in { from { opacity: .62; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@keyframes atlas-die-in { from { opacity: .55; transform: translateY(-5px) rotate(-17deg) scale(.86); } to { opacity: 1; transform: none; } }
+@keyframes atlas-seal-in { from { opacity: .65; transform: scale(.94); box-shadow: 0 0 1rem #c3915355; } to { opacity: 1; transform: none; box-shadow: none; } }
+@keyframes atlas-rare-in { from { opacity: .65; background-color: #a274353d; box-shadow: inset 0 0 0 1px #d5a85a9e; } to { opacity: 1; background-color: transparent; box-shadow: none; } }
+.atlas-no-motion :is(.atlas-panel-in,.ux-ach-popup,.atlas-fresh-seal,.atlas-fresh-roll .atlas-die-d20,.atlas-fresh-rewards li,.atlas-reward-line) { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  :is(.atlas-panel-in,.ux-ach-popup,.atlas-fresh-seal,.atlas-fresh-roll .atlas-die-d20,.atlas-fresh-rewards li,.atlas-reward-line) { animation: none; }
+  :where(.atlas-kit,.modal) button { transition: none; }
+}
 </style></head><body class="locked"><section id="gate" class="card" aria-live="polite"></section>
 <header class="header"><div id="kitTop" hidden></div><div class="sigil" aria-hidden="true">✥</div><div class="brand"><div class="eyebrow">Хроники расколотого мира</div><h1>Warcraft: Век Авантюристов</h1></div><div id="uxTools" class="ux-tools"></div><div class="head-actions"><button id="modeBtn" onclick="toggleMode()">Профиль</button><details class="visual-menu" id="atlasOperations" data-context-menu><summary aria-label="Настройки Атласа" title="Настройки Атласа">⋯</summary><div class="visual-menu-panel"><button id="navIconBtn" onclick="editNavIcons()">Иконки меню</button><button id="exportBtn" onclick="exportData()">Экспорт JSON</button><button id="importBtn" onclick="document.getElementById('importFile').click()">Импорт</button></div></details><input id="importFile" type="file" accept=".json,application/json" hidden></div></header><div id="uxAchievementPopup" class="ux-ach-popup" hidden role="status"></div>
 <nav class="nav" id="nav"></nav><div class="status" id="status"></div><main id="main"></main><footer class="footer">Warcraft: Век Авантюристов · D&D 2024 / домашние правила Вольной компании</footer>
@@ -3768,10 +3805,10 @@ function mapHref() {
 let S=fresh(),tab='home',player=false,selected=null,tool='select',routeStart=null,view=null,db=null,saveTimer=null,saveSeq=0,toastTimer,modalCancel=null,searchText='';
 const node=id=>S.nodes.find(x=>x.id===id), route=id=>S.routes.find(x=>x.id===id), faction=id=>S.factions.find(x=>x.id===id), nameOf=id=>node(id)?.name||'Неизвестный узел', memberName=m=>m?(m.name||m.role||'Участник'):'Не выбран', fName=id=>player&&faction(id)?.hidden?'Неизвестная принадлежность':faction(id)?.name||'Нейтральная территория', routeLabel=r=>r.name||`${nameOf(r.a)} — ${nameOf(r.b)}`, kind=k=>ROUTES.find(x=>x[0]===k)||ROUTES[0], type=k=>TYPES.find(x=>x[0]===k)||TYPES[11], dayLabel=()=>`День ${S.company.day} · ${S.company.year}-й год`; 
 function visibleNode(a){return !player||a.visibility!=='hidden'}function visibleRoute(r){return (!player||r.visibility!=='hidden')&&node(r.a)&&node(r.b)&&visibleNode(node(r.a))&&visibleNode(node(r.b))}function visibleFaction(f){return !player||!f.hidden}
-function toast(msg){$('toast').textContent=msg;$('toast').classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.add('hidden'),3500)}
+function toast(msg,tone=''){const el=$('toast');el.dataset.tone=tone;el.textContent=msg;$('toast').classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.add('hidden'),3500)}
 function openDB(){return new Promise((ok,fail)=>{const req=indexedDB.open('shattered-atlas-engine',1);req.onupgradeneeded=()=>{req.result.createObjectStore('atlas');req.result.createObjectStore('accounts',{keyPath:'nick'})};req.onsuccess=()=>ok(req.result);req.onerror=()=>fail(req.error)})}
 function dbGet(key='campaign'){return new Promise((ok,fail)=>{const tx=db.transaction('atlas','readonly'),r=tx.objectStore('atlas').get(key);r.onsuccess=()=>ok(r.result);r.onerror=()=>fail(r.error)})}
-function dbPut(data,backup){return new Promise((ok,fail)=>{const tx=db.transaction('atlas','readwrite'),store=tx.objectStore('atlas');if(backup)store.put(backup,'pre-content-import');store.put(data,'campaign');tx.oncomplete=ok;tx.onerror=()=>fail(tx.error);tx.onabort=()=>fail(tx.error)})}
+function dbPut(data,backup,backupKey='pre-content-import'){return new Promise((ok,fail)=>{const tx=db.transaction('atlas','readwrite'),store=tx.objectStore('atlas');if(backup)store.put(backup,backupKey);store.put(data,'campaign');tx.oncomplete=ok;tx.onerror=()=>fail(tx.error);tx.onabort=()=>fail(tx.error)})}
 function save(){if(sharedGame)return sharedGame.save(S);const seq=++saveSeq;clearTimeout(saveTimer);if($('saveState'))$('saveState').textContent='Сохранение…';saveTimer=setTimeout(async()=>{try{if(db)await dbPut(S);else localStorage.setItem('shattered-atlas-v1',JSON.stringify(S));if(seq===saveSeq&&$('saveState'))$('saveState').textContent='Сохранено локально'}catch(e){if($('saveState'))$('saveState').textContent='Не сохранено — экспортируйте JSON';toast('Автосохранение недоступно. Сделайте экспорт JSON.')}},100)}
 function normalize(raw){if(!raw||typeof raw!=='object'||!Array.isArray(raw.nodes)||!Array.isArray(raw.routes)||!Array.isArray(raw.factions)||!raw.company||typeof raw.company!=='object')throw Error('Это не файл кампании атласа.');if(raw.version!==1)throw Error('Неподдерживаемая версия файла.');const base=fresh();const list=(v)=>Array.isArray(v)?v.filter(x=>x&&typeof x==='object'):[];const out={...base,...raw,company:{...base.company,...raw.company},settings:{...base.settings,...raw.settings}};out.company.day=int(out.company.day,1);out.company.year=int(out.company.year,1);out.company.gold=n(out.company.gold);out.company.members=list(out.company.members);out.company.staff=list(out.company.staff);out.company.talents=out.company.talents&&typeof out.company.talents==='object'?out.company.talents:{};out.nodes=list(raw.nodes).filter(x=>typeof x.id==='string'&&Number.isFinite(Number(x.x))&&Number.isFinite(Number(x.y))).map(x=>({...x,x:clamp(n(x.x),0,1),y:clamp(n(x.y),0,1)}));const ids=new Set(out.nodes.map(x=>x.id));out.routes=list(raw.routes).filter(x=>typeof x.id==='string'&&ids.has(x.a)&&ids.has(x.b)&&x.a!==x.b).map(x=>({...x,min:int(x.min,0,3650),max:Math.max(int(x.min,0,3650),int(x.max,0,3650)),risk:int(x.risk,0,2),events:Array.from({length:6},(_,i)=>String(x.events?.[i]??DEF_EVENTS[i]))}));out.factions=list(raw.factions).filter(x=>typeof x.id==='string');out.journal=list(raw.journal);out.contracts=list(raw.contracts);out.portal=Object.fromEntries(Object.keys(PORTAL).map(k=>[k,list(raw.portal?.[k])]));out.company.development=int(raw.company.development??0);out.worldBook=normalizeBook(raw.worldBook??WORLD_BOOK);if(out.map&&((!/^data:image\/(png|jpeg|webp|gif|bmp|avif);base64,/i.test(out.map.src||'')&&!(sharedGame&&remoteMediaRef(out.map.src)))||!n(out.map.w)||!n(out.map.h)))out.map=null;if(!out.routes.some(r=>r.id===out.journey?.routeId))out.journey=null;if(!ids.has(out.company.location))out.company.location='';return prepareAchievements(prepareDiplomacy(prepareAffiliations(prepareV4(out))))}
 async function init(){try{db=await openDB();const old=await dbGet();if(old)S=normalize(old);else{const backup=localStorage.getItem('shattered-atlas-v1');if(backup)S=normalize(JSON.parse(backup))}}catch(e){try{const old=localStorage.getItem('shattered-atlas-v1');if(old)S=normalize(JSON.parse(old))}catch{} }render()}
@@ -3920,7 +3957,7 @@ function prepareV4(data){
  for(const c of data.contracts){c.faction=c.faction||'';c.giver=c.giver||'';c.rewardSecret=c.rewardSecret||'';c.rewardHidden=!!c.rewardHidden;c.rewardRevealed=!!c.rewardRevealed;c.objectives=c.objectives||'';c.rewards=Array.isArray(c.rewards)?c.rewards.filter(x=>x&&typeof x==='object'):[];}
  return data;
 }
-function repBar(f){const l=reputation(f),v=f.repPoints-l.min,span=l.max-l.min;return `<div class="rep-label"><b style="color:${l.color}">${l.name}</b><small>${v.toLocaleString('ru-RU')} / ${span.toLocaleString('ru-RU')}</small></div><div class="wow-rep" role="progressbar" aria-label="${l.name}" aria-valuemin="0" aria-valuemax="${span}" aria-valuenow="${v}"><i style="width:${100*v/span}%;background:${l.color}"></i><span>${f.repPoints>0?'+':''}${f.repPoints.toLocaleString('ru-RU')}</span></div>`}
+function repBar(f){const l=reputation(f),v=f.repPoints-l.min,span=l.max-l.min;return `<div class="rep-label"><b style="color:${l.color}">${l.name}</b><small>${v.toLocaleString('ru-RU')} / ${span.toLocaleString('ru-RU')}</small></div><div class="wow-rep" role="progressbar" aria-label="${l.name}" aria-valuemin="0" aria-valuemax="${span}" aria-valuenow="${v}"><i style="width:${100*v/span}%;background:${l.color}"></i><span>${atlasMeter(f.id,f.repPoints,'rep')}</span></div>`}
 function factionCard(f){const l=reputation(f);return `<article class="card faction-wow"><div class="faction-head"><div class="swatch" style="background:${safeColor(f.color)}">${esc(f.icon||'⚑')}</div><div><h3>${esc(f.name)}</h3><small>${esc(factionLeaderLabel(f))}</small></div></div>${repBar(f)}<p>${esc(f.desc||'')}</p>${factionRoster(f)}${factionDiplomacy(f)}<small>${esc(l.desc)}${l.discount?' Ориентир скидки: '+l.discount+'%.':''}</small><div class="rule"><p>${esc(f.charter||'Верительных грамот пока нет')}</p><small>Узлов: ${S.nodes.filter(a=>a.faction===f.id&&visibleNode(a)).length}</small>${!player&&f.hidden?' · <span class="tag">Скрыто</span>':''}${!player&&f.notes?`<p class="muted">Мастер: ${esc(f.notes)}</p>`:''}</div>${!player?`<div class="actions"><button class="primary" onclick="changeRep(${jsid(f.id)})">± Репутация</button><button onclick="editFaction(${jsid(f.id)})">Изменить</button><button class="ghost danger" onclick="deleteFaction(${jsid(f.id)})">Удалить</button></div>`:''}</article>`}
 function renderFactions(){let fs=S.factions.filter(visibleFaction);let groups=[...REGIONS,['hostile','Враждебные фракции']];$('main').innerHTML=`<div class="screen">${header('Репутация','Фракции Азерота · отношения с Вольной компанией.',`<div class="actions"><button onclick="switchTab('diplomacy')">Дипломатия →</button>${!player?'<button class="primary" onclick="editFaction()">＋ Фракция</button>':''}</div>`)}<details class="card rep-help"><summary>Уровни репутации и привилегии</summary>${REP_LEVELS.slice().reverse().map(l=>`<div class="rep-guide"><b style="color:${l.color}">${l.name}</b><span>${(l.max-l.min).toLocaleString('ru-RU')} очков</span><span>${l.discount?l.discount+'% · ':''}${esc(l.desc)}</span></div>`).join('')}<small>Скидки — ориентир, а не автоматическое правило. Хартии и конкретные привилегии определяет мастер.</small></details>${groups.map(([k,label])=>{let rows=fs.filter(f=>k==='hostile'?f.repPoints<-3000:f.repPoints>=-3000&&f.region===k);return `<section class="wow-section"><div class="wow-section-title"><h3>${label}</h3><small>${rows.length}</small></div><div class="cards">${rows.map(factionCard).join('')||'<div class="empty">Нет фракций в этом разделе.</div>'}</div></section>`}).join('')}</div>`}
 function changeRep(id){if(player)return;const f=faction(id);if(!f)return;openModal('Репутация: '+f.name,`<form id="repForm">${repBar(f)}${field('Изменение очков (+ / −)','repDelta',0,'number','step="1" required')}${field('Причина','repReason','','text','required')}${controls('Начислить / списать')}</form>`);$('repForm').onsubmit=e=>{e.preventDefault();const old=f.repPoints,oldLevel=reputation(f).name;f.repPoints=repClamp(old+n(val('repDelta')));f.rep=reputation(f).name;log('faction','Репутация: '+f.name,`${val('repReason')} · ${f.repPoints-old>=0?'+':''}${f.repPoints-old} очков. ${oldLevel} → ${f.rep}. Всего: ${f.repPoints}.`,f.hidden);closeModal();commit()}}
@@ -4089,7 +4126,7 @@ function uxAudit(label){const u=uxPrepare();u.audit.unshift({at:new Date().toISO
 function uxTrack(){const now=uxSnapshot();if(uxLast&&uxFingerprint(now)!==uxFingerprint(uxLast)){const label=uxChanges(uxLast,now);uxUndo.push({data:uxLast,label});if(uxUndo.length>15)uxUndo.shift();uxRedo=[];uxAudit(label);uxNewAchievements(uxLast,now)}uxLast=now}
 function uxRestore(redo=false){if(player)return;const from=redo?uxRedo:uxUndo,to=redo?uxUndo:uxRedo;if(!from.length)return;const locked=S.settings.mapLocked;if(locked&&mapGeometryChanged(S,from.at(-1).data))return toast('Редактирование карты заперто');const entry=from.pop(),old=uxSnapshot(),u=uxPrepare();to.push({data:old,label:entry.label});S=normalize(uxClone(entry.data));if(locked!=null)S.settings.mapLocked=locked;S.settings.ux.audit=u.audit;S.settings.ux.favorites=u.favorites;uxAudit((redo?'Повтор: ':'Отмена: ')+entry.label);uxLast=uxSnapshot();selected=null;view=null;closeModal();save();render();toast(redo?'Действие повторено':'Действие отменено')}
 function uxHistory(){if(player)return;openModal('История изменений',`<div class="actions"><button ${uxUndo.length?'':'disabled'} onclick="uxRestore(false)">↶ Отменить: ${esc(uxUndo.at(-1)?.label||'нет действий')}</button><button ${uxRedo.length?'':'disabled'} onclick="uxRestore(true)">↷ Повторить</button></div><p class="muted">Отмена и повтор доступны для последних 15 операций текущего сеанса. История сохраняется в JSON, снимки отмены — только до закрытия страницы.</p>${uxPrepare().audit.map(a=>`<div class="ux-result"><div><small>${esc(a.day)} · ${esc(new Date(a.at).toLocaleString('ru-RU'))}</small><strong>${esc(a.label)}</strong></div></div>`).join('')||'<p>Изменений пока нет.</p>'}`)}
-function uxNewAchievements(a,b){if(player)return;const old=new Set((a.portal?.achievements||[]).flatMap(x=>(x.grants||[]).map(g=>x.id+':'+g.recipient)));for(const x of b.portal?.achievements||[])if(!x.hidden&&!x.archived)for(const g of x.grants||[])if(!old.has(x.id+':'+g.recipient)&&recipientVisible(g.recipient))uxPopupQueue.push({title:x.title,name:recipientName(g.recipient,g.name),points:x.points,image:x.image});uxShowPopup()}
+function uxNewAchievements(a,b){const old=new Set((a.portal?.achievements||[]).flatMap(x=>(x.grants||[]).map(g=>x.id+':'+g.recipient)));for(const x of b.portal?.achievements||[])if(!x.hidden&&!x.archived)for(const g of x.grants||[])if(!old.has(x.id+':'+g.recipient)&&recipientVisible(g.recipient)&&(!player||g.recipient==='company'||g.recipient.startsWith('hero:')&&actor?.heroes.includes(g.recipient.slice(5))))uxPopupQueue.push({title:x.title,name:recipientName(g.recipient,g.name),points:x.points,image:x.image});uxShowPopup()}
 function uxShowPopup(){if(uxPopupTimer||!uxPopupQueue.length)return;const x=uxPopupQueue.shift(),el=$('uxAchievementPopup');el.innerHTML=`<div class="ux-ach-icon">${safeImage(x.image)?`<img src="${esc(x.image)}" alt="">`:'★'}</div><div><small>ДОСТИЖЕНИЕ ПОЛУЧЕНО</small><strong>${esc(x.title)}</strong><span>${esc(x.name)} · ${n(x.points)} очк.</span></div><button class="ghost" aria-label="Закрыть" onclick="uxDismissPopup()">×</button>`;el.hidden=false;uxPopupTimer=setTimeout(uxDismissPopup,5500)}
 function uxDismissPopup(){clearTimeout(uxPopupTimer);uxPopupTimer=null;$('uxAchievementPopup').hidden=true;uxShowPopup()}
 function uxToolbar(){const el=$('uxTools');if(!el)return;const count=uxNotifications().filter(r=>!uxReadSet()[1].has(r.notification)).length;el.innerHTML=`<button onclick="uxSearch()" title="Поиск по всему Атласу">⌕ Поиск</button><button onclick="uxFavorites()">☆ Избранное</button><button onclick="uxInbox()">♢ Уведомления${count?' <b class="ux-count">'+count+'</b>':''}</button>${!player?`<button onclick="uxArchiveView()">Архив</button><button onclick="uxHistory()">История</button><button title="Отменить последнее действие" ${uxUndo.length?'':'disabled'} onclick="uxRestore(false)">↶</button><button title="Повторить действие" ${uxRedo.length?'':'disabled'} onclick="uxRestore(true)">↷</button>`:''}`}
@@ -4422,16 +4459,19 @@ function form(title, body, fn, label = "Сохранить") {
   );
   $("engineForm").onsubmit = async (e) => {
     e.preventDefault();
-    const b = e.submitter;
+    const b = e.submitter || e.currentTarget.querySelector('button[type="submit"]');
+    if (b.disabled) return;
     b.disabled = true;
+    b.setAttribute("aria-busy","true");
     try {
       await fn();
       if (b.isConnected) closeModal();
     } catch (err) {
       if ($("engineError")) $("engineError").textContent = err.message;
-      else toast(err.message);
+      else toast(err.message,"error");
     } finally {
       b.disabled = false;
+      b.removeAttribute("aria-busy");
     }
   };
 }
@@ -4440,9 +4480,9 @@ function button(label, fn) {
   b.textContent = label;
   b.onclick = () => {
     try {
-      Promise.resolve(fn()).catch((e) => toast(e.message));
+      Promise.resolve(fn()).catch((e) => toast(e.message,"error"));
     } catch (e) {
-      toast(e.message);
+      toast(e.message,"error");
     }
   };
   return b;
@@ -4563,18 +4603,35 @@ render = function () {
   $("modeBtn").onclick = accountMenu;
   for (const draw of onRender) draw();
 };
+const catalogBackupKey = "pre-catalog-change";
+function needsCatalogBackup(name, payload) {
+  return name === "catalogRemove" || name === "import" && payload.mode === "replace";
+}
+async function downloadCatalogBackup() {
+  if (actor?.role !== "master" || previewReadOnly) return;
+  if (sharedGame) return sharedGame.downloadCatalogBackup();
+  const backup = await dbGet(catalogBackupKey);
+  if (!backup) return toast("Резерв появится после удаления или замены справочника.");
+  downloadText("atlas-before-catalog-change.json",JSON.stringify(backup,null,2));
+}
 async function execute(name, payload, key = crypto.randomUUID()) {
   requireThat(!previewReadOnly, "Просмотр от лица героя");
   requireThat(!busy, "Сохранение выполняется");
   busy = true;
   document.body.inert = true;
   try {
-    if (sharedGame) return await sharedGame.command(name, payload, key);
+    if (sharedGame) {
+      await sharedGame.command(name,payload,key);
+      if (name === "finishContract" || name === "deliverGoods") toast("Задание завершено","quest");
+      return;
+    }
     const next = applyCommand(S, actor, name, payload, key);
     clearTimeout(saveTimer);
-    await dbPut(next, name === "contentImport" ? S : null);
+    const backup = needsCatalogBackup(name,payload);
+    await dbPut(next, backup || name === "contentImport" ? S : null, backup ? catalogBackupKey : undefined);
     S = next;
     commit();
+    if (name === "finishContract" || name === "deliverGoods") toast("Задание завершено","quest");
   } finally {
     busy = false;
     document.body.inert = false;
@@ -5437,6 +5494,7 @@ function rollForm(stat = "", skill = "") {
         sides: m && +m[2],
       },commandKey);
       openModal("Проверка героя",rollCard(S.engine.rolls.find((row) => row.hero === hero),true));
+      atlasActionFeedback("roll");
     },
     "Бросить",
   );
@@ -9414,12 +9472,14 @@ function localBoard(questId = null, companion = null, terms = "") {
 function errandRewardSummary(entry, hero) {
   const labels = (entry?.rewards || []).filter((row) => !player || !row.secret && (!row.hero_id || row.hero_id === hero))
     .map((row) => {
-      if (row.type === "gold") return esc(goldText(row.amount) + (row.recipient === "company" ? " в казну" : ""));
+      if (row.type === "gold") return '<span class="atlas-reward-line">' +
+        esc(goldText(row.amount) + (row.recipient === "company" ? " в казну" : "")) + '</span>';
       const target = errandRewardTargets[row.type];
       const record = target && target[1](S).find((item) => item.id === row[target[0]]);
       if (player && target && (!record || record.hidden)) return "";
       const label = [row.type === "item" && row.quantity ? row.quantity + " ×" : "",record?.name || record?.title || errandRewardLabels[row.type]].filter(Boolean).join(" ");
-      return rewardItemIcon(row) + esc(label);
+      return '<span class="atlas-reward-line' + (["rare","epic","legendary"].includes(record?.quality) ? ' atlas-rare-reward' : '') + '">' +
+        rewardItemIcon(row) + esc(label) + '</span>';
     }).filter(Boolean);
   return labels.length ? '<p class="success quest-reward-summary">Награды · ' + labels.join(" · ") + '</p>' : "";
 }
@@ -9433,9 +9493,12 @@ function localErrandDialog(q,o,hero,companion,cost,terms) {
       await execute("quest",{hero,quest:q.id,option:o.id,companion},key);
       const queued = pendingErrands(S,hero).some((row) => row.quest === q.id);
       const result = [...S.engine.completions].reverse().find((row) => row.hero === hero && row.quest === q.id);
-      openModal(q.title,'<p class="record-body">' + esc(queued ? "Поручение ожидает решения мастера." :
+      openModal(q.title,(!queued && result?.success ?
+        '<div class="quest-result-seal">' + uiIcon("check") + '<strong>Задание выполнено</strong></div>' : '') +
+        '<p class="record-body">' + esc(queued ? "Поручение ожидает решения мастера." :
         result?.result || "Результат записан.") + '</p>' + (queued ? "" : errandRewardSummary(result,hero)) +
         (mode === "check" ? rollCard(S.engine.rolls.find((row) => row.hero === hero && row.label === q.title),true) : ""));
+      atlasActionFeedback("quest");
     }, mode === "master" ? "Передать мастеру" : "Выполнить");
 }
 function sessionEditor() {
@@ -10050,12 +10113,14 @@ function planImport(s, pack, mode, options = {}) {
     pack &&
       typeof pack === "object" &&
       !Array.isArray(pack) &&
-      Object.keys(pack).length,
+      (Object.keys(pack).length || options.removal),
     "Пустой пакет",
   );
   const existingMaps = mapTables.some((key) => next.engine[key] != null);
-  const hadMap = existingMaps || mapTables.some((key) => Object.hasOwn(pack,key));
+  const hadMap = existingMaps || mapTables.some((key) => Object.hasOwn(pack,key) ||
+    options.removal?.tables?.includes(key) || options.removal?.entries?.some((row) => row.table === key));
   if (hadMap) mapData(next);
+  if (options.removal) applyCatalogRemoval(next, options.removal, changes, check);
   const replaced = new Set();
   for (const [k, rows] of Object.entries(pack)) {
     requireThat(
@@ -10203,6 +10268,14 @@ function planImport(s, pack, mode, options = {}) {
       if (!existingMaps && mapTables.includes(row.table)) continue;
       if (records(previous, row.table).some((x) => x.id === row.id)) reference(row.id, ids[row.table], label);
     }
+  }
+  if (mode === "replace") {
+    const removed = new Map();
+    for (const table of Object.keys(pack)) for (const row of records(previous,table)) if (!ids[table].has(row.id)) {
+      removed.set(catalogIdentity(table,row.id),row);
+      changes.push({table,id:row.id,change:"remove"});
+    }
+    checkRemovalLinks(next,removed,check);
   }
   if (hadMap) check(() => validateCartography(next), "Карты");
   for (const request of pendingErrands(next))
@@ -10567,6 +10640,8 @@ function workshop(initialTable = "regions") {
     button("Скачать спецификацию для генерации контента", downloadContentSpecification),
     button("Редактор записей", () => catalogRecords(key())),
     button("Пакеты контента", contentWorkshop),
+    button("Очистить справочники",() => catalogClearDialog(key())),
+    button("Скачать резерв перед удалением",downloadCatalogBackup),
     missingIconsButton(),
   );
   const reset = () => {
@@ -11759,6 +11834,7 @@ function journalPanel() {
     deliveryContract: "Настроена поставка",
     craftTempo: "Изменён темп ремесла",
     contentImport: "Импорт пакета контента",
+    catalogRemove: "Удаление записей каталога",
     matchMissingIcons: "Подбор иконок каталога",
     contentArchive: "Архивирование пакета",
     npcParticipation: "Изменено участие NPC в компании",
@@ -12017,7 +12093,7 @@ function activityDialog(hero, profession, stay, companion = null, terms = "") {
       const roll = S.engine.rolls.find((row) => row.hero === hero && row.label === profession.name);
       const loot = gatheredResources(result).map((row) => {
         const item = S.engine.items.find((item) => item.id === row.item_id);
-        return item ? "<li>"+itemIcon(item)+esc(item.name)+" × "+esc(row.qty)+(row.rare ? " · Редкая находка" : "")+"</li>" : "";
+        return item ? '<li' + (row.rare || ["rare","epic","legendary"].includes(item.quality) ? ' class="atlas-rare-reward"' : '') + '>'+itemIcon(item)+esc(item.name)+" × "+esc(row.qty)+(row.rare ? " · Редкая находка" : "")+"</li>" : "";
       }).join("");
       openModal(profession.name,rollCard(roll,true) +
         (loot ? '<ul class="atlas-gather-loot">'+loot+"</ul>" : "<p>"+esc(result?.result || "Добычи не оказалось.")+"</p>")+
@@ -12026,6 +12102,7 @@ function activityDialog(hero, profession, stay, companion = null, terms = "") {
       actions.className = "actions atlas-gather-actions";
       actions.append(button("Открыть сумки",bagPage),button("К занятиям",closeModal));
       $("modalBody").append(actions);
+      atlasActionFeedback("gather");
     },
     "Отправиться на вылазку",
   );
@@ -12095,7 +12172,7 @@ function kitStayHero(hero, stay) {
     (known.length ? "<small>" + esc(known.join(" · ")) + "</small>" : "") +
     "</div></div>" +
     '<div class="kit-time"><span class="muted">Свободное время</span><b>' +
-    esc(timeLabel(hours)) +
+    atlasMeter(stay.id+":"+hero,hours,"time") +
     " <small>/ " +
     esc(timeLabel(total)) +
     "</small></b></div>" +
@@ -13952,6 +14029,138 @@ register("contentArchive", "master", (s, p) => {
   checkPackageGraph(s.engine.contentPackages);
 });
 
+function planCatalogRemoval(state, request) {
+  requireThat(request && typeof request === "object", "Укажите записи, справочник или пакет");
+  requireThat(request.registrationOnly == null || typeof request.registrationOnly === "boolean","Некорректный режим удаления");
+  const modes = ["packageId","tables","entries"].filter((key) => Object.hasOwn(request,key));
+  requireThat(modes.length === 1 && (!request.registrationOnly || modes[0] === "packageId"), "Выберите один способ удаления");
+  for (const key of ["tables","entries"]) if (Object.hasOwn(request,key))
+    requireThat(Array.isArray(request[key]) && request[key].length, "Выберите записи или справочники");
+  if (modes[0] === "packageId") requireThat(validId(request.packageId),"Некорректный ID пакета");
+  if (request.entries) requireThat(request.entries.every((row) => row && typeof row === "object"),"Некорректный список записей");
+  return planImport(state,{},"update",{removal:request});
+}
+
+function applyCatalogRemoval(s, request, changes, check) {
+  const registry = s.engine.contentPackages || [];
+  const pack = request.packageId ? byId(registry,request.packageId) : null;
+  const targets = new Map(), byStorage = new Map();
+  function select(table,id) {
+    requireThat(Object.hasOwn(tables,table) && validId(id), "Некорректная запись для удаления");
+    targets.set(catalogIdentity(table,id),{table,id});
+  }
+  for (const entry of request.entries || []) select(entry.table,entry.id);
+  for (const table of request.tables || []) {
+    requireThat(Object.hasOwn(tables,table), "Неизвестный справочник " + table);
+    for (const row of records(s,table)) select(table,row.id);
+  }
+  if (pack) {
+    if (!request.registrationOnly) for (const entry of pack.records) select(entry.table,entry.id);
+    s.engine.contentPackages = registry.filter((row) => row.id !== pack.id);
+    changes.push({table:"Пакеты контента",id:pack.id,change:"unregister"});
+    check(() => checkPackageGraph(s.engine.contentPackages),"Зависимости пакетов");
+  }
+  const removed = new Map();
+  for (const {table,id} of targets.values()) {
+    const path = tables[table][1];
+    if (!byStorage.has(path)) {
+      const rows = arr(s,table);
+      const index = new Map(rows.map((row) => [row.id,row]));
+      if (path === "portal.news") for (const row of s.portal.rumors || []) if (!index.has(row.id)) index.set(row.id,row);
+      byStorage.set(path,{rows,index,ids:new Set()});
+    }
+    const source = byStorage.get(path), row = source.index.get(id);
+    if (!row || !pack && !subset(table,row)) continue;
+    if (table === "maps" && id === overviewMap) {
+      check(() => requireThat(false,"Обзорная карта обязательна"),"Карты");
+      continue;
+    }
+    if (s.settings?.mapLocked && [...mapTables,"nodes","routes","regions"].includes(table)) {
+      check(() => requireThat(false,"Редактирование карты заперто"),id);
+      continue;
+    }
+    if (table === "regionBoundaries" && row.map_id === overviewMap) {
+      const region = s.engine.regions.find((region) => region.id === row.region_id);
+      if (region) delete region.points;
+    }
+    source.ids.add(id);
+    const key = catalogIdentity(table,id);
+    removed.set(key,row);
+    changes.push({table,id,change:"remove"});
+  }
+  for (const [path,{rows,ids}] of byStorage) {
+    let size = 0;
+    for (const row of rows) if (!ids.has(row.id)) rows[size++] = row;
+    rows.length = size;
+    if (path === "portal.news") s.portal.rumors = (s.portal.rumors || []).filter((row) => !ids.has(row.id));
+  }
+  for (const entry of s.engine.contentPackages || [])
+    entry.records = entry.records.filter((row) => !removed.has(catalogIdentity(row.table,row.id)));
+  checkRemovalLinks(s,removed,check);
+}
+
+function checkRemovalLinks(s, removed, check) {
+  const e = s.engine;
+  function link(table, id, label) {
+    if (!id || !removed.has(catalogIdentity(table,id))) return;
+    check(() => { throw Error("Используется запись " + id); }, label);
+  }
+  const companionTables = {gather:"professions",scout:"professions",mentor:"professions",errand:"contracts",
+    quest:"contracts",trade:"items",recipe:"recipes",craft:"recipes"};
+  for (const [hero,h] of Object.entries(e.profiles)) {
+    for (const id of h.contacts || []) link("people",id,"Контакты героя " + hero);
+    for (const id of Object.keys(h.trained || {})) link("professions",id,"Обучение героя " + hero);
+  }
+  for (const hero of s.company.members) link("factions",hero.faction,"Фракция героя " + hero.name);
+  for (const npc of s.portal.people || []) {
+    for (const action of npc.participation?.actions || []) {
+      if (companionTables[action.kind]) link(companionTables[action.kind],action.target,npc.title + " · " + action.name);
+      for (const [key,table] of conditionCatalogs) link(table,action.conditions?.[key],action.name);
+    }
+    link("nodes",npc.participation?.companion?.location,"Местоположение спутника " + npc.title);
+  }
+  for (const [service,effect] of Object.entries(e.campEffects || {})) {
+    link("professions",effect?.profession,"Улучшение лагеря · " + service);
+    for (const recipe of effect?.recipes || []) link("recipes",recipe,"Улучшение лагеря · " + service);
+  }
+  for (const recipe of e.recipes) {
+    for (const id of recipe.equipment || []) link("items",id,"Оборудование · " + recipe.name);
+    for (const [key,table] of conditionCatalogs) link(table,recipe.conditions?.[key],recipe.name);
+  }
+  for (const q of s.contracts) for (const reward of q.rewards || []) {
+    for (const [table,field] of [["items","item_id"],["recipes","recipe_id"],["people","npc"],["achievements","achievement"],["nodes","node"],["factions","faction"]])
+      link(table,reward[field],"Награда · " + q.title);
+  }
+  for (const row of e.completions) {
+    link("contracts",row.quest,"История выполнения задания");
+    link("solutions",row.option,"История решения задания");
+  }
+  for (const row of e.companionRequests || []) if (row.status === "pending") {
+    link("people",row.npc,"Заявка на рассмотрении");
+    link("contracts",row.quest,"Поручение на рассмотрении");
+    link("solutions",row.option,"Вариант на рассмотрении");
+  }
+  for (const row of e.projects) if (row.status === "active") link("recipes",row.recipe.id,"Активный проект · " + row.name);
+  for (const [key,row] of removed) {
+    let reason;
+    if (key.startsWith("portal.achievements / ") && (row.earned || row.grants?.length))
+      reason = "Достижение уже получено";
+    if (key.startsWith("contracts / ") && (row.rewardReceipt || row.status === "done"))
+      reason = "Задание уже завершено";
+    if (key.startsWith("portal.people / ") &&
+        (row.participation?.specialist || ["traveling","away","settled"].includes(row.participation?.companion?.state)))
+      reason = "Персонаж входит в состав компании";
+    if (reason) check(() => { throw Error(reason); }, row.title);
+  }
+}
+
+register("catalogRemove","master",(s,p) => {
+  const plan = planCatalogRemoval(s,p);
+  requireThat(!plan.count.errors,plan.issues.join("\n"));
+  requireThat(plan.changes.length,"Выбранные записи уже отсутствуют");
+  Object.assign(s,plan.next);
+});
+
 function goldText(value) {
   return Number(value).toLocaleString("ru-RU", { maximumFractionDigits: 2 }) + " зм";
 }
@@ -14231,55 +14440,122 @@ function downloadContentSpecification() {
   downloadText("atlas-content-specification.json", JSON.stringify(schemaDoc()));
 }
 function listImportChanges(rows) {
-  const labels = { new: "Создание", update: "Обновление", skip: "Пропуск", conflict: "Конфликт" };
+  const labels = { new: "Создание", update: "Обновление", skip: "Пропуск", conflict: "Конфликт", remove: "Удаление", unregister: "Удаление регистрации" };
   return rows.slice(0, 80).map((r) => labels[r.change] + " · " + r.table + " / " + r.id).join("\n") +
     (rows.length > 80 ? "\n… ещё " + (rows.length - 80) + " записей" : "");
 }
+function openCatalogRemoval(request, back) {
+  const plan = planCatalogRemoval(S,request);
+  const total = plan.changes.filter((row) => row.change === "remove").length;
+  const body = '<p>Записей к удалению · <b>' + total + '</b></p>' +
+    (request.packageId ? '<p>Регистрация пакета будет удалена.</p>' : "") +
+    (request.registrationOnly ? '<p>Содержимое пакета останется в справочниках.</p>' : "") +
+    (plan.issues.length ? '<p class="game-bad">Удаление заблокировано зависимостями.</p>' : "") +
+    '<pre id="catalogRemovalReport" class="catalog-removal-report" role="status">' +
+    esc([...plan.issues,...listImportChanges(plan.changes).split("\n")].filter(Boolean).join("\n") || "Нет записей для удаления.") +
+    '</pre><div id="catalogRemovalActions" class="actions"></div>';
+  openModal("Предпросмотр удаления",body);
+  if (back) $("catalogRemovalActions").append(button("Назад",back));
+  if (plan.count.errors || !plan.changes.length) return;
+  const remove = button("Подтвердить удаление", async () => {
+    const requestKey = remove.dataset.key ||= crypto.randomUUID();
+    remove.disabled = true;
+    try {
+      await execute("catalogRemove",request,requestKey);
+      if (back) back();
+      else closeModal();
+      toast("Удаление завершено. Резерв доступен в Мастерской.","success");
+    } finally { remove.disabled = false; }
+  });
+  remove.className = "danger";
+  $("catalogRemovalActions").append(remove);
+}
+function catalogClearDialog(initialTable) {
+  const choices = Object.keys(tables).filter((table) => records(S,table).length || table === initialTable);
+  openModal("Очистка справочников",'<p>Выберите справочники, которые нужно очистить за одну операцию.</p>' +
+    '<div class="catalog-clear-options">' + choices.map((table,i) =>
+      check(tables[table][0] + " · " + records(S,table).length,"clearCatalog"+i,table === initialTable)).join("") +
+    '</div><div class="actions" id="catalogClearActions"></div>');
+  $("catalogClearActions").append(button("Проверить очистку", () => {
+    const selected = choices.filter((_,i) => $("clearCatalog"+i).checked);
+    if (!selected.length) return toast("Выберите хотя бы один справочник.");
+    openCatalogRemoval({tables:selected},() => workshop(initialTable));
+  }));
+}
+const catalogBrowse = new Map();
 function catalogRecords(table, hero = "") {
   if (player || !Object.hasOwn(tables, table)) return;
   const itemCatalog = table === "items";
   const categories = itemCatalog ? [...new Set(records(S, table).map((row) => row.category))].filter(Boolean).sort() : [];
   const pageSize = 60;
-  let page = 0;
+  const view = catalogBrowse.get(table) || {query:"",category:"",page:0,scroll:0};
+  catalogBrowse.set(table,view);
+  const selected = new Set();
   openModal(tables[table][0], '<div class="engine-form"><div class="actions" id="catalogActions"></div>' +
-    input("Поиск по имени или ID", "catalogQuery", "search") +
-    (itemCatalog ? pick("Категория", "catalogCategory", [["", "Все категории"], ...categories.map((c) => [c, c])], "") : "") +
+    input("Поиск по имени или ID", "catalogQuery", "search",view.query) +
+    (itemCatalog ? pick("Категория", "catalogCategory", [["", "Все категории"], ...categories.map((c) => [c, c])], view.category) : "") +
     '<div id="catalogRows"></div><div id="catalogPages" class="actions"></div></div>');
   $("catalogActions").append(button(itemCatalog ? "Новый предмет в каталоге" : "Новая запись", () => editCatalogRow(table)),
     button("CSV и JSON", () => workshop(table)));
+  const deleteSelected = button("Удалить выбранные", () => openCatalogRemoval({
+    entries:[...selected].map((id) => ({table,id})),
+  },() => catalogRecords(table,hero)));
+  deleteSelected.className = "danger";
+  $("catalogActions").append(deleteSelected,button("Очистить справочники",() => catalogClearDialog(table)));
   function draw() {
-    const query = val("catalogQuery").trim().toLowerCase();
-    const category = $("catalogCategory")?.value;
+    view.query = val("catalogQuery");
+    view.category = $("catalogCategory")?.value || "";
+    const query = view.query.trim().toLowerCase();
+    const category = view.category;
+    deleteSelected.textContent = "Удалить выбранные" + (selected.size ? " · " + selected.size : "");
+    deleteSelected.disabled = !selected.size;
     const candidates = records(S, table).filter((row) =>
       (!category || row.category === category) && (row.id + " " + catalogRowLabel(row)).toLowerCase().includes(query));
     if (itemCatalog) candidates.sort((a, b) => String(catalogRowLabel(a)).localeCompare(catalogRowLabel(b), "ru"));
     const panel = $("catalogRows");
     panel.innerHTML = candidates.length ? "<small>Найдено · " + candidates.length + "</small>" :
-      emptyScene("Записи пока не найдены.");
-    for (const row of candidates.slice(page * pageSize, (page + 1) * pageSize)) {
-      const control = button(catalogRowLabel(row) + " · " + (itemCatalog ? row.category : row.id),
-        () => itemCatalog ? openCatalogItem(row.id, hero) : editCatalogRow(table, row));
+      emptyScene(query || category ? "По этим фильтрам ничего не найдено." : "Справочник пока пуст.");
+    const totalPages = Math.ceil(candidates.length / pageSize);
+    view.page = Math.max(0, Math.min(view.page,totalPages-1));
+    for (const row of candidates.slice(view.page * pageSize, (view.page + 1) * pageSize)) {
+      const control = button(catalogRowLabel(row) + " · " + (itemCatalog ? row.category : row.id), () => {
+        view.scroll = $("modalBody").scrollTop;
+        if (itemCatalog) openCatalogItem(row.id,hero);
+        else editCatalogRow(table,row);
+      });
       control.className = "kit-listrow";
       const path = tables[table][1];
       if (path === "engine.items" || path === "engine.recipes")
         control.insertAdjacentHTML("afterbegin",path === "engine.items" ? itemIcon(row) : recipeIcon(row));
-      panel.append(control);
+      const line = document.createElement("div"), select = document.createElement("input");
+      line.className = "catalog-select-row";
+      select.type = "checkbox";
+      select.checked = selected.has(row.id);
+      select.setAttribute("aria-label","Выбрать «"+catalogRowLabel(row)+"»");
+      select.onchange = () => {
+        if (select.checked) selected.add(row.id);
+        else selected.delete(row.id);
+        deleteSelected.disabled = !selected.size;
+        deleteSelected.textContent = "Удалить выбранные" + (selected.size ? " · " + selected.size : "");
+      };
+      line.append(select,control);
+      panel.append(line);
     }
     const pages = $("catalogPages");
     pages.replaceChildren();
-    const totalPages = Math.ceil(candidates.length / pageSize);
-    if (itemCatalog && totalPages > 1) {
-      const previous = button("Назад", () => { page--; draw(); });
-      const next = button("Далее", () => { page++; draw(); });
-      previous.disabled = page === 0;
-      next.disabled = page + 1 === totalPages;
-      pages.append(previous, `${page + 1} / ${totalPages}`, next);
+    if (totalPages > 1) {
+      const previous = button("Назад", () => { view.page--; draw(); });
+      const next = button("Далее", () => { view.page++; draw(); });
+      previous.disabled = view.page === 0;
+      next.disabled = view.page + 1 === totalPages;
+      pages.append(previous, `${view.page + 1} / ${totalPages}`, next);
     }
   }
-  $("catalogQuery").oninput = () => { page = 0; draw(); };
+  $("catalogQuery").oninput = () => { view.page = view.scroll = 0; draw(); };
   if (itemCatalog) $("catalogActions").append(missingIconsButton(draw));
-  if (itemCatalog) $("catalogCategory").onchange = () => { page = 0; draw(); };
+  if (itemCatalog) $("catalogCategory").onchange = () => { view.page = view.scroll = 0; draw(); };
   draw();
+  $("modalBody").scrollTop = view.scroll;
 }
 function catalogRowLabel(row) {
   return row.name || row.title || [row.service, row.item_id, row.node_id].filter(Boolean).join(" · ") || row.id;
@@ -14310,6 +14586,7 @@ function openCatalogItem(id, hero = "") {
   give.className = "primary";
   $("catalogItemActions").append(give,
     button("Редактировать в каталоге", () => editCatalogRow("items", item)),
+    button("Удалить запись", () => openCatalogRemoval({entries:[{table:"items",id}]},() => catalogRecords("items",hero))),
     button("К списку предметов", () => catalogRecords("items", hero)));
 }
 function editCatalogRow(table, old = null) {
@@ -14348,6 +14625,12 @@ function editCatalogRow(table, old = null) {
       else await execute("import", { pack: { [table]: [next] }, mode: old ? "update" : "new" });
       toast("Запись сохранена");
     }, "Сохранить запись");
+  if (old) {
+    const remove = button("Удалить запись", () => openCatalogRemoval({entries:[{table,id:old.id}]},() => catalogRecords(table)));
+    remove.type = "button";
+    remove.className = "danger";
+    $("engineForm").append(remove);
+  }
   if (!tradeRecipe) return;
   function readIngredients() {
     return ingredients.map((_, i) => ({ item_id: val("tradeIngredient" + i), quantity: num("tradeAmount" + i) }));
@@ -14390,6 +14673,7 @@ function contentWorkshop() {
     '<div class="actions" id="packageConfirm"></div></section>');
   $("packageTools").append(
     button("Скачать спецификацию для генерации контента", downloadContentSpecification),
+    button("Скачать резерв перед удалением",downloadCatalogBackup),
     button("Шаблон пакета", () => downloadText("atlas-content-template.json", JSON.stringify(blankContentPackage(), null, 2))),
     button("Собрать пакет из справочников", buildContentPack),
     button("Учебный пакет торговли", () => {
@@ -14415,6 +14699,11 @@ function contentWorkshop() {
         (pack.archived ? " · архив" : "")) + '</p><div class="actions"></div>';
     const buttons = row.lastElementChild;
     buttons.append(button("Экспорт пакета", () => downloadText(pack.id + ".json", JSON.stringify(exportContentPack(S, pack.id), null, 2))));
+    const remove = button("Удалить пакет и записи", () => openCatalogRemoval({packageId:pack.id},contentWorkshop));
+    remove.className = "danger";
+    buttons.append(button("Удалить только регистрацию", () => openCatalogRemoval({
+      packageId:pack.id,registrationOnly:true,
+    },contentWorkshop)),remove);
     if (!pack.archived) buttons.append(button("Архивировать пакет", async () => {
       if (!confirm("Архивировать пакет? Записи и история кампании сохранятся.")) return;
       await execute("contentArchive", { id: pack.id });
@@ -15745,7 +16034,9 @@ function openFactionPanel(id, selected = factionPanel) {
 }
 function slotButton(x) {
   const quality = ITEM_QUAL.find((q) => q[0] === x.quality) || ITEM_QUAL[0];
-  const image = stackIconSrc(x);
+  const catalog = S.engine.items.find((row) => row.id === x.item_id);
+  const image = stackIconSrc(x,catalog);
+  const desc = x.desc || catalog?.desc, price = x.value_gp ?? catalog?.value_gp;
   return (
     '<button class="item-slot inventory-slot" style="--quality:' +
     quality[2] +
@@ -15758,7 +16049,9 @@ function slotButton(x) {
       x.name +
         " · " +
         quality[1] +
-        (x.desc ? " · " + excerpt(x.desc, 100) : ""),
+        " · " + x.qty + " шт." +
+        (price != null ? " · " + goldText(price) + " за ед." : "") +
+        (desc ? " · " + excerpt(desc, 100) : ""),
     ) +
     '">' +
     (image
@@ -16953,13 +17246,15 @@ function saveUiPreferences(values) {
   localStorage.setItem("atlas-ui:" + actor.nick, JSON.stringify({ ...uiPreferences(), ...values }));
 }
 function applyUiScale() {
-  const scale = uiPreferences().scale;
+  const preferences = uiPreferences(), scale = preferences.scale;
+  document.documentElement.classList.toggle("atlas-no-motion",preferences.motion === false);
   document.documentElement.style.setProperty("--atlas-ui-scale", [100, 115, 130].includes(scale) ? scale / 100 : 1);
   if ($("mapsvg")) drawMap();
 }
 function uiScaleDialog() {
-  form("Масштаб интерфейса", pick("Размер", "uiScale", [100, 115, 130].map((n) => [n, n + "%"]), uiPreferences().scale || 100), () => {
-    saveUiPreferences({ scale: Number(val("uiScale")) });
+  form("Масштаб интерфейса", pick("Размер", "uiScale", [100, 115, 130].map((n) => [n, n + "%"]), uiPreferences().scale || 100) +
+    check("Анимации интерфейса","uiMotion",uiPreferences().motion !== false), () => {
+    saveUiPreferences({ scale: Number(val("uiScale")), motion:$("uiMotion").checked });
     applyUiScale();
   });
 }
@@ -17062,6 +17357,17 @@ function kitSubhead(title, side = "") {
     (side ? "<small>" + esc(side) + "</small>" : "") +
     "</div>"
   );
+}
+function parkCampaignFileControls() {
+  const menu = $("atlasOperations")?.querySelector(".visual-menu-panel");
+  if (!menu) return;
+  for (const id of ["exportBtn","importBtn"]) {
+    const control = $(id);
+    if (control) {
+      control.hidden = true;
+      menu.append(control);
+    }
+  }
 }
 function moveCampaignFileControls() {
   const panel = $("workshopFiles") || $("atlasOperations").querySelector(".visual-menu-panel");
@@ -17409,7 +17715,7 @@ function renderHero() {
         ${sectionArt(member.image, "portrait", "", "", iconPath(iconDefaults.components.hero))}
         <div class="eyebrow">${esc(member.role || "Участник компании")}</div>
         ${affiliationBadge(member)}
-        <div class="hero-wallet"><div><small>Личный кошелёк</small><strong>${esc(goldText(p.wallet))}</strong></div>${heroWalletActions(hero)}</div>
+        <div class="hero-wallet"><div><small>Личный кошелёк</small><strong>${atlasMeter(hero,p.wallet,"gold")}</strong></div>${heroWalletActions(hero)}</div>
         <div class="kit-quick">
           ${kitLink("Сумки", "switchTab('bags')", "bank")}
           ${kitLink("Рецепты", "openCraftTab('recipes')", "craft")}
@@ -17475,7 +17781,7 @@ function personalSlots(hero) {
 }
 function personalBagContent(hero) {
   return '<div class="hero-wallet"><div><small>Личный кошелёк</small><strong>' +
-    esc(goldText(profile(S, hero).wallet)) + '</strong></div>' + heroWalletActions(hero) +
+    atlasMeter(hero,profile(S, hero).wallet,"gold") + '</strong></div>' + heroWalletActions(hero) +
     '</div><section id="bagRows" class="personal-bags">' +
     (personalSlots(hero) ||
       emptyScene("Сумки пусты")) + '</section>';
@@ -17558,7 +17864,7 @@ function renderCompany() {
     </section>
     <div class="company-summary">
       <section class="kit-panel"><h3>Хартия</h3><p class="record-body">${esc(c.notes || "Хартия пока не заполнена.")}</p></section>
-      <section class="kit-panel"><h3>Общая казна</h3><div class="hero-wallet"><strong>${esc(goldText(c.gold))}</strong>
+      <section class="kit-panel"><h3>Общая казна</h3><div class="hero-wallet"><strong>${atlasMeter("company",c.gold,"gold")}</strong>
         ${!player ? visualMenu("Управление казной", visualAction("Операция с казной", "treasury()") + visualAction("Установить остаток", "setGold()")) : ""}
       </div><div class="actions">${kitLink("Общий банк", "switchTab('bank')", "bank")}${kitLink("Лагерь", "switchTab('camp')", "camp")}</div></section>
     </div>
@@ -21449,6 +21755,7 @@ async function onlineWorkspace(client) {
     generation++;
     clearPreviews();
     document.body.classList.add("locked");
+    parkCampaignFileControls();
     root.replaceChildren();
     $("nav").replaceChildren();
     gate.innerHTML = '<h2>Warcraft: Век Авантюристов</h2><p>Вход в онлайн-кампанию</p>' +
@@ -21484,6 +21791,7 @@ async function onlineWorkspace(client) {
       '<span><strong>Warcraft: Век Авантюристов</strong><small>Онлайн-кампания</small></span></div>' +
       '<div class="kit-topmeta"><button id="onlineSignOut" type="button">Выйти</button></div>';
     $("nav").hidden = true;
+    parkCampaignFileControls();
     root.innerHTML = '<div class="atlas-kit online-workspace"><header class="kit-sectionhead"><div><h2>' +
       esc(campaign?.name || "Кампании") + '</h2>' +
       (membership ? '<p>' + esc(membership.nickname + " · " + roles[membership.role]) + '</p>' : "") +
@@ -21553,7 +21861,7 @@ async function onlineWorkspace(client) {
         if (refreshScene) {
           generation++;
           clearPreviews();
-          $("onlineScene").replaceChildren();
+          $("onlineScene")?.replaceChildren();
           scene = "";
           if (!busy) void run(refreshScene);
         }
@@ -21581,10 +21889,11 @@ async function onlineWorkspace(client) {
     sharedGame.enter();
   }
   function panel(name, html) {
+    const element = $("onlineScene");
+    if (!element || sharedGame) return null;
     generation++;
     clearPreviews();
     scene = name;
-    const element = $("onlineScene");
     element.hidden = false;
     element.innerHTML = html;
     return element;
@@ -21614,7 +21923,7 @@ async function onlineWorkspace(client) {
       [...points.values()].map((p) => '<g transform="translate(' + p.x + ' ' + p.y +
         ')"><circle r="8" fill="#edce90"/><text y="24" text-anchor="middle" fill="#fff0cf">' +
         esc(p.name) + '</text></g>').join("") + '</svg>');
-    if (world.map_path) await loadImage(world.map_path, el.querySelector("#onlineMapImage"));
+    if (el && world.map_path) await loadImage(world.map_path, el.querySelector("#onlineMapImage"));
   }
   async function getHeroes() {
     heroes = await unwrap(client.from("atlas_heroes").select("hero_id,name,portrait_path")
@@ -21626,11 +21935,13 @@ async function onlineWorkspace(client) {
       (rows.length ? '<div class="company-roster">' + rows.map((hero, index) =>
         '<button class="company-member-open" data-online-hero="' + index + '">' + esc(hero.name) + '</button>').join("") + '</div>' :
         '<p>Доступных героев пока нет.</p>'));
+    if (!el) return;
     for (const button of el.querySelectorAll("[data-online-hero]")) button.onclick = () => run(async () => {
       const hero = rows[Number(button.dataset.onlineHero)];
       const profile = panel("heroes", '<h3>' + esc(hero.name) + '</h3>' +
         (hero.portrait_path ? '<img id="onlinePortrait" class="kit-avatar" alt="">' : "") +
         '<p><button id="onlineHeroBack">К списку героев</button></p>');
+      if (!profile) return;
       profile.querySelector("#onlineHeroBack").onclick = () => run(showHeroes);
       if (hero.portrait_path) await loadImage(hero.portrait_path, profile.querySelector("#onlinePortrait"));
     });
@@ -21654,6 +21965,7 @@ async function onlineWorkspace(client) {
       '<div id="onlineHeroLinks"><h4>Привязать героев</h4>' +
       heroes.map((hero, i) => check(hero.name,"onlineAssign" + i,assigned.has(hero.hero_id))).join("") +
       '</div><button class="primary">Сохранить профиль</button></form>');
+    if (!el) return;
     for (const button of el.querySelectorAll("[data-online-member]"))
       button.onclick = () => run(() => showAccounts(users[Number(button.dataset.onlineMember)].user_id));
     $("onlineNewMember").onclick = () => run(() => showAccounts());
@@ -21675,7 +21987,7 @@ async function onlineWorkspace(client) {
   }
   async function showData() {
     const stages = await rpc("atlas_manage_uploads", { p_abandon: false });
-    panel("data", '<h3>Импорт и экспорт</h3><form id="onlineImport">' +
+    const el = panel("data", '<h3>Импорт и экспорт</h3><form id="onlineImport">' +
       '<div class="field"><label for="onlineBackupFile">Сохранение Атласа JSON</label><input id="onlineBackupFile" type="file" accept=".json,application/json" required></div>' +
       check("Открыть участникам схему известных мест и маршрутов", "onlineShareWorld", false) +
       check("Открыть подложку общей карты и личные портреты владельцам героев", "onlineShareImages", false) +
@@ -21683,6 +21995,7 @@ async function onlineWorkspace(client) {
       '<div class="actions"><button class="primary" type="submit">Импортировать кампанию</button>' +
       '<button type="button" id="onlineExport">Скачать JSON кампании</button></div></form>' +
       (stages.length ? '<div class="actions"><button id="onlineCleanup">Очистить незавершённые и прежние загрузки</button></div>' : ""));
+    if (!el) return;
     $("onlineImport").onsubmit = (event) => {
       event.preventDefault();
       return run(async () => {
@@ -21865,6 +22178,9 @@ function createSharedGame(client, campaign, initial, openSettings) {
   function display(value, reset=false) {
     const { actor: nextActor, document, revision, prefix } = value;
     if (!document || !nextActor || revision < current.revision) return;
+    const previous = S, oldPrefix = current.prefix, oldRevision = current.revision;
+    if (!reset && revision === oldRevision && prefix === oldPrefix && value.shareMap === current.shareMap &&
+        value.mapLayout === current.mapLayout && JSON.stringify(nextActor) === JSON.stringify(current.actor)) return;
     if (prefix !== current.prefix) {
       for (const url of urls.values()) if (url) URL.revokeObjectURL(url);
       urls.clear();
@@ -21893,7 +22209,8 @@ function createSharedGame(client, campaign, initial, openSettings) {
     }
     uxLast = uxSnapshot();
     if (tab === "workshop" && player) tab = "home";
-    render();
+    if (!reset && prefix === oldPrefix && revision > oldRevision && !previewReadOnly) uxNewAchievements(previous,S);
+    redraw();
   }
   function documentBodyOpen() {
     $("gate").replaceChildren();
@@ -21925,8 +22242,13 @@ function createSharedGame(client, campaign, initial, openSettings) {
   async function command(name,payload,key=crypto.randomUUID()) {
     if (writing) await writing;
     let request = crypto.randomUUID();
+    const revision = current.revision, backup = needsCatalogBackup(name,payload);
     const beforeImport = name === "contentImport" && actor.role === "master" ?
       { document: structuredClone(S), prefix: current.prefix } : null;
+    if (backup && actor.role === "master") {
+      const snapshot = await portableBackup({document:current.document,prefix:current.prefix});
+      await catalogBackupStore("readwrite",(store) => store.put(snapshot,catalogBackupKey+":"+campaign+":"+actor.nick));
+    }
     const importTables = name === "import" ? payload.pack : name === "contentImport" ? payload.pack?.tables : null;
     const drawing = mapCommands.has(name) || name === "mapMove";
     const previousMap = drawing ? current.document : null;
@@ -21940,7 +22262,7 @@ function createSharedGame(client, campaign, initial, openSettings) {
       name = "masterSave";
       request = key;
       payload = {document:mapUndo.document};
-    } else if (name === "grantCatalogItem" || mapEdit) {
+    } else if (name === "grantCatalogItem" || mapEdit && !backup) {
       requireThat(actor.role === "master" && !previewReadOnly, "Недостаточно прав");
       // Administrative edits use the existing revision-checked master endpoint.
       const document = structuredClone(current.document);
@@ -21949,13 +22271,13 @@ function createSharedGame(client, campaign, initial, openSettings) {
       payload = { document };
       request = key;
     }
-    const value = await handle({action:"command",request,revision:current.revision,name,payload,key});
+    const value = await handle({action:"command",request,revision,name,payload,key});
     if (exited) return;
-    if (!value.conflict && previousMap && mapEdit) mapUndo = {document:previousMap,revision:value.revision};
+    if (!value.conflict && previousMap && mapEdit && !backup) mapUndo = {document:previousMap,revision:value.revision};
     display(value);
     if (value.conflict) throw Error("Другой участник уже изменил кампанию. Данные обновлены, повторите действие.");
     if (beforeImport) previousPackage = beforeImport;
-    toast("Сохранено в общей кампании");
+    toast("Сохранено в общей кампании","success");
   }
   function canUndoMapEdit() {
     return actor.role === "master" && !previewReadOnly && !writing && !S.settings.mapLocked && mapUndo?.revision === current.revision;
@@ -22029,9 +22351,8 @@ function createSharedGame(client, campaign, initial, openSettings) {
     previewActor = null;
     previewReadOnly = false;
   }
-  async function downloadBackup(record,name) {
-    if (!record || actor.role !== "master") return toast("Резерв пока отсутствует");
-    const value=await joinOnlineBackup(record.document,async(file)=>{
+  async function portableBackup(record) {
+    return joinOnlineBackup(record.document,async(file)=>{
       const {data,error}=await bucket.download(record.prefix+file);
       if (error) throw Error("Не удалось скачать изображение из резерва");
       return new Promise((resolve,reject)=>{
@@ -22041,7 +22362,27 @@ function createSharedGame(client, campaign, initial, openSettings) {
         reader.readAsDataURL(new Blob([data],{type:"image/"+file.split(".").at(-1)}));
       });
     });
+  }
+  async function downloadBackup(record,name) {
+    if (!record || actor.role !== "master") return toast("Резерв пока отсутствует");
+    const value = await portableBackup(record);
     downloadText(name,JSON.stringify(value,null,2));
+  }
+  async function catalogBackupStore(mode, action) {
+    const database = await openDB();
+    try {
+      return await new Promise((resolve,reject) => {
+        const tx = database.transaction("atlas",mode), result = action(tx.objectStore("atlas"));
+        tx.oncomplete = () => resolve(result.result);
+        tx.onabort = () => reject(tx.error || Error("Не удалось сохранить резерв каталога"));
+      });
+    } finally { database.close(); }
+  }
+  async function downloadCatalogBackup() {
+    if (actor.role !== "master" || previewReadOnly) return;
+    const backup = await catalogBackupStore("readonly",(store) => store.get(catalogBackupKey+":"+campaign+":"+actor.nick));
+    if (!backup) return toast("Резерв пока отсутствует в этом браузере.");
+    downloadText("atlas-before-catalog-change.json",JSON.stringify(backup,null,2));
   }
   async function settings(mode) {
     if (writing) await writing;
@@ -22054,6 +22395,7 @@ function createSharedGame(client, campaign, initial, openSettings) {
     hasRecovery:()=>!!recovery && actor.role === "master",
     pendingSave:()=>!!writing,
     downloadRecovery:()=>downloadBackup(recovery,"atlas-unsaved-online.json"),
+    downloadCatalogBackup,
     downloadPackageBackup:()=>downloadBackup(previousPackage,"atlas-before-package.json"),
     shareMap:()=>current.shareMap,
     mapLayout:()=>current.mapLayout === true, canUndoMapEdit,
@@ -22063,6 +22405,67 @@ function createSharedGame(client, campaign, initial, openSettings) {
       void refresh();
     },
   };
+}
+
+// Effects are attached to the current action or render. Nothing is stored in the campaign.
+const atlasMotion = () => !document.documentElement.classList.contains("atlas-no-motion") &&
+  !matchMedia("(prefers-reduced-motion: reduce)").matches;
+let lastAtlasTab = null;
+const atlasRender = render;
+render = function () {
+  const same = actor && lastAtlasTab === tab;
+  const root = $("main");
+  const controls = same ? ["recipeList","boardQuestList","bankRows","bagRows"]
+    .map((id) => [id,$(id)?.scrollTop]).filter(([,top]) => top) : [];
+  const focus = same && root.contains(document.activeElement) ? document.activeElement : null;
+  const position = focus instanceof HTMLInputElement && ["text","search"].includes(focus.type)
+    ? [focus.selectionStart,focus.selectionEnd] : null;
+  const meters = new Map(same ? [...root.querySelectorAll("[data-atlas-meter]")].map((el) =>
+    [el.dataset.atlasMeter,Number(el.dataset.value)]) : []);
+  const top = same ? window.scrollY : 0;
+  const previous = lastAtlasTab;
+  atlasRender();
+  lastAtlasTab = actor ? tab : null;
+  if (same) {
+    if (focus?.id) {
+      const replacement = $(focus.id);
+      replacement?.focus({preventScroll:true});
+      if (position && replacement instanceof HTMLInputElement) replacement.setSelectionRange(...position);
+    }
+    for (const [id,y] of controls) if ($(id)) $(id).scrollTop = y;
+    if (window.scrollY !== top) window.scrollTo(0,top);
+    if (atlasMotion()) for (const el of root.querySelectorAll("[data-atlas-meter]")) animateAtlasMeter(el,meters);
+  } else if (previous && actor && atlasMotion()) root.firstElementChild?.classList.add("atlas-panel-in");
+};
+
+const atlasMeterFormats = {
+  gold: (n) => goldText(Math.round(n*100)/100),
+  time: (n) => timeLabel(n),
+  rep: (n) => (n > 0 ? "+" : "") + Math.round(n).toLocaleString("ru-RU"),
+};
+function atlasMeter(key, value, style) {
+  return '<span data-atlas-meter="' + esc(style+":"+key) + '" data-value="' + esc(value) +
+    '" title="' + esc({gold:"Текущий баланс",time:"Оставшееся игровое время",rep:"Очки репутации компании"}[style]) + '">' +
+    esc(atlasMeterFormats[style](value)) + '</span>';
+}
+function animateAtlasMeter(el, previous) {
+  const key = el.dataset.atlasMeter, from = previous.get(key), to = Number(el.dataset.value);
+  if (!Number.isFinite(from) || !Number.isFinite(to) || from === to) return;
+  const format = atlasMeterFormats[key.split(":")[0]], start = performance.now();
+  const tick = (now) => {
+    if (!el.isConnected) return;
+    const t = atlasMotion() ? Math.min(1,(now-start)/220) : 1;
+    el.textContent = format(from+(to-from)*(1-(1-t)**2));
+    if (t < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+function atlasActionFeedback(kind) {
+  const area = $("modalBody");
+  if (!area || !atlasMotion()) return;
+  area.querySelector(".atlas-roll")?.classList.add("atlas-fresh-roll");
+  area.querySelector(".atlas-gather-loot, .quest-reward-summary")?.classList.add("atlas-fresh-rewards");
+  if (kind === "quest") area.querySelector(".quest-result-seal")?.classList.add("atlas-fresh-seal");
 }
 
 if (atlasOnlineMode()) bootOnline();

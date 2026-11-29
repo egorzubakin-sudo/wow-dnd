@@ -107,6 +107,8 @@ page.locator('#recipeQuery').fill('Тестовый рецепт 519')
 assert page.locator('#recipeList .recipe-option').count()==1
 tab('bank')
 btn('Каталог предметов')
+page.locator('#catalogQuery').fill('')
+page.locator('#catalogCategory').select_option('')
 assert page.locator('#catalogRows button').count()==60
 page.locator('#catalogQuery').fill('Тестовый предмет 519')
 assert page.locator('#catalogRows button').count()==1

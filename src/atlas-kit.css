@@ -2053,3 +2053,40 @@ body.atlas-kit-active { font-size: 16px; }
 .atlas-gather-loot li { display: flex; align-items: center; gap: .55rem; }
 .atlas-gather-actions { gap: .65rem; margin-block-start: .85rem; }
 .quest-reward-summary .kit-iconbox { vertical-align: middle; margin-inline-end: .3rem; }
+
+/* Catalog actions and short, non-blocking feedback. */
+.catalog-select-row { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: .6rem; }
+.catalog-select-row input { margin: .45rem; width: 1.15rem; height: 1.15rem; accent-color: #b99153; }
+.catalog-select-row .kit-listrow { min-width: 0; text-align: start; overflow-wrap: anywhere; }
+.catalog-clear-options { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,15rem),1fr)); gap: .3rem .8rem; margin-block: .8rem; }
+.catalog-removal-report { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 16rem; overflow: auto; }
+:where(.atlas-kit,.modal) button:focus-visible { outline: 2px solid #e9c987; outline-offset: 3px; }
+:where(.atlas-kit,.modal) button:where(:not(:disabled)) { transition: background-color 150ms,border-color 150ms,filter 150ms; }
+:where(.atlas-kit,.modal) button:where(:not(:disabled)):active { filter: brightness(.88); }
+:where(.atlas-kit,.modal) button:disabled { cursor: not-allowed; }
+:where(.atlas-kit,.modal) button[aria-busy="true"] { cursor: progress; opacity: .72; }
+button[aria-busy="true"]::after { content: " …"; margin-inline-start: .2rem; }
+#engineError:not(:empty), #toast[data-tone="error"] { color: #ffb5a3; }
+#toast[data-tone="success"] { border-color: #94ac75; }
+#toast[data-tone="quest"], .quest-result-seal { color: #ffe1a3; border: 1px solid #b18b50; background: #30271a; }
+#toast[data-tone="quest"]::before { content: "✓ "; }
+.quest-result-seal { display: flex; align-items: center; gap: .5rem; padding: .45rem .7rem; border-radius: .45rem; margin-block-end: .65rem; width: fit-content; }
+.ux-ach-popup { border-color: #cc9e54; background: linear-gradient(125deg,#46341c,#21271f); }
+.ux-ach-popup:not([hidden]), .atlas-fresh-seal { animation: atlas-seal-in 450ms ease-out; }
+.atlas-panel-in { animation: atlas-panel-in 150ms ease-out; }
+.atlas-fresh-roll .atlas-die-d20 { animation: atlas-die-in 380ms cubic-bezier(.22,.8,.27,1.12); }
+.atlas-fresh-rewards li, .atlas-fresh-rewards .atlas-reward-line { animation: atlas-panel-in 200ms ease-out both; }
+.atlas-fresh-rewards :is(li,.atlas-reward-line):nth-child(2) { animation-delay: 65ms; }
+.atlas-fresh-rewards :is(li,.atlas-reward-line):nth-child(3) { animation-delay: 130ms; }
+.atlas-fresh-rewards :is(li,.atlas-reward-line):nth-child(n+4) { animation-delay: 195ms; }
+.atlas-fresh-rewards .atlas-rare-reward { animation-name: atlas-rare-in; animation-duration: 800ms; border-radius: .35rem; }
+.atlas-reward-line { display: inline-block; }
+@keyframes atlas-panel-in { from { opacity: .62; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@keyframes atlas-die-in { from { opacity: .55; transform: translateY(-5px) rotate(-17deg) scale(.86); } to { opacity: 1; transform: none; } }
+@keyframes atlas-seal-in { from { opacity: .65; transform: scale(.94); box-shadow: 0 0 1rem #c3915355; } to { opacity: 1; transform: none; box-shadow: none; } }
+@keyframes atlas-rare-in { from { opacity: .65; background-color: #a274353d; box-shadow: inset 0 0 0 1px #d5a85a9e; } to { opacity: 1; background-color: transparent; box-shadow: none; } }
+.atlas-no-motion :is(.atlas-panel-in,.ux-ach-popup,.atlas-fresh-seal,.atlas-fresh-roll .atlas-die-d20,.atlas-fresh-rewards li,.atlas-reward-line) { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  :is(.atlas-panel-in,.ux-ach-popup,.atlas-fresh-seal,.atlas-fresh-roll .atlas-die-d20,.atlas-fresh-rewards li,.atlas-reward-line) { animation: none; }
+  :where(.atlas-kit,.modal) button { transition: none; }
+}

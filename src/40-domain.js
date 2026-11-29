@@ -538,12 +538,14 @@ function planImport(s, pack, mode, options = {}) {
     pack &&
       typeof pack === "object" &&
       !Array.isArray(pack) &&
-      Object.keys(pack).length,
+      (Object.keys(pack).length || options.removal),
     "Пустой пакет",
   );
   const existingMaps = mapTables.some((key) => next.engine[key] != null);
-  const hadMap = existingMaps || mapTables.some((key) => Object.hasOwn(pack,key));
+  const hadMap = existingMaps || mapTables.some((key) => Object.hasOwn(pack,key) ||
+    options.removal?.tables?.includes(key) || options.removal?.entries?.some((row) => row.table === key));
   if (hadMap) mapData(next);
+  if (options.removal) applyCatalogRemoval(next, options.removal, changes, check);
   const replaced = new Set();
   for (const [k, rows] of Object.entries(pack)) {
     requireThat(
@@ -691,6 +693,14 @@ function planImport(s, pack, mode, options = {}) {
       if (!existingMaps && mapTables.includes(row.table)) continue;
       if (records(previous, row.table).some((x) => x.id === row.id)) reference(row.id, ids[row.table], label);
     }
+  }
+  if (mode === "replace") {
+    const removed = new Map();
+    for (const table of Object.keys(pack)) for (const row of records(previous,table)) if (!ids[table].has(row.id)) {
+      removed.set(catalogIdentity(table,row.id),row);
+      changes.push({table,id:row.id,change:"remove"});
+    }
+    checkRemovalLinks(next,removed,check);
   }
   if (hadMap) check(() => validateCartography(next), "Карты");
   for (const request of pendingErrands(next))

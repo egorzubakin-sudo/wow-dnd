@@ -1,0 +1,56 @@
+# Catalog preview, mobile package removal, durable reserve, and motion settings.
+page.set_viewport_size({'width':390,'height':850})
+page.evaluate("""async () => {
+  const items = ['red','blue'].map((color)=>({id:'qol-item-'+color,name:'QOL '+color,
+    category:'Материалы',quality:'common',value_gp:1}));
+  window.qolPack = {format:'atlas-content',schemaVersion:1,id:'demo.qol-clean',name:'Пакет QOL',
+    description:'Проверка',version:'1.0.0',author:'Атлас',dependencies:[],sources:[{origin:'demo'}],tables:{items}};
+  await execute('contentImport',{pack:window.qolPack});
+  catalogRecords('items');
+}""")
+page.locator('#catalogQuery').fill('QOL')
+page.get_by_role('checkbox',name='Выбрать «QOL red»').check()
+btn('Удалить выбранные · 1')
+assert 'qol-item-red' in page.locator('#catalogRemovalReport').inner_text()
+btn('Подтвердить удаление')
+page.locator('#catalogQuery').wait_for()
+assert page.locator('#catalogQuery').input_value() == 'QOL'
+assert not page.get_by_role('checkbox',name='Выбрать «QOL red»').count()
+assert page.evaluate("dbGet('pre-catalog-change').then(s=>s.engine.items.some(row=>row.id==='qol-item-red'))")
+page.evaluate("contentWorkshop()")
+package = page.locator('#installedContent section').filter(has_text='demo.qol-clean')
+package.get_by_role('button',name='Архивировать пакет',exact=True).click()
+package.get_by_role('button',name='Удалить пакет и записи',exact=True).click()
+assert 'qol-item-blue' in page.locator('#catalogRemovalReport').inner_text()
+assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+btn('Подтвердить удаление')
+page.wait_for_function("!S.engine.contentPackages.some(row=>row.id==='demo.qol-clean')")
+with page.expect_download() as reserve:
+    btn('Скачать резерв перед удалением')
+saved = json.loads(reserve.value.path().read_text())
+assert any(row['id']=='qol-item-blue' for row in saved['engine']['items'])
+page.evaluate("execute('contentImport',{pack:window.qolPack})")
+assert page.evaluate("S.engine.items.some(row=>row.id==='qol-item-red')")
+page.keyboard.press('Escape')
+page.evaluate("uiScaleDialog()")
+page.locator('#uiMotion').uncheck()
+submit()
+page.evaluate("rollForm('wis')")
+btn('Бросить')
+page.locator('.atlas-roll .atlas-die-d20').wait_for()
+assert not page.locator('.atlas-fresh-roll').count()
+page.keyboard.press('Escape')
+page.evaluate("uiScaleDialog()")
+page.locator('#uiMotion').check()
+submit()
+page.emulate_media(reduced_motion='reduce')
+page.evaluate("rollForm('wis')")
+btn('Бросить')
+page.locator('.atlas-roll .atlas-die-d20').wait_for()
+assert not page.locator('.atlas-fresh-roll').count()
+page.keyboard.press('Escape')
+page.emulate_media(reduced_motion='no-preference')
+page.evaluate("rollForm('wis')")
+btn('Бросить')
+page.locator('.atlas-fresh-roll .atlas-die-d20').wait_for()
+page.keyboard.press('Escape')

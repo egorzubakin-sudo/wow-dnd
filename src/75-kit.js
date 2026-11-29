@@ -23,13 +23,15 @@ function saveUiPreferences(values) {
   localStorage.setItem("atlas-ui:" + actor.nick, JSON.stringify({ ...uiPreferences(), ...values }));
 }
 function applyUiScale() {
-  const scale = uiPreferences().scale;
+  const preferences = uiPreferences(), scale = preferences.scale;
+  document.documentElement.classList.toggle("atlas-no-motion",preferences.motion === false);
   document.documentElement.style.setProperty("--atlas-ui-scale", [100, 115, 130].includes(scale) ? scale / 100 : 1);
   if ($("mapsvg")) drawMap();
 }
 function uiScaleDialog() {
-  form("Масштаб интерфейса", pick("Размер", "uiScale", [100, 115, 130].map((n) => [n, n + "%"]), uiPreferences().scale || 100), () => {
-    saveUiPreferences({ scale: Number(val("uiScale")) });
+  form("Масштаб интерфейса", pick("Размер", "uiScale", [100, 115, 130].map((n) => [n, n + "%"]), uiPreferences().scale || 100) +
+    check("Анимации интерфейса","uiMotion",uiPreferences().motion !== false), () => {
+    saveUiPreferences({ scale: Number(val("uiScale")), motion:$("uiMotion").checked });
     applyUiScale();
   });
 }
@@ -132,6 +134,17 @@ function kitSubhead(title, side = "") {
     (side ? "<small>" + esc(side) + "</small>" : "") +
     "</div>"
   );
+}
+function parkCampaignFileControls() {
+  const menu = $("atlasOperations")?.querySelector(".visual-menu-panel");
+  if (!menu) return;
+  for (const id of ["exportBtn","importBtn"]) {
+    const control = $(id);
+    if (control) {
+      control.hidden = true;
+      menu.append(control);
+    }
+  }
 }
 function moveCampaignFileControls() {
   const panel = $("workshopFiles") || $("atlasOperations").querySelector(".visual-menu-panel");

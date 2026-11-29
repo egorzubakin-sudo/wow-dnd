@@ -145,16 +145,19 @@ function form(title, body, fn, label = "Сохранить") {
   );
   $("engineForm").onsubmit = async (e) => {
     e.preventDefault();
-    const b = e.submitter;
+    const b = e.submitter || e.currentTarget.querySelector('button[type="submit"]');
+    if (b.disabled) return;
     b.disabled = true;
+    b.setAttribute("aria-busy","true");
     try {
       await fn();
       if (b.isConnected) closeModal();
     } catch (err) {
       if ($("engineError")) $("engineError").textContent = err.message;
-      else toast(err.message);
+      else toast(err.message,"error");
     } finally {
       b.disabled = false;
+      b.removeAttribute("aria-busy");
     }
   };
 }
@@ -163,9 +166,9 @@ function button(label, fn) {
   b.textContent = label;
   b.onclick = () => {
     try {
-      Promise.resolve(fn()).catch((e) => toast(e.message));
+      Promise.resolve(fn()).catch((e) => toast(e.message,"error"));
     } catch (e) {
-      toast(e.message);
+      toast(e.message,"error");
     }
   };
   return b;
@@ -286,18 +289,35 @@ render = function () {
   $("modeBtn").onclick = accountMenu;
   for (const draw of onRender) draw();
 };
+const catalogBackupKey = "pre-catalog-change";
+function needsCatalogBackup(name, payload) {
+  return name === "catalogRemove" || name === "import" && payload.mode === "replace";
+}
+async function downloadCatalogBackup() {
+  if (actor?.role !== "master" || previewReadOnly) return;
+  if (sharedGame) return sharedGame.downloadCatalogBackup();
+  const backup = await dbGet(catalogBackupKey);
+  if (!backup) return toast("Резерв появится после удаления или замены справочника.");
+  downloadText("atlas-before-catalog-change.json",JSON.stringify(backup,null,2));
+}
 async function execute(name, payload, key = crypto.randomUUID()) {
   requireThat(!previewReadOnly, "Просмотр от лица героя");
   requireThat(!busy, "Сохранение выполняется");
   busy = true;
   document.body.inert = true;
   try {
-    if (sharedGame) return await sharedGame.command(name, payload, key);
+    if (sharedGame) {
+      await sharedGame.command(name,payload,key);
+      if (name === "finishContract" || name === "deliverGoods") toast("Задание завершено","quest");
+      return;
+    }
     const next = applyCommand(S, actor, name, payload, key);
     clearTimeout(saveTimer);
-    await dbPut(next, name === "contentImport" ? S : null);
+    const backup = needsCatalogBackup(name,payload);
+    await dbPut(next, backup || name === "contentImport" ? S : null, backup ? catalogBackupKey : undefined);
     S = next;
     commit();
+    if (name === "finishContract" || name === "deliverGoods") toast("Задание завершено","quest");
   } finally {
     busy = false;
     document.body.inert = false;

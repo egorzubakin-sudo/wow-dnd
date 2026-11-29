@@ -105,6 +105,9 @@ function createSharedGame(client, campaign, initial, openSettings) {
   function display(value, reset=false) {
     const { actor: nextActor, document, revision, prefix } = value;
     if (!document || !nextActor || revision < current.revision) return;
+    const previous = S, oldPrefix = current.prefix, oldRevision = current.revision;
+    if (!reset && revision === oldRevision && prefix === oldPrefix && value.shareMap === current.shareMap &&
+        value.mapLayout === current.mapLayout && JSON.stringify(nextActor) === JSON.stringify(current.actor)) return;
     if (prefix !== current.prefix) {
       for (const url of urls.values()) if (url) URL.revokeObjectURL(url);
       urls.clear();
@@ -133,7 +136,8 @@ function createSharedGame(client, campaign, initial, openSettings) {
     }
     uxLast = uxSnapshot();
     if (tab === "workshop" && player) tab = "home";
-    render();
+    if (!reset && prefix === oldPrefix && revision > oldRevision && !previewReadOnly) uxNewAchievements(previous,S);
+    redraw();
   }
   function documentBodyOpen() {
     $("gate").replaceChildren();
@@ -165,8 +169,13 @@ function createSharedGame(client, campaign, initial, openSettings) {
   async function command(name,payload,key=crypto.randomUUID()) {
     if (writing) await writing;
     let request = crypto.randomUUID();
+    const revision = current.revision, backup = needsCatalogBackup(name,payload);
     const beforeImport = name === "contentImport" && actor.role === "master" ?
       { document: structuredClone(S), prefix: current.prefix } : null;
+    if (backup && actor.role === "master") {
+      const snapshot = await portableBackup({document:current.document,prefix:current.prefix});
+      await catalogBackupStore("readwrite",(store) => store.put(snapshot,catalogBackupKey+":"+campaign+":"+actor.nick));
+    }
     const importTables = name === "import" ? payload.pack : name === "contentImport" ? payload.pack?.tables : null;
     const drawing = mapCommands.has(name) || name === "mapMove";
     const previousMap = drawing ? current.document : null;
@@ -180,7 +189,7 @@ function createSharedGame(client, campaign, initial, openSettings) {
       name = "masterSave";
       request = key;
       payload = {document:mapUndo.document};
-    } else if (name === "grantCatalogItem" || mapEdit) {
+    } else if (name === "grantCatalogItem" || mapEdit && !backup) {
       requireThat(actor.role === "master" && !previewReadOnly, "Недостаточно прав");
       // Administrative edits use the existing revision-checked master endpoint.
       const document = structuredClone(current.document);
@@ -189,13 +198,13 @@ function createSharedGame(client, campaign, initial, openSettings) {
       payload = { document };
       request = key;
     }
-    const value = await handle({action:"command",request,revision:current.revision,name,payload,key});
+    const value = await handle({action:"command",request,revision,name,payload,key});
     if (exited) return;
-    if (!value.conflict && previousMap && mapEdit) mapUndo = {document:previousMap,revision:value.revision};
+    if (!value.conflict && previousMap && mapEdit && !backup) mapUndo = {document:previousMap,revision:value.revision};
     display(value);
     if (value.conflict) throw Error("Другой участник уже изменил кампанию. Данные обновлены, повторите действие.");
     if (beforeImport) previousPackage = beforeImport;
-    toast("Сохранено в общей кампании");
+    toast("Сохранено в общей кампании","success");
   }
   function canUndoMapEdit() {
     return actor.role === "master" && !previewReadOnly && !writing && !S.settings.mapLocked && mapUndo?.revision === current.revision;
@@ -269,9 +278,8 @@ function createSharedGame(client, campaign, initial, openSettings) {
     previewActor = null;
     previewReadOnly = false;
   }
-  async function downloadBackup(record,name) {
-    if (!record || actor.role !== "master") return toast("Резерв пока отсутствует");
-    const value=await joinOnlineBackup(record.document,async(file)=>{
+  async function portableBackup(record) {
+    return joinOnlineBackup(record.document,async(file)=>{
       const {data,error}=await bucket.download(record.prefix+file);
       if (error) throw Error("Не удалось скачать изображение из резерва");
       return new Promise((resolve,reject)=>{
@@ -281,7 +289,27 @@ function createSharedGame(client, campaign, initial, openSettings) {
         reader.readAsDataURL(new Blob([data],{type:"image/"+file.split(".").at(-1)}));
       });
     });
+  }
+  async function downloadBackup(record,name) {
+    if (!record || actor.role !== "master") return toast("Резерв пока отсутствует");
+    const value = await portableBackup(record);
     downloadText(name,JSON.stringify(value,null,2));
+  }
+  async function catalogBackupStore(mode, action) {
+    const database = await openDB();
+    try {
+      return await new Promise((resolve,reject) => {
+        const tx = database.transaction("atlas",mode), result = action(tx.objectStore("atlas"));
+        tx.oncomplete = () => resolve(result.result);
+        tx.onabort = () => reject(tx.error || Error("Не удалось сохранить резерв каталога"));
+      });
+    } finally { database.close(); }
+  }
+  async function downloadCatalogBackup() {
+    if (actor.role !== "master" || previewReadOnly) return;
+    const backup = await catalogBackupStore("readonly",(store) => store.get(catalogBackupKey+":"+campaign+":"+actor.nick));
+    if (!backup) return toast("Резерв пока отсутствует в этом браузере.");
+    downloadText("atlas-before-catalog-change.json",JSON.stringify(backup,null,2));
   }
   async function settings(mode) {
     if (writing) await writing;
@@ -294,6 +322,7 @@ function createSharedGame(client, campaign, initial, openSettings) {
     hasRecovery:()=>!!recovery && actor.role === "master",
     pendingSave:()=>!!writing,
     downloadRecovery:()=>downloadBackup(recovery,"atlas-unsaved-online.json"),
+    downloadCatalogBackup,
     downloadPackageBackup:()=>downloadBackup(previousPackage,"atlas-before-package.json"),
     shareMap:()=>current.shareMap,
     mapLayout:()=>current.mapLayout === true, canUndoMapEdit,
