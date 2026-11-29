@@ -6,7 +6,8 @@ function errandChoices(rows) {
   return [["", "Без выбора"], ...(rows || []).map((row) => [row.id, row.name || row.title || row.id])
     .sort((a,b) => a[1].localeCompare(b[1], "ru"))];
 }
-function errandEditor(quest = null) {
+function errandEditor(quest = null, type = "local") {
+  const local = quest ? quest.type === "local" : type === "local";
   const c = quest?.conditions || {}, e = adventure(S);
   const constraints = [
     ["profession","Профессия",e.professions], ["item","Нужен предмет",e.items],
@@ -16,16 +17,19 @@ function errandEditor(quest = null) {
     ["faction","Фракция для условия репутации",S.factions],
   ];
   const key = crypto.randomUUID();
-  form("Местное поручение",
+  form(local ? "Местное поручение" : "Настройка приключения",
     input("Название","qt","text",quest?.title || "","required") + area("Вступление","qd",quest?.desc || "") +
     '<div class="cols">' +
     pick("Место","questLocation",errandChoices(S.nodes),quest?.location || "") +
     pick("Регион","qr",errandChoices(e.regions),quest?.region_id || "") +
     pick("NPC","questGiver",errandChoices(S.portal.people),quest?.giver || "") +
     pick("Фракция","questFaction",errandChoices(S.factions),quest?.faction || "") + '</div>' +
+    check("Предлагать своё решение","allowQuestProposal",quest?.allow_proposal) +
+    pick("Получатель","questRecipient",[["hero","Подходящий герой"],["company","Компания"]],quest?.recipient || "hero") +
+    pick("Конкретный герой","questAssignee",errandChoices(S.company.members),quest?.hero_id || "") +
     check("Скрыть поручение от игроков","questPrivate",quest?.hidden) +
     '<details><summary>Расходы и повторение</summary>' +
-    input("Часов","qh","number",quest?.hours ?? 1,'min="0" required') +
+    input("Часов","qh","number",quest?.hours ?? (local ? 1 : 0),'min="0" required') +
     input("Золото, зм","questGold","number",quest?.cost_gold || 0,'min="0"') +
     pick("Расходуемый предмет","questCostItem",errandChoices(e.items),quest?.cost_item_id || "") +
     input("Количество предметов","questCostQty","number",quest?.cost_quantity || 1,'min="1"') +
@@ -45,13 +49,13 @@ function errandEditor(quest = null) {
       filters.level = num("cond-level");
       filters.rep = num("cond-rep");
       const options = [...$("optionsBox").children].map((el,i) => ({
-        id: el.dataset.id || undefined, stat: el.dataset.stat || undefined, name: val("op"+i),
+        id: el.dataset.id || undefined, stat: val("questStat"+i) || undefined, profession_id:val("questProfession"+i), roll_mode:val("questRollMode"+i), description:val("questDescription"+i), outcome:val("questOutcome"+i), name: val("op"+i),
         mode:val("questMode"+i), skill:val("skill"+i), dc:num("dc"+i), tool:val("tool"+i),
         success:val("win"+i), failure:val("loss"+i), secret:$("secretCheck"+i).checked,
         rewards:[...el.querySelectorAll(".errand-reward")].map(readErrandReward),
       }));
       await execute("errand", {
-        id:quest?.id, title:val("qt"), desc:val("qd"), location:val("questLocation"), region_id:val("qr"),
+        id:quest?.id, type:local ? "local" : "story", recipient:val("questRecipient"), hero_id:val("questAssignee"), allow_proposal:$("allowQuestProposal").checked, title:val("qt"), desc:val("qd"), location:val("questLocation"), region_id:val("qr"),
         giver:val("questGiver"), faction:val("questFaction"), hidden:$("questPrivate").checked,
         hours:num("qh"), cost_gold:num("questGold"), cost_item_id:val("questCostItem"),
         cost_quantity:val("questCostItem") ? num("questCostQty") : 0,
@@ -65,9 +69,14 @@ function errandEditor(quest = null) {
     el.dataset.stat = o.stat || "";
     el.innerHTML = "<summary>Решение " + (i+1) + "</summary>" +
       input("Действие","op"+i,"text",o.name || "","required") +
+      area("Описание действия","questDescription"+i,o.description || "") +
+      pick("Исход текстового выбора","questOutcome"+i,[["success","Успех"],["failure","Провал"]],o.outcome || "success") +
       pick("Способ решения","questMode"+i,Object.entries(errandModes),errandMode(o)) +
       '<div id="questCheck'+i+'">' +
-      pick("Навык","skill"+i,Object.keys(skills).map((name) => [name,name]),o.skill || "Атлетика") +
+      pick("Профессия","questProfession"+i,errandChoices(e.professions),o.profession_id || "") +
+      pick("Характеристика","questStat"+i,[["","По навыку или профессии"],...Object.entries(stats)],o.stat || "") +
+      pick("Режим броска","questRollMode"+i,[["normal","Обычный"],["adv","Преимущество"],["dis","Помеха"]],o.roll_mode || "normal") +
+      pick("Навык","skill"+i,[["","Без навыка"],...Object.keys(skills).map((name) => [name,name])],o.skill ?? "Атлетика") +
       input("Инструмент","tool"+i,"text",o.tool || "") + input("Сл","dc"+i,"number",o.dc ?? 10,'min="0" max="100"') +
       check("Скрыть сложность","secretCheck"+i,o.secret) + '</div>' +
       area("Результат успеха","win"+i,o.success || "") + area("Результат провала","loss"+i,o.failure || "") +
@@ -88,7 +97,7 @@ function errandEditor(quest = null) {
   $("addOption").onclick = () => add();
   const rows = quest ? e.solutions.filter((o) => o.quest_id === quest.id) : [];
   if (rows.length) rows.forEach(add);
-  else add();
+  else if (local) add();
 }
 function addErrandReward(list, reward) {
   const line = document.createElement("div"), key = crypto.randomUUID();
@@ -126,23 +135,29 @@ function errandCostLabel(cost) {
 }
 function localBoard(questId = null, companion = null, terms = "") {
   const hero = chosen(), e = adventure(S);
-  openModal("Местные поручения", terms + '<section class="stack" id="localBoard"></section>');
+  openModal(questId ? S.contracts.find((q) => q.id === questId)?.title || "Задание" : "Местные поручения", terms + '<section class="stack" id="localBoard"></section>');
   const box = $("localBoard");
   if (!hero || !owned(actor, hero)) {
     box.textContent = "Выберите героя, чтобы посмотреть поручения.";
     return;
   }
-  for (const q of S.contracts.filter((q) => (!questId || q.id === questId) && q.type === "local" && questAvailable(S,q,hero))) {
+  for (const q of S.contracts.filter((q) => (!questId || q.id === questId) && (q.type === "local" || questId) && questAvailable(S,q,hero))) {
     const el = document.createElement("article"), cost = errandCost(S,q,hero);
     el.className = "quest-card";
     const npc = S.portal.people.find((row) => row.id === q.giver && (!player || !row.hidden));
     el.innerHTML = "<h3>" + esc(q.title) + "</h3><p>" + esc(q.desc || "") +
       "</p><small>" + esc([npc?.title,errandCostLabel(cost),...cost.reasons].filter(Boolean).join(" · ")) + "</small>";
     for (const o of e.solutions.filter((row) => row.quest_id === q.id && !row.hidden && !row.archived)) {
-      const control = button(o.name, () => localErrandDialog(q,o,hero,companion,cost,terms));
-      control.disabled = cost.reasons.length > 0;
+      if (o.conditionsUnavailable || !meetsConditions(S,hero,o.conditions)) continue;
+      const price = errandCost(S,q,hero,o);
+      const control = button(o.name, () => localErrandDialog(q,o,hero,companion,price,terms));
+      control.disabled = price.reasons.length > 0;
+      control.title = [errandCostLabel(price),...price.reasons].join(" · ");
       el.append(control);
     }
+    if (q.allow_proposal && !companion) el.append(button("Предложить своё решение", () =>
+      commandForm(q.title,area("Что собирается сделать персонаж","questProposal"),"quest",
+        () => ({hero,quest:q.id,message:val("questProposal")}),"Передать мастеру")));
     box.append(el);
   }
   if (!companion) {
@@ -151,22 +166,35 @@ function localBoard(questId = null, companion = null, terms = "") {
     const recent = [...e.completions].reverse().filter((row) => row.hero === hero && (!questId || row.quest === questId)).slice(0,3);
     for (const row of recent) {
       const q = S.contracts.find((q) => q.id === row.quest && (!player || !q.hidden));
-      if (q) box.insertAdjacentHTML("beforeend",'<article class="quest-card"><b>' + esc(q.title) + '</b><p>' + esc(row.result || "") + '</p></article>');
+      if (q) box.insertAdjacentHTML("beforeend",'<article class="quest-card"><b>' + esc(q.title) + '</b><p>' + esc(row.result || "") + '</p>' + errandRewardSummary(row,hero) + '</article>');
     }
   }
   if (!box.children.length) box.textContent = "Доступных поручений пока нет.";
 }
+function errandRewardSummary(entry, hero) {
+  const labels = (entry?.rewards || []).filter((row) => !player || !row.secret && (!row.hero_id || row.hero_id === hero))
+    .map((row) => {
+      if (row.type === "gold") return goldText(row.amount) + (row.recipient === "company" ? " в казну" : "");
+      const target = errandRewardTargets[row.type];
+      const record = target && target[1](S).find((item) => item.id === row[target[0]]);
+      if (player && target && (!record || record.hidden)) return "";
+      return [row.type === "item" && row.quantity ? row.quantity + " ×" : "",record?.name || record?.title || errandRewardLabels[row.type]].filter(Boolean).join(" ");
+    }).filter(Boolean);
+  return labels.length ? '<p class="success">Награды · ' + esc(labels.join(" · ")) + '</p>' : "";
+}
 function localErrandDialog(q,o,hero,companion,cost,terms) {
   const mode = errandMode(o), key = crypto.randomUUID();
-  const details = [o.name,errandModes[mode],mode === "check" && o.skill,
+  const details = [o.name,errandModes[mode],mode === "check" && (o.skill || stats[o.stat || craftChecks[o.profession_id]]),
     mode === "check" && !o.secret && currentStay(S)?.showDC !== false && o.dc != null && "Сл " + o.dc].filter(Boolean);
-  form(q.title,terms + "<p>" + esc(details.join(" · ")) + "</p><p>" + esc(errandCostLabel(cost)) + "</p>",
+  form(q.title,terms + "<p>" + esc(details.join(" · ")) + "</p>" +
+    (o.description ? "<p>" + esc(o.description) + "</p>" : "") + "<p>" + esc(errandCostLabel(cost)) + "</p>",
     async () => {
       await execute("quest",{hero,quest:q.id,option:o.id,companion},key);
       const queued = pendingErrands(S,hero).some((row) => row.quest === q.id);
       const result = [...S.engine.completions].reverse().find((row) => row.hero === hero && row.quest === q.id);
       openModal(q.title,'<p class="record-body">' + esc(queued ? "Поручение ожидает решения мастера." :
-        result?.result || "Результат записан.") + '</p>');
+        result?.result || "Результат записан.") + '</p>' + (queued ? "" : errandRewardSummary(result,hero)) +
+        (mode === "check" ? rollCard(S.engine.rolls.find((row) => row.hero === hero && row.label === q.title),true) : ""));
     }, mode === "master" ? "Передать мастеру" : "Выполнить");
 }
 function sessionEditor() {

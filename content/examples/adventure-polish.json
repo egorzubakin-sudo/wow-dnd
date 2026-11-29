@@ -1,0 +1,39 @@
+{
+  "format": "atlas-content",
+  "schemaVersion": 1,
+  "id": "demo.adventure-polish",
+  "name": "Дозор у брода",
+  "description": "Учебное приключение с проверкой, текстовым выбором, заявкой мастеру и местным поручением.",
+  "version": "1.0.0",
+  "author": "Атлас расколотого мира",
+  "sources": [{"origin": "demo"}],
+  "dependencies": [],
+  "tables": {
+    "regions": [
+      {"id": "demo.ford.region", "name": "Учебная долина брода", "dc": 12, "tier": 1, "source": {"origin": "demo"}}
+    ],
+    "nodes": [
+      {"id": "demo.ford.place", "name": "Сторожевой брод", "x": 0.53, "y": 0.26, "type": "city", "visibility": "known", "regionId": "demo.ford.region", "source": {"origin": "demo"}}
+    ],
+    "items": [
+      {"id": "demo.ford.badge", "name": "Жетон дозора", "category": "Прочее", "quality": "common", "value_gp": 1, "source": {"origin": "demo"}}
+    ],
+    "quests": [
+      {"id": "demo.ford.watch", "title": "Пропавший дозор", "desc": "У брода заметили сигнальный огонь. Разберитесь, кто его зажёг.", "location": "demo.ford.place", "allow_proposal": true, "recipient": "company", "repeat": "once", "source": {"origin": "demo"}},
+      {"id": "demo.ford.notice", "title": "Смена часовых", "desc": "Объявление на доске у брода.", "location": "demo.ford.place", "source": {"origin": "demo"}}
+    ],
+    "errands": [
+      {"id": "demo.ford.lamps", "title": "Проверить фонари", "desc": "Дозор просит зажечь фонари перед наступлением темноты.", "hours": 1, "region_id": "demo.ford.region", "location": "demo.ford.place", "repeat": "stay", "source": {"origin": "demo"}}
+    ],
+    "solutions": [
+      {"id": "demo.ford.tracks", "quest_id": "demo.ford.watch", "name": "Проследить за огнём", "mode": "check", "stat": "wis", "skill": "Выживание", "dc": 12, "secret": true, "success": "Следы привели к дозорным.", "failure": "Цепочка следов потерялась у воды.", "source": {"origin": "demo"}},
+      {"id": "demo.ford.signal", "quest_id": "demo.ford.watch", "name": "Повторить условный сигнал", "mode": "certain", "success": "Дозор отвечает и возвращается к броду.", "source": {"origin": "demo"}},
+      {"id": "demo.ford.boat", "quest_id": "demo.ford.watch", "name": "Переправиться на лодке", "mode": "master", "success": "Дозор благополучно переправился.", "source": {"origin": "demo"}},
+      {"id": "demo.ford.light", "quest_id": "demo.ford.lamps", "name": "Зажечь фонари", "mode": "certain", "success": "На изгибе реки снова горят фонари.", "source": {"origin": "demo"}}
+    ],
+    "rewards": [
+      {"id": "demo.ford.tip", "solution_id": "demo.ford.light", "type": "gold", "when": "success", "recipient": "hero", "amount": 2, "source": {"origin": "demo"}},
+      {"id": "demo.ford.mark", "solution_id": "demo.ford.signal", "type": "item", "when": "success", "recipient": "company", "item_id": "demo.ford.badge", "quantity": 1, "source": {"origin": "demo"}}
+    ]
+  }
+}

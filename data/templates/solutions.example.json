@@ -1,13 +1,19 @@
 {
   "solutions": [
     {
-      "id": "option-0",
-      "quest_id": "task-0",
-      "name": "Помочь",
-      "skill": "Атлетика",
-      "dc": 10,
-      "success": "Поручение выполнено.",
-      "failure": "Попытка не удалась."
+      "id": "demo.ford.tracks",
+      "quest_id": "demo.ford.watch",
+      "name": "Проследить за огнём",
+      "mode": "check",
+      "stat": "wis",
+      "skill": "Выживание",
+      "dc": 12,
+      "secret": true,
+      "success": "Следы привели к дозорным.",
+      "failure": "Цепочка следов потерялась у воды.",
+      "source": {
+        "origin": "demo"
+      }
     }
   ]
 }

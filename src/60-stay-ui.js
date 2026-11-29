@@ -188,34 +188,15 @@ function activityDialog(hero, profession, stay, companion = null, terms = "") {
         },
         key,
       );
-      const result = currentStay(S).history.at(-1);
-      const roll = S.engine.rolls[0];
-      const item = S.engine.items.find((i) => i.id === result.item_id);
-      openModal(
-        profession.name,
-        "<p><strong>" +
-          esc(roll.success || item ? "Занятие удалось" : "Занятие не удалось") +
-          "</strong></p>" +
-          "<p>Бросок " +
-          esc(roll.raw.join(" / ")) +
-          " " +
-          esc(signed(roll.mod)) +
-          " = " +
-          esc(roll.total) +
-          (!player || stay.showDC !== false ? " · Сл " + esc(roll.dc) : "") +
-          "</p>" +
-          "<p>" +
-          (item
-            ? itemIcon(item) +
-              esc(item.name) +
-              " × " +
-              esc(result.qty) +
-              " в сумках."
-            : esc(result.result || "На этот раз добычи не оказалось.")) +
-          '</p><p class="muted">Потрачено ' +
-          timeLabel(result.hours) +
-          "</p>",
-      );
+      const result = currentStay(S).history.filter((row) => row.hero === hero && row.activity === profession.id).at(-1);
+      const roll = S.engine.rolls.find((row) => row.hero === hero && row.label === profession.name);
+      const loot = gatheredResources(result).map((row) => {
+        const item = S.engine.items.find((item) => item.id === row.item_id);
+        return item ? "<li>"+itemIcon(item)+esc(item.name)+" × "+esc(row.qty)+(row.rare ? " · Редкая находка" : "")+"</li>" : "";
+      }).join("");
+      openModal(profession.name,rollCard(roll,true) +
+        (loot ? "<ul>"+loot+"</ul>" : "<p>"+esc(result?.result || "Добычи не оказалось.")+"</p>")+
+        "<p>Потрачено "+timeLabel(result?.hours)+"</p>");
       $("modalBody").append(
         button("Открыть сумки", bagPage),
         button("К занятиям", closeModal),
@@ -231,7 +212,7 @@ function activityDialog(hero, profession, stay, companion = null, terms = "") {
     $("activityCheck").innerHTML =
       "<p>" +
       esc(
-        [info.modifiers.skill, info.modifiers.tool].filter(Boolean).join(" · "),
+        [stats[info.modifiers.stat],info.modifiers.skill, info.modifiers.tool].filter(Boolean).join(" · "),
       ) +
       " <strong>" +
       esc(signed(mod)) +
@@ -331,8 +312,7 @@ function kitActivityCard({
     esc(name) +
     "</h3></div>" +
     '<p class="muted">' +
-    esc(description) +
-    '</p>' +
+    esc(description) + '</p>' +
     (loot
       ? '<small class="kit-card-loot" title="' + esc(loot) + '">' + esc(loot) + '</small>'
       : '') +
@@ -402,6 +382,9 @@ function renderStay() {
     esc(stay.name || place || "Стоянка") +
     "</h2><p>" +
     esc(description) +
+    '</p><p class="muted">' +
+    esc(region ? region.name + (stay.regionMode === "auto" ? " · По карте" : " · Вручную") : "Регион не определён") +
+    (master && !region ? ' · Проверьте границы и положение места.' : '') +
     '</p><p class="kit-stay-dates">' +
     esc(`${stay.days} дн. · День ${stay.start}–${stay.start + stay.days}`) +
     "</p></div>" +
@@ -517,7 +500,11 @@ function kitStayHistory(hero, stay, place) {
                 (S.engine.professions.find((p) => p.id === row.activity)
                   ?.name || row.activity) +
                 " · " +
-                timeLabel(row.hours),
+                timeLabel(row.hours) +
+                gatheredResources(row).map((loot) => {
+                  const item = S.engine.items.find((row) => row.id === loot.item_id && (!player || !row.hidden));
+                  return item && " · " + item.name + " × " + loot.qty;
+                }).filter(Boolean).join(""),
             ) +
             "</small></p>",
         )

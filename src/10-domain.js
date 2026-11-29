@@ -77,14 +77,14 @@ function ability(p, { stat, skill, tool, mode, dc }, die = dice) {
     raw.push(die(20));
     natural = (advantage ? Math.max : Math.min)(...raw);
   }
-  const mod =
-    Math.floor((p.stats[stat] - 10) / 2) +
-    bv(p) * Math.max(trained, toolPro ? 1 : 0) +
-    p.bonus;
+  const attribute = Math.floor((p.stats[stat] - 10) / 2);
+  const proficiency = bv(p) * Math.max(trained, toolPro ? 1 : 0);
+  const bonus = p.bonus || 0, mod = attribute + proficiency + bonus;
   return {
     source: { book: "phb2024", printed_page: 14 },
-    natural,
-    raw,
+    natural, raw, stat, skill, tool, sides:20,
+    mode:raw.length === 1 ? "normal" : disadvantage ? "dis" : "adv",
+    attribute, proficiency, bonus,
     mod,
     total: natural + mod,
     dc,
@@ -179,6 +179,7 @@ register("roll", "hero", (s, p) => {
         raw: Array.from({ length: integer(p.count, 1, 50) }, () =>
           dice(integer(p.sides, 2, 1000)),
         ),
+        sides: p.sides,
         mod: 0,
         dc: p.dc,
       }
@@ -218,6 +219,18 @@ function regionAt(s, n) {
       ? [{region, depth:mapAncestry(maps, boundary.map_id).length}] : [];
   }).sort((a,b) => (b.region.priority || 0) - (a.region.priority || 0) || b.depth - a.depth ||
     a.region.id.localeCompare(b.region.id))[0]?.region;
+}
+function refreshStayRegion(s) {
+  const stay = currentStay(s);
+  if (!stay) return;
+  if (stay.regionMode == null) stay.regionMode = stay.region ? "manual" : "auto";
+  if (stay.regionMode === "auto") {
+    if (s.company.location && stay.location !== s.company.location) {
+      stay.location = s.company.location;
+      stay.rentals = {};
+    }
+    stay.region = regionAt(s, (s.nodes || []).find((row) => row.id === stay.location))?.id || "";
+  }
 }
 function currentStay(s) {
   return foundation(s).stays.find((x) => !x.closed);
@@ -266,7 +279,7 @@ register("stay", "master", (s, p) => {
   s.engine.phase = "stay";
   s.engine.stays.push({
     ...p,
-    region,
+    region, regionMode:p.region ? "manual" : "auto",
     id: crypto.randomUUID(),
     start: s.company.day,
     spent: {},
@@ -287,7 +300,7 @@ register("editStay", "master", (s, p) => {
   if (region) byId(s.engine.regions, region);
   if (stay.location !== location.id) delete stay.rentals;
   const { startDay, ...settings } = p;
-  Object.assign(stay, settings, { region });
+  Object.assign(stay, settings, { region, regionMode:p.region ? "manual" : "auto" });
   s.company.location = location.id;
 });
 register("rest", "hero", (s, p) => spend(s, p.hero, p.hours, "Отдых"));

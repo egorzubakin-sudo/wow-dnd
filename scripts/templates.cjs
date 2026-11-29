@@ -25,6 +25,7 @@ for (const file of [
     );
   code = code.replace("/*BUNDLED_CONTENT*/ null", () => JSON.stringify({
     bookEquipment: JSON.parse(fs.readFileSync(path.join(root, "content/core/book-equipment.json"), "utf8")),
+    adventurePolish: JSON.parse(fs.readFileSync(path.join(root, "content/examples/adventure-polish.json"), "utf8")),
     tradeLoop: JSON.parse(fs.readFileSync(path.join(root, "content/examples/trade-loop.json"), "utf8")),
   }));
   vm.runInContext(code, context);

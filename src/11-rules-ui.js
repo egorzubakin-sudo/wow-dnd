@@ -325,7 +325,8 @@ function rollForm(stat = "", skill = "") {
   const hero = chosen(),
     p = profile(S, hero),
     rows = (o) => Object.keys(o).map((k) => [k, k]);
-  commandForm(
+  const commandKey = crypto.randomUUID();
+  form(
     "Проверка героя",
     pick("Навык", "skill", [["", "Без навыка"], ...rows(skills)], skill) +
       pick("Характеристика", "stat", [["", "По навыку"], ...opts(stats)], stat) +
@@ -347,12 +348,11 @@ function rollForm(stat = "", skill = "") {
       ) +
       input("Сложность", "dc", "number", 10) +
       input("Произвольный бросок (например 2d6)", "custom"),
-    "roll",
-    () => {
+    async () => {
       const d = val("custom").trim(),
         m = /^(\d+)d(\d+)$/i.exec(d);
       requireThat(!d || m, "Формат NdM");
-      return {
+      await execute("roll",{
         hero,
         dc: num("dc"),
         stat: val("stat") || skills[val("skill")] || "str",
@@ -361,7 +361,8 @@ function rollForm(stat = "", skill = "") {
         mode: val("mode"),
         count: m && +m[1],
         sides: m && +m[2],
-      };
+      },commandKey);
+      openModal("Проверка героя",rollCard(S.engine.rolls.find((row) => row.hero === hero),true));
     },
     "Бросить",
   );
@@ -380,7 +381,7 @@ function stayForm(edit = null) {
         "Регион",
         "reg",
         [["", "Определить по карте"], ...pairs(S.engine.regions)],
-        edit?.region || "",
+        edit?.regionMode === "auto" ? "" : edit?.region || "",
       ) +
       (edit
         ? ""

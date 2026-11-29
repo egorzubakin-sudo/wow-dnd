@@ -1,9 +1,13 @@
 {
   "quests": [
     {
-      "id": "quest.crossroads.notice",
-      "title": "Дорожное объявление",
-      "location": "crossroads",
+      "id": "demo.ford.watch",
+      "title": "Пропавший дозор",
+      "desc": "У брода заметили сигнальный огонь. Разберитесь, кто его зажёг.",
+      "location": "demo.ford.place",
+      "allow_proposal": true,
+      "recipient": "company",
+      "repeat": "once",
       "source": {
         "origin": "demo"
       }

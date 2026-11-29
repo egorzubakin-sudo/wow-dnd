@@ -352,6 +352,7 @@ function finishOutput(s, j) {
   const r = j.recipe;
   if (r.experiment) {
     const check = ability(profile(s, j.hero), {
+      stat: r.experiment.stat || craftChecks[r.profession_id],
       skill: r.experiment.skill,
       tool: r.experiment.tool,
       dc: r.experiment.dc,

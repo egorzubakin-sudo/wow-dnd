@@ -532,26 +532,30 @@ function questMainActions(q) {
   if (q.type === "delivery")
     return deliveryQuote(S, actor, chosen(), q).reasons.length ? "" :
       visualAction("Доставить товары", "confirmDelivery(" + id + ")", "primary");
-  if (q.type === "local") {
+  let action = "";
+  if (q.type === "local" || q.allow_proposal || S.engine.solutions.some((row) => row.quest_id === q.id && !row.archived)) {
     const hero = chosen();
-    return hero && owned(actor, hero) && questAvailable(S, q, hero)
-      ? visualAction("Выбрать решение", "localBoard(" + id + ")", "primary")
-      : "";
+    if (hero && owned(actor, hero)) {
+      if (questAvailable(S,q,hero)) action = visualAction("Выбрать решение", "localBoard(" + id + ")", "primary");
+      else if (pendingErrands(S,hero).some((row) => row.quest === q.id) ||
+          S.engine.completions.some((row) => row.hero === hero && row.quest === q.id))
+        action = visualAction("Итог задания","localBoard(" + id + ")");
+    }
   }
-  if (player) return "";
+  if (player || q.type === "local" || action) return action;
   if (q.status === "available")
-    return visualAction(
+    return action + visualAction(
       "Принять",
       "closeModal();questStatus(" + id + ",'active')",
       "primary",
     );
   if (q.status === "active")
-    return visualAction(
+    return action + visualAction(
       "Завершить",
       "rewardDialog(" + id + ",true)",
       "primary",
     );
-  return "";
+  return action;
 }
 function questMenu(q) {
   if (player) return "";
@@ -564,6 +568,7 @@ function questMenu(q) {
         ? "errandEditor(S.contracts.find(q=>q.id===" + id + "))"
         : q.type === "delivery" ? "editDelivery(" + id + ")" : "editContract(" + id + ")",
     ) +
+      (q.type !== "delivery" && q.type !== "local" ? visualAction("Настроить варианты", "errandEditor(S.contracts.find(q=>q.id===" + id + "))") : "") +
       visualAction("Выбрать иконку", "pickQuestIcon(" + id + ")") +
       (q.type !== "local" && q.type !== "delivery" && q.status !== "done" && !q.rewardReceipt
         ? visualAction("Настроить награды", "rewardDialog(" + id + ",false)")

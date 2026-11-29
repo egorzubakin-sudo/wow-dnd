@@ -41,8 +41,10 @@ function applyCommand(source, actor, name, payload, key) {
     "Операция уже применена",
   );
   const next = structuredClone(source);
+  refreshStayRegion(next);
   if (payload.companion) applyCompanionContext(next, actor, name, payload);
   cmd.run(next, payload, actor);
+  refreshStayRegion(next);
   let event = name,
     recipient = payload.hero;
   if (name === "quest" || name === "resolveCompanionRequest" && next.engine.companionRequests?.find((row) =>
@@ -51,7 +53,7 @@ function applyCommand(source, actor, name, payload, key) {
     event = next.engine.completions.length > (source.engine.completions || []).length && resolution?.success ? "quest" : "";
     recipient = resolution?.hero;
   }
-  if (name === "gather" && !currentStay(next).history.at(-1)?.item_id)
+  if (name === "gather" && !gatheredResources(currentStay(next).history.at(-1)).length)
     event = "";
   if (name === "work" || name === "staffWork") {
     const project = byId(next.engine.projects, payload.project);
@@ -240,14 +242,14 @@ function ability(p, { stat, skill, tool, mode, dc }, die = dice) {
     raw.push(die(20));
     natural = (advantage ? Math.max : Math.min)(...raw);
   }
-  const mod =
-    Math.floor((p.stats[stat] - 10) / 2) +
-    bv(p) * Math.max(trained, toolPro ? 1 : 0) +
-    p.bonus;
+  const attribute = Math.floor((p.stats[stat] - 10) / 2);
+  const proficiency = bv(p) * Math.max(trained, toolPro ? 1 : 0);
+  const bonus = p.bonus || 0, mod = attribute + proficiency + bonus;
   return {
     source: { book: "phb2024", printed_page: 14 },
-    natural,
-    raw,
+    natural, raw, stat, skill, tool, sides:20,
+    mode:raw.length === 1 ? "normal" : disadvantage ? "dis" : "adv",
+    attribute, proficiency, bonus,
     mod,
     total: natural + mod,
     dc,
@@ -342,6 +344,7 @@ register("roll", "hero", (s, p) => {
         raw: Array.from({ length: integer(p.count, 1, 50) }, () =>
           dice(integer(p.sides, 2, 1000)),
         ),
+        sides: p.sides,
         mod: 0,
         dc: p.dc,
       }
@@ -381,6 +384,18 @@ function regionAt(s, n) {
       ? [{region, depth:mapAncestry(maps, boundary.map_id).length}] : [];
   }).sort((a,b) => (b.region.priority || 0) - (a.region.priority || 0) || b.depth - a.depth ||
     a.region.id.localeCompare(b.region.id))[0]?.region;
+}
+function refreshStayRegion(s) {
+  const stay = currentStay(s);
+  if (!stay) return;
+  if (stay.regionMode == null) stay.regionMode = stay.region ? "manual" : "auto";
+  if (stay.regionMode === "auto") {
+    if (s.company.location && stay.location !== s.company.location) {
+      stay.location = s.company.location;
+      stay.rentals = {};
+    }
+    stay.region = regionAt(s, (s.nodes || []).find((row) => row.id === stay.location))?.id || "";
+  }
 }
 function currentStay(s) {
   return foundation(s).stays.find((x) => !x.closed);
@@ -429,7 +444,7 @@ register("stay", "master", (s, p) => {
   s.engine.phase = "stay";
   s.engine.stays.push({
     ...p,
-    region,
+    region, regionMode:p.region ? "manual" : "auto",
     id: crypto.randomUUID(),
     start: s.company.day,
     spent: {},
@@ -450,7 +465,7 @@ register("editStay", "master", (s, p) => {
   if (region) byId(s.engine.regions, region);
   if (stay.location !== location.id) delete stay.rentals;
   const { startDay, ...settings } = p;
-  Object.assign(stay, settings, { region });
+  Object.assign(stay, settings, { region, regionMode:p.region ? "manual" : "auto" });
   s.company.location = location.id;
 });
 register("rest", "hero", (s, p) => spend(s, p.hero, p.hours, "Отдых"));
@@ -2393,35 +2408,68 @@ register("gold", "master", (s, p) => {
   h.wallet += p.amount;
   s.company.gold -= p.amount;
 });
+const gatherChecks = {
+  mining:{stat:"str",skill:"Атлетика"}, herbalism:{stat:"wis",skill:"Выживание"},
+  fishing:{stat:"dex",skill:"Выживание"}, hunt:{stat:"dex",skill:"Выживание"},
+  skinning:{stat:"dex",skill:"Выживание"}, archaeology:{stat:"int",skill:"История"},
+};
+const craftChecks = {
+  smithing:"str", leather:"dex", tailor:"dex", jewelry:"dex", engineering:"int",
+  alchemy:"int", enchanting:"int", inscription:"int", cooking:"wis",
+};
+const harvestRanges = [[1,2,0],[4,6,0],[6,8,1],[8,12,2]];
+function gatheredResources(entry) {
+  return entry?.loot || (entry?.item_id ? [{item_id:entry.item_id,qty:entry.qty}] : []);
+}
+function weightedLoot(rows, die) {
+  let weight = die(rows.reduce((sum,row) => sum+row.weight,0));
+  return rows.find((row) => (weight -= row.weight) <= 0);
+}
+function bulkGather(rows, rule, check, dc, die, items = []) {
+  const margin = check.total-dc;
+  const tier = check.natural === 20 ? 3 : margin >= 5 ? 2 : check.success ? 1 : 0;
+  const [min,max,extra] = harvestRanges[tier];
+  const regular = rows.filter((row) => row.min_margin <= 0 && (tier > 0 || row.min_margin === 0 || margin >= row.min_margin));
+  const unique = new Set(items.filter((row) => row.stackable === false).map((row) => row.id));
+  const rare = tier < 2 ? [] : rows.filter((row) => row.min_margin > 0 &&
+    row.min_margin <= (tier === 3 ? Math.max(margin,5) : margin) && (row.rare_chance == null || die(100) <= row.rare_chance));
+  const harvest = new Map(), used = new Set();
+  function pickUnits(pool, units, rare) {
+    for (let i=0; i<units; i++) {
+      const available = pool.filter((row) => (row.stock == null || row.stock > 0) &&
+        (!unique.has(row.item_id) || !used.has(row.item_id)));
+      if (!available.length) break;
+      const fresh = available.filter((row) => !used.has(row.item_id));
+      const row = weightedLoot(fresh.length ? fresh : available,die);
+      const item = harvest.get(row.item_id) || {item_id:row.item_id,qty:0,rare};
+      item.qty++;
+      harvest.set(row.item_id,item);
+      used.add(row.item_id);
+      if (row.stock != null) row.stock--;
+    }
+  }
+  if (tier > 0 || !rule.no_failure_loot) pickUnits(regular,min + die(max-min+1)-1,false);
+  pickUnits(rare,extra,true);
+  return [...harvest.values()];
+}
 function gatheringDetails(s, p) {
   const h = profile(s, p.hero),
     t = currentStay(s),
     e = economy(s),
     id = p.profession;
-  requireThat(
-    t && eligibleProfession(s, h, id),
-    "Нужна стоянка и подходящие владения",
-  );
-  const rows = e.loot.filter(
-    (r) =>
-      r.region_id === t.region &&
-      r.profession_id === id &&
-      (r.stock == null || r.stock > 0),
-  );
-  requireThat(rows.length, "В регионе нет доступного ресурса");
-  const rule = rows[0],
-    prof = byId(e.professions, id),
-    region = byId(e.regions, t.region);
-  if (rule.required_tool_id)
-    requireThat(
-      s.company.inventory.some(
-        (x) =>
-          x.item_id === rule.required_tool_id &&
-          x.owner === "member:" + p.hero &&
-          x.qty > 0,
-      ),
-      "Нужно оборудование",
-    );
+  requireThat(t && s.engine.phase === "stay", "Нужна активная стоянка");
+  requireThat(t.region, "Регион стоянки не определён");
+  requireThat(learnedProfession(h,id), "Профессия не изучена");
+  requireThat(eligibleProfession(s,h,id), "Нужны подходящие владения");
+  const table = e.loot.filter((row) => row.region_id === t.region && row.profession_id === id &&
+    (!row.hidden && !row.archived));
+  requireThat(table.length, "В регионе нет таблицы добычи этой профессии");
+  const prof = byId(e.professions,id), region = byId(e.regions,t.region);
+  const supported = table.filter((row) => !row.required_tool_id || s.company.inventory.some((item) =>
+    item.item_id === row.required_tool_id && item.owner === "member:"+p.hero && item.qty > 0 && !item.hidden));
+  requireThat(supported.length, "Нужно оборудование");
+  const rule = supported[0], rows = supported.filter((row) => row.stock == null || row.stock > 0);
+  requireThat(rows.length, "Запасы ресурсов исчерпаны");
   const count = t.history.filter(
     (x) => x.hero === p.hero && x.activity === id,
   ).length;
@@ -2460,11 +2508,12 @@ function gatheringDetails(s, p) {
   const heroProfile = {
     ...h,
     bonus:
-      h.bonus +
+      (h.bonus || 0) +
       effects.reduce((total, effect) => total + (effect.bonus || 0), 0),
   };
   const modifiers = {
-    skill: rule.skill || (id === "archaeology" ? "История" : "Выживание"),
+    ...(gatherChecks[id] || { skill:rule.skill || "Выживание" }),
+    ...(rule.check_stat ? { stat:rule.check_stat, skill:rule.skill || gatherChecks[id]?.skill } : {}),
     tool: prof.tools?.find((tool) => h.tools.includes(tool)),
     dc,
     mode: effects.some((effect) => effect.advantage) ? "adv" : "normal",
@@ -2482,6 +2531,10 @@ function gatheringDetails(s, p) {
     modifiers,
     heroProfile,
   };
+}
+function supportedFlatRows(e,t,id) {
+  return !e.loot.some((row) => row.region_id === t.region && row.profession_id === id &&
+    !row.hidden && !row.archived && (row.min_quantity !== 1 || row.max_quantity !== 1));
 }
 function gather(s, p, die = dice) {
   const id = p.profession;
@@ -2507,6 +2560,14 @@ function gather(s, p, die = dice) {
     label: prof.name,
     showDC: t.showDC !== false,
   });
+  const bulk = rule.gathering_profile === "bulk" || !rule.gathering_profile &&
+    ["mining","herbalism"].includes(id) && supportedFlatRows(e,t,id);
+  if (bulk && !["archaeology","skinning","fishing"].includes(id)) {
+    const loot = bulkGather(rows,rule,check,dc,die,e.items);
+    for (const row of loot) deposit(s,row.item_id,"member:"+p.hero,row.qty);
+    Object.assign(t.history.at(-1),{loot,...(!loot.length && rule.fail_text ? {result:rule.fail_text} : {})});
+    return;
+  }
   if (
     id === "archaeology" ||
     (id === "fishing" && check.natural === 20 && rule.treasure_id)
@@ -2761,6 +2822,8 @@ register("demo", "master", (s) => {
   e.demo = true;
 });
 
+const conditionCatalogs = [["profession","professions"],["item","items"],["recipe","recipes"],
+  ["faction","factions"],["npc","people"],["achievement","achievements"],["quest","contracts"],["option","solutions"]];
 function meetsConditions(s, hero, c = {}) {
   const h = profile(s, hero),
     m = heroOf(s, hero),
@@ -2781,7 +2844,7 @@ function meetsConditions(s, hero, c = {}) {
   if (
     c.item &&
     !s.company.inventory.some(
-      (i) => i.owner === "member:" + hero && i.item_id === c.item && i.qty > 0,
+      (i) => i.owner === "member:" + hero && i.item_id === c.item && i.qty > 0 && !i.hidden,
     )
   )
     return false;
@@ -2801,10 +2864,11 @@ function meetsConditions(s, hero, c = {}) {
       ))
   )
     return false;
+  if (c.phase && c.phase !== s.engine.phase) return false;
   if (
     c.quest &&
-    !e.completions.some((r) => r.hero === hero && r.quest === c.quest && r.success !== false) &&
-    !s.contracts.some((r) => r.id === c.quest && r.status === "done")
+    !e.completions.some((r) => r.hero === hero && r.quest === c.quest && r.success !== false && (!c.option || r.option === c.option)) &&
+    (c.option || !s.contracts.some((r) => r.id === c.quest && r.status === "done"))
   )
     return false;
   return true;
@@ -2820,22 +2884,23 @@ function questAvailable(s, q, hero) {
     t = currentStay(s),
     c = q.conditions || {};
   if (
-    !t ||
+    q.type === "delivery" || q.type === "local" && !t ||
+    q.hero_id && q.hero_id !== hero || q.phase && q.phase !== s.engine.phase ||
     ["locked", "done", "failed", "cancelled", "paused", "draft"].includes(q.status) ||
     q.archived ||
     q.conditionsUnavailable ||
     q.hidden ||
-    (q.region_id && q.region_id !== t.region) ||
-    (q.location && q.location !== t.location)
+    (q.region_id && q.region_id !== (t?.region || regionAt(s,(s.nodes || []).find((n) => n.id === s.company.location))?.id)) ||
+    (q.location && q.location !== (t?.location || s.company.location))
   )
     return false;
-  if (!meetsConditions(s, hero, c) || pendingErrands(s, hero).some((row) => row.quest === q.id)) return false;
+  if (!meetsConditions(s, hero, c) || pendingErrands(s, q.recipient === "company" ? null : hero).some((row) => row.quest === q.id)) return false;
   return !e.completions.some(
     (r) =>
-      r.hero === hero &&
+      (r.hero === hero || q.recipient === "company" && r.success !== false) &&
       r.quest === q.id &&
       (q.repeat === "stay"
-        ? r.stay === t.id
+        ? r.stay === t?.id
         : q.repeat === "day"
           ? r.day === s.company.day
           : q.period
@@ -2913,8 +2978,9 @@ function pendingErrands(s, hero) {
   return (s.engine.companionRequests || []).filter((row) =>
     row.kind === "errand" && row.status === "pending" && (!hero || row.hero === hero));
 }
-function errandCost(s, q, hero) {
-  const cost = { hours: q.hours ?? 1, gold: q.cost_gold || 0, item: q.cost_item_id, qty: q.cost_quantity || 0 };
+function errandCost(s, q, hero, option = {}) {
+  const policy = {...q,...Object.fromEntries(Object.entries(option).filter(([,value]) => value != null))};
+  const cost = { hours: policy.hours ?? (q.type === "local" ? 1 : 0), gold: policy.cost_gold || 0, item: policy.cost_item_id, qty: policy.cost_quantity || 0 };
   const reasons = [];
   if (remaining(s, hero) < cost.hours) reasons.push("Недостаточно времени");
   if (profile(s, hero).wallet < cost.gold) reasons.push("Недостаточно золота");
@@ -2933,6 +2999,8 @@ const errandRewardTargets = {
 };
 function validateErrandReward(s, reward) {
   requireThat(["success", "failure"].includes(reward.when), "Укажите исход для награды");
+  if (reward.hero_id) heroOf(s,reward.hero_id);
+  if (reward.recipient === "company") requireThat(!["recipe","contact"].includes(reward.type), "Для этой награды нужен герой");
   if (reward.type === "gold") integer(reward.amount, 0);
   else {
     requireThat(Object.hasOwn(errandRewardTargets, reward.type), "Неизвестная награда");
@@ -2944,15 +3012,15 @@ function validateErrandReward(s, reward) {
 }
 register("errand", "master", (s, p) => {
   const e = adventure(s), id = p.id || crypto.randomUUID();
-  requireThat(p.title?.trim() && p.options?.length, "Нужны название и варианты");
+  requireThat(p.title?.trim() && Array.isArray(p.options), "Нужны название и варианты");
   const prior = s.contracts.find((row) => row.id === id);
-  requireThat(!prior || prior.type === "local", "ID занят контрактом");
+  requireThat(prior?.type !== "delivery" && p.type !== "delivery", "Поставки настраиваются отдельно");
   const q = {
-    id, title: p.title.trim(), type: "local", desc: p.desc, region_id: p.region_id,
+    id, title: p.title.trim(), type: prior ? prior.type : p.type || "local", desc: p.desc, region_id: p.region_id,
     hours: integer(p.hours, 0), repeat: p.repeat, period: p.period || 0,
     conditions: p.conditions || {}, status: p.status ?? prior?.status ?? "available",
   };
-  for (const key of ["location", "giver", "faction", "hidden", "cost_gold", "cost_item_id", "cost_quantity"])
+  for (const key of ["location", "giver", "faction", "hidden", "cost_gold", "cost_item_id", "cost_quantity", "allow_proposal", "recipient", "hero_id", "phase"])
     if (Object.hasOwn(p, key)) q[key] = p[key];
   for (const [key, rows] of [["location",s.nodes],["giver",s.portal.people],["faction",s.factions],
     ["region_id",e.regions],["cost_item_id",e.items]])
@@ -2967,13 +3035,21 @@ register("errand", "master", (s, p) => {
     const mode = errandMode(o);
     requireThat(o.name?.trim() && Object.hasOwn(errandModes, mode), "Проверьте вариант");
     if (mode === "check") {
-      requireThat(Object.hasOwn(skills, o.skill), "Выберите навык");
+      requireThat(o.skill ? Object.hasOwn(skills, o.skill) : Object.hasOwn(stats,o.stat) || craftChecks[o.profession_id], "Выберите навык");
       integer(o.dc, 0, 100);
+    }
+    requireThat(!o.roll_mode || ["normal","adv","dis"].includes(o.roll_mode), "Неизвестный режим броска");
+    if (o.hours != null) integer(o.hours,0);
+    if (o.cost_gold != null) integer(o.cost_gold,0);
+    if (o.cost_item_id) {
+      byId(e.items,o.cost_item_id);
+      integer(o.cost_quantity,1);
     }
     const existing = o.id && e.solutions.find((row) => row.id === o.id && row.quest_id === id);
     const key = existing?.id || crypto.randomUUID();
     const fields = {name:o.name.trim(), skill:o.skill, stat:o.stat, tool:o.tool, dc:o.dc,
-      success:o.success, failure:o.failure, secret:!!o.secret};
+      success:o.success, failure:o.failure, secret:!!o.secret,
+      ...Object.fromEntries(["description","profession_id","roll_mode","conditions","hours","cost_gold","cost_item_id","cost_quantity","outcome","hidden"].filter((k) => Object.hasOwn(o,k)).map((k) => [k,o[k]]))};
     const { rewards, gold } = o;
     if (existing) Object.assign(existing, fields, {mode});
     else e.solutions.push({ ...fields, mode, id:key, quest_id:id });
@@ -2994,12 +3070,15 @@ register("errand", "master", (s, p) => {
   }
 });
 function finishErrand(s, entry, success, result, rewards) {
-  for (const reward of rewards)
-    if (reward.when === (success ? "success" : "failure")) grant(s, reward, entry.hero);
+  const granted = rewards.filter((row) => row.when === (success ? "success" : "failure"));
+  for (const reward of granted)
+    grant(s, reward, reward.recipient === "company" ? "" : reward.hero_id || entry.hero);
+  const quest = byId(s.contracts,entry.quest);
+  if (success && quest.recipient === "company" && (!quest.repeat || quest.repeat === "once")) quest.status = "done";
   const text = result || (success ? "Поручение выполнено" : "Поручение не удалось");
   adventure(s).completions.push({
     hero:entry.hero, quest:entry.quest, option:entry.option, stay:entry.stay, day:entry.day,
-    year:entry.year, success, result:text,
+    year:entry.year, success, result:text, rewards:granted,
   });
   (s.journal ??= []).unshift({
     id: crypto.randomUUID(), kind: "contract", title: entry.title, text, hidden: true,
@@ -3017,10 +3096,14 @@ function resolveErrandRequest(s, request, p) {
   delete request.resolution;
 }
 register("quest", "hero", (s, p) => {
-  const e = adventure(s), q = byId(s.contracts, p.quest), o = byId(e.solutions, p.option);
-  requireThat(q.type === "local" && q.id === o.quest_id && !o.hidden && !o.archived &&
-    s.engine.phase === "stay" && questAvailable(s, q, p.hero), "Поручение недоступно");
-  const cost = errandCost(s, q, p.hero);
+  const e = adventure(s), q = byId(s.contracts,p.quest);
+  const proposed = !p.option && q.allow_proposal && typeof p.message === "string" && p.message.trim() && p.message.length <= 4000;
+  const o = proposed ? {quest_id:q.id,name:p.message.trim(),mode:"master",hours:0,cost_gold:0,cost_item_id:""} : byId(e.solutions,p.option);
+  requireThat(q.type !== "delivery" && q.id === o.quest_id && !o.hidden && !o.archived && !o.conditionsUnavailable &&
+    (q.type !== "local" || s.engine.phase === "stay") && questAvailable(s, q, p.hero) && meetsConditions(s,p.hero,o.conditions), "Поручение недоступно");
+  const cost = errandCost(s, q, p.hero, o);
+  integer(cost.hours,0);
+  integer(cost.gold,0);
   requireThat(!cost.reasons.length, cost.reasons.join(" · "));
   if (cost.hours) spend(s, p.hero, cost.hours, q.title);
   if (cost.gold) {
@@ -3028,8 +3111,13 @@ register("quest", "hero", (s, p) => {
     purse.wallet = tradeMoney(purse.wallet - cost.gold);
   }
   if (cost.item) take(s, cost.item, "member:" + p.hero, cost.qty, (row) => !row.hidden);
-  const entry = { hero:p.hero, quest:q.id, option:o.id, stay:currentStay(s).id, day:s.company.day, year:s.company.year, title:q.title };
-  const rewards = e.rewards.filter((row) => row.solution_id === o.id);
+  const entry = { hero:p.hero, quest:q.id, option:o.id, stay:currentStay(s)?.id, day:s.company.day, year:s.company.year, title:q.title };
+  const defaults = (q.rewards || []).filter((row) => ["gold","item","rep","recipe","contact","discover","achievement"].includes(row.type) &&
+    (row.type !== "item" || row.item_id))
+    .map((row) => ({...row,when:row.when || "success",quantity:row.quantity || row.qty,
+      recipient:row.recipient || (["gold","item"].includes(row.type) ? q.recipient : undefined),
+      secret:!q.rewardRevealed && (row.secret || q.rewardHidden)}));
+  const rewards = [...defaults,...e.rewards.filter((row) => o.id && row.solution_id === o.id)];
   const mode = errandMode(o);
   if (mode === "master") {
     (e.companionRequests ??= []).unshift({
@@ -3038,10 +3126,10 @@ register("quest", "hero", (s, p) => {
     });
     return;
   }
-  let success = true;
+  let success = o.outcome !== "failure";
   if (mode === "check") {
-    const roll = ability(profile(s, p.hero), { skill:o.skill, tool:o.tool, stat:o.stat, dc:o.dc, mode:"normal" });
-    e.rolls.unshift({ ...roll, hero:p.hero, label:q.title, showDC:!o.secret && currentStay(s).showDC !== false });
+    const roll = ability(profile(s, p.hero), { skill:o.skill, tool:o.tool, stat:o.stat || craftChecks[o.profession_id], dc:o.dc, mode:o.roll_mode });
+    e.rolls.unshift({ ...roll, hero:p.hero, label:q.title, showDC:!o.secret && currentStay(s)?.showDC !== false });
     success = roll.success;
   }
   finishErrand(s, entry, success, success ? o.success : o.failure, rewards);
@@ -3169,7 +3257,7 @@ const tables = {
   ],
   quests: [
     "Контракты и задания", "contracts",
-    "id title desc? objectives? giver:@people? faction:@factions? location:@nodes? reward? rewards:json? hidden:bool?",
+    "id title desc? objectives? allow_proposal:bool? recipient? hero_id? hours:int? cost_gold:int? cost_item_id:@items? cost_quantity:pos? region_id:@regions? phase? repeat? period:pos? conditions:json? giver:@people? faction:@factions? location:@nodes? reward? rewards:json? hidden:bool?",
   ],
   deliveries: [
     "Торговые контракты", "contracts",
@@ -3183,24 +3271,24 @@ const tables = {
   loot: [
     "Региональная добыча",
     "engine.loot",
-    "id region_id:@regions profession_id:@professions item_id:@items weight:pos min_quantity:pos max_quantity:pos min_margin:signed hours:pos? dc:int? stock:int? attempts:pos? skill? fail_text? rare_chance:int? required_tool_id:@items? origin? treasure_id:@items?",
+    "id region_id:@regions profession_id:@professions item_id:@items weight:pos min_quantity:pos max_quantity:pos min_margin:signed gathering_profile? check_stat? no_failure_loot:bool? hours:pos? dc:int? stock:int? attempts:pos? skill? fail_text? rare_chance:int? required_tool_id:@items? origin? treasure_id:@items?",
   ],
   hunting: ["Охотничьи таблицы", "engine.loot", ""],
   fishing: ["Рыболовные таблицы", "engine.loot", ""],
   errands: [
     "Местные поручения",
     "contracts",
-    "id title desc? hours:int cost_gold:int? cost_item_id:@items? cost_quantity:pos? region_id:@regions? location:@nodes? giver:@people? faction:@factions? conditions:json? repeat? image? period:pos? hidden:bool?",
+    "id title desc? allow_proposal:bool? recipient? hero_id? hours:int cost_gold:int? cost_item_id:@items? cost_quantity:pos? region_id:@regions? location:@nodes? giver:@people? faction:@factions? conditions:json? repeat? image? period:pos? hidden:bool?",
   ],
   solutions: [
     "Решения поручений",
     "engine.solutions",
-    "id quest_id:@errands name mode? skill? dc:int? stat? tool? success? failure? encounter:bool? secret:bool?",
+    "id quest_id:@contracts name description? mode? skill? dc:int? stat? tool? profession_id:@professions? roll_mode? conditions:json? hours:int? cost_gold:int? cost_item_id:@items? cost_quantity:pos? outcome? success? failure? encounter:bool? secret:bool? hidden:bool?",
   ],
   rewards: [
     "Структурированные награды",
     "engine.rewards",
-    "id solution_id:@solutions type when amount:signed? item_id:@items? quantity:pos? secret:bool? faction:@factions? npc:@people? node:@nodes? achievement:@achievements? recipe_id:@recipes?",
+    "id solution_id:@solutions type when recipient? hero_id? amount:signed? item_id:@items? quantity:pos? secret:bool? faction:@factions? npc:@people? node:@nodes? achievement:@achievements? recipe_id:@recipes?",
   ],
   achievements: [
     "Достижения",
@@ -3253,6 +3341,7 @@ function subset(k, r) {
   return true;
 }
 function records(s, k) {
+  if (k === "contracts") return s.contracts || [];
   if (k === "news")
     return [
       ...arr(s, k).map((x) => ({ ...x, kind: "news" })),
@@ -3486,13 +3575,19 @@ function rowFrom(k, row, categories = []) {
     );
     out.events ??= Array(6).fill("Событие маршрута");
   }
-  if (["loot", "fishing", "hunting"].includes(k))
+  if (["loot", "fishing", "hunting", "archaeology"].includes(k)) {
     requireThat(
       out.min_quantity <= out.max_quantity && subset(k, out),
       "Проверьте количество и профессию",
     );
-  if (k === "errands") {
+    requireThat(!out.gathering_profile || ["bulk","single"].includes(out.gathering_profile), "Неизвестный профиль добычи");
+    requireThat(!out.check_stat || Object.hasOwn(stats,out.check_stat), "Неизвестная характеристика добычи");
+    if (out.rare_chance != null) integer(out.rare_chance,0,100);
+  }
+  if (k === "quests" || k === "errands") requireThat(!out.recipient || ["hero","company"].includes(out.recipient), "Неизвестный получатель");
+  if (k === "quests" || k === "errands")
     requireThat(!!out.cost_item_id === !!out.cost_quantity, "Укажите предмет и количество для расхода");
+  if (k === "errands") {
     out.type = "local";
     out.status = "available";
   }
@@ -3500,17 +3595,23 @@ function rowFrom(k, row, categories = []) {
     const mode = errandMode(out);
     requireThat(Object.hasOwn(errandModes, mode), "Неизвестный способ решения поручения");
     if (mode === "check") {
-      requireThat(Object.hasOwn(skills, out.skill), "Неизвестный навык");
+      requireThat(out.skill ? Object.hasOwn(skills, out.skill) :
+        Object.hasOwn(stats,out.stat) || craftChecks[out.profession_id], "Выберите навык, характеристику или профессию");
       integer(out.dc, 0, 100);
     }
+    requireThat(!out.roll_mode || ["normal","adv","dis"].includes(out.roll_mode), "Неизвестный режим броска");
+    requireThat(!out.outcome || ["success","failure"].includes(out.outcome), "Неизвестный исход");
+    requireThat(!out.cost_item_id || out.cost_quantity > 0, "Укажите количество расходуемого предмета");
   }
   if (k === "rewards") {
     requireThat(
-      ["gold", "rep", "item", "contact", "discover", "achievement"].includes(
+      ["gold", "rep", "item", "contact", "discover", "achievement", "recipe"].includes(
         out.type,
       ) && ["success", "failure"].includes(out.when),
       "Тип или условие награды",
     );
+    requireThat(!out.recipient || ["hero","company"].includes(out.recipient), "Неизвестный получатель награды");
+    requireThat(out.recipient !== "company" || !["recipe","contact"].includes(out.type), "Для этой награды нужен герой");
     const req = {
       gold: ["amount"],
       rep: ["amount", "faction"],
@@ -3681,6 +3782,7 @@ function planImport(s, pack, mode, options = {}) {
       return [key, new Set(rows.map((row) => row.id))];
     }),
   );
+  ids.contracts = new Set(next.contracts.map((row) => row.id));
   for (const k of validationKeys) {
     for (const r of records(next, k)) {
       if (k === "achievements" && r.unique)
@@ -3721,20 +3823,24 @@ function planImport(s, pack, mode, options = {}) {
     for (const p of h.professions || [])
       reference(p, ids.professions, "Профессии героя " + id);
   }
+  function checkConditions(row) {
+    for (const [key, table] of conditionCatalogs)
+      reference(row.conditions?.[key], ids[table], row.title || row.name);
+    if (row.conditions?.option)
+      check(() => requireThat(next.engine.solutions.some((option) =>
+        option.id === row.conditions.option && option.quest_id === row.conditions.quest),
+        "Вариант не принадлежит указанному заданию"), row.title || row.name);
+  }
   for (const q of next.contracts) {
     reference(q.location, ids.nodes, q.title);
     reference(q.faction, ids.factions, q.title);
     reference(q.giver, ids.people, q.title);
-    const c = q.conditions || {};
-    for (const [key, table] of [
-      ["profession", "professions"],
-      ["item", "items"],
-      ["recipe", "recipes"],
-      ["faction", "factions"],
-      ["npc", "people"],
-      ["achievement", "achievements"],
-    ])
-      reference(c[key], ids[table], q.title);
+    checkConditions(q);
+  }
+  for (const row of next.engine.solutions) {
+    const q = next.contracts.find((q) => q.id === row.quest_id);
+    if (q?.type === "delivery") check(() => { throw Error("Поставки настраиваются отдельно"); },row.name);
+    checkConditions(row);
   }
   for (const r of next.engine.recipes)
     for (const id of r.locations || []) reference(id, ids.nodes, r.name);
@@ -3751,7 +3857,7 @@ function planImport(s, pack, mode, options = {}) {
   for (const entry of next.engine.contentPackages || []) {
     const label = "Запись пакета " + entry.id;
     for (const row of entry.records) {
-      if (!Object.hasOwn(ids, row.table)) {
+      if (!Object.hasOwn(tables, row.table)) {
         check(() => { throw Error("Неизвестный справочник " + row.table); }, label);
         continue;
       }
@@ -4126,6 +4232,7 @@ function finishOutput(s, j) {
   const r = j.recipe;
   if (r.experiment) {
     const check = ability(profile(s, j.hero), {
+      stat: r.experiment.stat || craftChecks[r.profession_id],
       skill: r.experiment.skill,
       tool: r.experiment.tool,
       dc: r.experiment.dc,
@@ -4644,6 +4751,7 @@ function contentMetadata(pack) {
   return Object.fromEntries(["format", "schemaVersion", "id", "name", "description", "version", "author", "sources", "dependencies"].map((key) => [key, pack[key]]));
 }
 function catalogIdentity(table, id) {
+  if (table === "contracts") return "contracts / " + id;
   requireThat(Object.hasOwn(tables, table), "Неизвестный справочник " + table);
   return tables[table][1] + " / " + id;
 }
@@ -4738,6 +4846,7 @@ function contentPlan(s, pack, options = {}) {
       if (!row || typeof row !== "object") continue;
       const fields = columns(table).filter((field) => field.type.startsWith("@"));
       const refs = fields.map((field) => [field.type.slice(1), row[field.name]]);
+      for (const [field,target] of conditionCatalogs) refs.push([target,row.conditions?.[field]]);
       for (const id of row.locations || []) refs.push(["nodes", id]);
       for (const id of row.craft_properties || []) refs.push(["craftProperties", id]);
       for (const line of Array.isArray(row.goods) ? row.goods : []) refs.push(["items", line.item_id]);
@@ -5073,6 +5182,7 @@ function validateBackup(raw) {
   for (const t of e.stays || []) {
     integer(t.hours, 1, 24);
     integer(t.days, 1, 3650);
+    requireThat(t.regionMode == null || ["auto","manual"].includes(t.regionMode), "Неизвестный режим определения региона");
     for (const v of Object.values(t.spent))
       requireThat(
         Number.isFinite(v) && v >= 0 && v <= t.hours * t.days,
@@ -5192,7 +5302,7 @@ function containsId(rows, id) {
 }
 const publicItem = "id name item_id owner qty desc icon iconId category quality value_gp unit profession_id stackable original base_item_id craft_slots magic_slots craft_properties trade_product fragmentOrigin";
 const publicRecipe = "id name profession_id item_id quantity hours rank gold basic service facility_rank tempo_class trade_product tools locations description acquisition equipment";
-const publicConditions = "race class level skill recipe profession item faction rep npc achievement quest";
+const publicConditions = "race class level skill recipe profession item faction rep npc achievement quest option phase";
 const publicEntry = "id title body category source location faction day year group rewardTitle points closed unique attitude promises";
 function recipePreview(row) {
   return { ...projectFields(row, publicRecipe),
@@ -5224,8 +5334,8 @@ function gameView(state, access) {
   const questIds = new Set(contracts.map((row) => row.id));
   const rewardVisible = (row) => !row.secret && (!row.item_id || visibleItem.has(row.item_id)) &&
     (!row.faction || factionIds.has(row.faction)) && (!row.recipe_id || recipeIds.has(row.recipe_id)) &&
-    (!row.hero || mine.has(row.hero)) && (!row.node || locations.has(row.node));
-  const rewardFields = "type amount item_id recipe_id qty quantity faction name category quality owner text";
+    (!row.hero || mine.has(row.hero)) && (!row.hero_id || mine.has(row.hero_id)) && (!row.node || locations.has(row.node));
+  const rewardFields = "type amount item_id recipe_id qty quantity faction name category quality owner text recipient";
   const ownProfile = (row) => ({
     ...projectFields(row, "race class level stats skills tools professions recipes professionsLimited bonus proficiency wallet trained failedRelics"),
     recipes: (row.recipes || []).filter((id) => recipeIds.has(id)),
@@ -5263,6 +5373,7 @@ function gameView(state, access) {
   const conditionRefs = {
     recipe:recipeIds, item:visibleItem, faction:factionIds, quest:questIds,
     npc:new Set(portal.people.map((row) => row.id)), achievement:new Set(portal.achievements.map((row) => row.id)),
+    option:new Set(publicRows(e.solutions).filter((row) => questIds.has(row.quest_id)).map((row) => row.id)),
   };
   function publicConditionState(row) {
     const conditions = projectFields(row.conditions, publicConditions);
@@ -5302,16 +5413,23 @@ function gameView(state, access) {
       wallets:(row.wallets || []).filter((entry) => mine.has(entry.hero)).map((entry) => projectFields(entry,"hero change")),
       time:(row.time || []).filter((entry) => mine.has(entry.hero)).map((entry) => projectFields(entry,"hero hours")),
     }));
+  const openRegions = publicRows(e.regions);
+  const regionIds = new Set(openRegions.map((row) => row.id));
   const activeStay = currentStay(state);
   const t = locations.has(activeStay?.location) ? activeStay : null;
   const stay = t ? {
-    ...projectFields(t, "id name location region days hours start services description limits showDC"),
+    ...projectFields(t, "id name location regionMode days hours start services description limits showDC"),
+    region: regionIds.has(t.region) ? t.region : "",
     spent: Object.fromEntries(Object.entries(t.spent || {}).filter(([id]) => mine.has(id))),
     serviceTiers: Object.fromEntries(Object.entries(t.serviceTiers || {}).filter(([id]) => productionServices.includes(id))),
     rentals: Object.fromEntries(Object.entries(t.rentals || {}).filter(([id,row]) =>
       productionServices.includes(id) && row.node_id === t.location).map(([id,row]) => [id,projectFields(row,"node_id tier")])),
     history: (t.history || []).filter((row) => mine.has(row.hero)).slice(-160)
-      .map((row) => projectFields(row, "hero hours activity item_id qty day result")),
+      .map((row) => ({...projectFields(row, "hero hours activity qty day result"),
+        ...(visibleItem.has(row.item_id) ? {item_id:row.item_id} : {}),
+        ...(row.loot ? {loot:row.loot.filter((line) => visibleItem.has(line.item_id))
+          .map((line) => projectFields(line,"item_id qty rare"))} : {}),
+      })),
     plans: (t.plans || []).filter((row) => mine.has(row.hero)).map((row) => projectFields(row, "id hero activity hours done")),
     carcasses: publicRows(t.carcasses).map((row) => projectFields(row, "id name kind used" + (t.showDC === false ? "" : " cr"))),
   } : null;
@@ -5333,8 +5451,6 @@ function gameView(state, access) {
     const route = routeIds.get(row.route_id);
     return !row.hidden && route && [route.a,route.b].every((id) => layeredPlaces.has(JSON.stringify([row.map_id,id])));
   });
-  const openRegions = publicRows(e.regions);
-  const regionIds = new Set(openRegions.map((row) => row.id));
   const boundaries = chart.regionBoundaries.filter((row) => !row.hidden && mapIds.has(row.map_id) && regionIds.has(row.region_id));
   const chartView = {engine:{...e,maps:openMaps,mapPlacements:places,regionBoundaries:boundaries,regions:openRegions}};
   const regionByNode = new Map(nodes.map((row) => [row.id,regionAt(chartView,row)?.id]).filter(([,id]) => regionIds.has(id)));
@@ -5357,12 +5473,14 @@ function gameView(state, access) {
     settings: { achievementBookInstalled: true },
     portal,
     contracts: contracts.map((row) => ({
-      ...projectFields(row, "id type title desc objectives employer faction location status reward rewardRevealed hours repeat period consignee due_day due_year stock_source reward_recipient"),
+      ...projectFields(row, "id type title desc objectives employer faction location status reward rewardRevealed hours repeat allow_proposal recipient phase period consignee due_day due_year stock_source reward_recipient"),
       ...(conditionRefs.npc.has(row.giver) ? {giver:row.giver} : {}),
       ...(regionIds.has(row.region_id) ? {region_id:row.region_id} : {}),
+      ...(mine.has(row.hero_id) ? {hero_id:row.hero_id} : row.hero_id ? {hero_id:"unassigned"} : {}),
       ...publicConditionState(row),
-      ...(row.type === "local" ? projectFields(row, visibleItem.has(row.cost_item_id) ?
-        "cost_gold cost_item_id cost_quantity" : "cost_gold") : {}),
+      ...(row.region_id && !regionIds.has(row.region_id) ? {conditionsUnavailable:true} : {}),
+      ...projectFields(row, visibleItem.has(row.cost_item_id) ?
+        "cost_gold cost_item_id cost_quantity" : "cost_gold"),
       goods: (row.goods || []).filter((g) => visibleItem.has(g.item_id)).map((g) => projectFields(g, "item_id quantity")),
       rewards: (row.rewards || []).filter((x) => (!row.rewardHidden || row.rewardRevealed) && rewardVisible(x)).map((x) => projectFields(x, rewardFields)),
       ...(row.rewardRevealed && row.rewardSecret ? { rewardSecret: row.rewardSecret } : {}),
@@ -5409,22 +5527,30 @@ function gameView(state, access) {
       stays: stay ? [stay] : [],
       profiles: Object.fromEntries(Object.entries(e.profiles || {}).filter(([id]) => mine.has(id)).map(([id,value]) => [id,ownProfile(value)])),
       rolls: (e.rolls || []).filter((row) => mine.has(row.hero)).slice(0,100)
-        .map((row) => projectFields(row, "hero label natural raw mod total success showDC" + (row.showDC === false ? "" : " dc"))),
+        .map((row) => projectFields(row, "hero label natural raw mod total success showDC sides stat skill tool mode attribute proficiency bonus" + (row.showDC === false ? "" : " dc"))),
       professions: publicRows(e.professions).map((row) => projectFields(row, "id name kind description summary special tools skill icon iconId")),
       items: items.map((row) => ({...projectFields(row, publicItem),...blueprint(row)})),
       recipes: recipes.map(projectedRecipe),
       ingredients: publicRows(e.ingredients).filter((row) => containsId(recipes,row.recipe_id) && visibleItem.has(row.item_id))
         .map((row) => projectFields(row, "id recipe_id item_id quantity")),
-      loot: publicRows(e.loot).filter((row) => row.region_id === t?.region && visibleItem.has(row.item_id)).map((row) => ({
+      loot: publicRows(e.loot).filter((row) => row.region_id === stay?.region && visibleItem.has(row.item_id)).map((row) => ({
         ...projectFields(row, "id region_id profession_id item_id hours attempts skill required_tool_id"),
         stock: row.stock === 0 ? 0 : 1, weight: 1, min_quantity: 1, max_quantity: 1, min_margin: 0,
         ...(t.showDC !== false ? { dc: row.dc } : {}),
       })),
       gathering: (e.gathering || []).map((row) => projectFields(row, "common_gp rare_gp dc")),
       solutions: publicRows(e.solutions).filter((row) => questIds.has(row.quest_id))
-        .map((row) => projectFields(row, "id quest_id name skill stat tool encounter mode" + (row.secret || t?.showDC === false ? "" : " dc"))),
-      completions: entries.map((row) => projectFields(row,
-        "hero quest option stay day year success" + (recentErrands.has(row) ? " result" : ""))),
+        .map((row) => ({
+          ...projectFields(row, "id quest_id name description skill stat tool encounter mode profession_id roll_mode hours cost_gold" +
+            (row.secret || t?.showDC === false ? "" : " dc") +
+            (visibleItem.has(row.cost_item_id) ? " cost_item_id cost_quantity" : "")),
+          ...publicConditionState(row),
+        })),
+      completions: entries.map((row) => ({
+        ...projectFields(row,"hero quest option stay day year success"),
+        ...(recentErrands.has(row) ? {result:row.result, rewards:(row.rewards || []).filter(rewardVisible)
+          .map((reward) => projectFields(reward,rewardFields))} : {}),
+      })),
       projects: ownedProjects.filter((row) => row.status === "active" || recentProjectIds.has(row.id)).map((row) => ({
         ...projectFields(row, "id hero name cost qty left work status"),
         recipe: recipePreview(row.recipe),
@@ -5460,6 +5586,7 @@ function initializeGame(document) {
   state.contracts ??= [];
   adventure(state);
   tradeState(state);
+  refreshStayRegion(state);
   return state;
 }
 const heroCommands = new Set("profile roll rest schedule resolvePlan transfer withdraw merge gather project craft work cancelProject train disenchant enchant assemble quest tradeDeal tradeDonation deliverGoods companionRequest learnBlueprint".split(" "));
@@ -5492,10 +5619,15 @@ function authorizeGameCommand(state, access, name, args) {
   if (args.project) requireThat(owned(a,byId(state.engine.projects,args.project).hero), "Проект недоступен");
   if (name === "quest") {
     assertVisible(state.contracts,args.quest);
-    assertVisible(state.engine.solutions,args.option);
+    const place = byId(state.contracts,args.quest).location;
+    if (place) requireThat(state.nodes.some((row) => row.id === place && row.visibility === "known" && !row.hidden),
+      "Поручение недоступно");
+    if (args.option) assertVisible(state.engine.solutions,args.option);
   }
   if (name === "deliverGoods") assertVisible(state.contracts,args.id);
-  if (["rest","gather","craft","project","work","schedule","resolvePlan","disenchant","train","enchant","assemble","quest"].includes(name)) {
+  if (name === "gather" && currentStay(state)?.region)
+    assertVisible(state.engine.regions,currentStay(state).region);
+  if (["rest","gather","craft","project","work","schedule","resolvePlan","disenchant","train","enchant","assemble"].includes(name) || name === "quest" && (byId(state.contracts,args.quest).type === "local" || currentStay(state))) {
     const t = currentStay(state);
     requireThat(t && !state.nodes.find((row) => row.id === t.location)?.hidden &&
       state.nodes.find((row) => row.id === t.location)?.visibility === "known", "Стоянка недоступна");

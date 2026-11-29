@@ -1,1 +1,1 @@
-﻿"id";"quest_id";"name";"mode";"skill";"dc";"stat";"tool";"success";"failure";"encounter";"secret";"source";"extra"
+﻿"id";"quest_id";"name";"description";"mode";"skill";"dc";"stat";"tool";"profession_id";"roll_mode";"conditions";"hours";"cost_gold";"cost_item_id";"cost_quantity";"outcome";"success";"failure";"encounter";"secret";"hidden";"source";"extra"

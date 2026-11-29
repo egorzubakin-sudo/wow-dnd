@@ -1,2 +1,2 @@
-﻿"id";"solution_id";"type";"when";"amount";"item_id";"quantity";"secret";"faction";"npc";"node";"achievement";"recipe_id";"source";"extra"
-"gold-option-0";"option-0";"gold";"success";"2";"";"";"";"";"";"";"";"";"";"{}"
+﻿"id";"solution_id";"type";"when";"recipient";"hero_id";"amount";"item_id";"quantity";"secret";"faction";"npc";"node";"achievement";"recipe_id";"source";"extra"
+"demo.ford.tip";"demo.ford.light";"gold";"success";"hero";"";"2";"";"";"";"";"";"";"";"";"{""origin"":""demo""}";"{}"

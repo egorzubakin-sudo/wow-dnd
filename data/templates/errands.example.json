@@ -1,13 +1,13 @@
 {
   "errands": [
     {
-      "id": "task-0",
-      "title": "Незадачливый торговец",
-      "desc": "Колесо телеги гоблина застряло в канаве.",
-      "type": "local",
-      "status": "available",
-      "repeat": "stay",
+      "id": "demo.ford.lamps",
+      "title": "Проверить фонари",
+      "desc": "Дозор просит зажечь фонари перед наступлением темноты.",
       "hours": 1,
+      "region_id": "demo.ford.region",
+      "location": "demo.ford.place",
+      "repeat": "stay",
       "source": {
         "origin": "demo"
       }

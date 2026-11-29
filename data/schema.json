@@ -330,6 +330,169 @@
         ]
       }
     },
+    "adventureExample": {
+      "format": "atlas-content",
+      "schemaVersion": 1,
+      "id": "demo.adventure-polish",
+      "name": "Дозор у брода",
+      "description": "Учебное приключение с проверкой, текстовым выбором, заявкой мастеру и местным поручением.",
+      "version": "1.0.0",
+      "author": "Атлас расколотого мира",
+      "sources": [
+        {
+          "origin": "demo"
+        }
+      ],
+      "dependencies": [],
+      "tables": {
+        "regions": [
+          {
+            "id": "demo.ford.region",
+            "name": "Учебная долина брода",
+            "dc": 12,
+            "tier": 1,
+            "source": {
+              "origin": "demo"
+            }
+          }
+        ],
+        "nodes": [
+          {
+            "id": "demo.ford.place",
+            "name": "Сторожевой брод",
+            "x": 0.53,
+            "y": 0.26,
+            "type": "city",
+            "visibility": "known",
+            "regionId": "demo.ford.region",
+            "source": {
+              "origin": "demo"
+            }
+          }
+        ],
+        "items": [
+          {
+            "id": "demo.ford.badge",
+            "name": "Жетон дозора",
+            "category": "Прочее",
+            "quality": "common",
+            "value_gp": 1,
+            "source": {
+              "origin": "demo"
+            }
+          }
+        ],
+        "quests": [
+          {
+            "id": "demo.ford.watch",
+            "title": "Пропавший дозор",
+            "desc": "У брода заметили сигнальный огонь. Разберитесь, кто его зажёг.",
+            "location": "demo.ford.place",
+            "allow_proposal": true,
+            "recipient": "company",
+            "repeat": "once",
+            "source": {
+              "origin": "demo"
+            }
+          },
+          {
+            "id": "demo.ford.notice",
+            "title": "Смена часовых",
+            "desc": "Объявление на доске у брода.",
+            "location": "demo.ford.place",
+            "source": {
+              "origin": "demo"
+            }
+          }
+        ],
+        "errands": [
+          {
+            "id": "demo.ford.lamps",
+            "title": "Проверить фонари",
+            "desc": "Дозор просит зажечь фонари перед наступлением темноты.",
+            "hours": 1,
+            "region_id": "demo.ford.region",
+            "location": "demo.ford.place",
+            "repeat": "stay",
+            "source": {
+              "origin": "demo"
+            }
+          }
+        ],
+        "solutions": [
+          {
+            "id": "demo.ford.tracks",
+            "quest_id": "demo.ford.watch",
+            "name": "Проследить за огнём",
+            "mode": "check",
+            "stat": "wis",
+            "skill": "Выживание",
+            "dc": 12,
+            "secret": true,
+            "success": "Следы привели к дозорным.",
+            "failure": "Цепочка следов потерялась у воды.",
+            "source": {
+              "origin": "demo"
+            }
+          },
+          {
+            "id": "demo.ford.signal",
+            "quest_id": "demo.ford.watch",
+            "name": "Повторить условный сигнал",
+            "mode": "certain",
+            "success": "Дозор отвечает и возвращается к броду.",
+            "source": {
+              "origin": "demo"
+            }
+          },
+          {
+            "id": "demo.ford.boat",
+            "quest_id": "demo.ford.watch",
+            "name": "Переправиться на лодке",
+            "mode": "master",
+            "success": "Дозор благополучно переправился.",
+            "source": {
+              "origin": "demo"
+            }
+          },
+          {
+            "id": "demo.ford.light",
+            "quest_id": "demo.ford.lamps",
+            "name": "Зажечь фонари",
+            "mode": "certain",
+            "success": "На изгибе реки снова горят фонари.",
+            "source": {
+              "origin": "demo"
+            }
+          }
+        ],
+        "rewards": [
+          {
+            "id": "demo.ford.tip",
+            "solution_id": "demo.ford.light",
+            "type": "gold",
+            "when": "success",
+            "recipient": "hero",
+            "amount": 2,
+            "source": {
+              "origin": "demo"
+            }
+          },
+          {
+            "id": "demo.ford.mark",
+            "solution_id": "demo.ford.signal",
+            "type": "item",
+            "when": "success",
+            "recipient": "company",
+            "item_id": "demo.ford.badge",
+            "quantity": 1,
+            "source": {
+              "origin": "demo"
+            }
+          }
+        ]
+      }
+    },
     "dependency": {
       "id": "core.book-equipment",
       "minVersion": "1.0.0"
@@ -5404,6 +5567,45 @@
           "example": 0
         },
         {
+          "name": "gathering_profile",
+          "type": "text",
+          "optional": true,
+          "purpose": "Распределённая добыча за одну проверку (bulk) или диапазон одной строки (single)",
+          "allowed": [
+            "bulk",
+            "single"
+          ],
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "bulk"
+        },
+        {
+          "name": "check_stat",
+          "type": "text",
+          "optional": true,
+          "purpose": "Явное переопределение характеристики проверки добычи",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
+          "name": "no_failure_loot",
+          "type": "bool",
+          "optional": true,
+          "purpose": "Ничего не выдавать при провале в профиле bulk",
+          "allowed": null,
+          "constraint": null,
+          "default": false,
+          "unit": null,
+          "reference": null,
+          "example": false
+        },
+        {
           "name": "hours",
           "type": "pos",
           "optional": true,
@@ -5873,7 +6075,7 @@
     },
     "quests": {
       "title": "Контракты и задания",
-      "notes": "Обычные контракты. Поставки и индивидуальные поручения используют отдельные схемы.",
+      "notes": "Обычные задания с вариантами или без них. allow_proposal разрешает заявку игрока мастеру. Местные поручения и поставки по-прежнему импортируются отдельно.",
       "fields": [
         {
           "name": "id",
@@ -5885,7 +6087,7 @@
           "default": null,
           "unit": null,
           "reference": null,
-          "example": "quest.crossroads.notice"
+          "example": "demo.ford.watch"
         },
         {
           "name": "title",
@@ -5897,7 +6099,7 @@
           "default": null,
           "unit": null,
           "reference": null,
-          "example": "Дорожное объявление"
+          "example": "Пропавший дозор"
         },
         {
           "name": "desc",
@@ -5909,7 +6111,7 @@
           "default": null,
           "unit": null,
           "reference": null,
-          "example": "Пример"
+          "example": "У брода заметили сигнальный огонь. Разберитесь, кто его зажёг."
         },
         {
           "name": "objectives",
@@ -5922,6 +6124,160 @@
           "unit": null,
           "reference": null,
           "example": "Пример"
+        },
+        {
+          "name": "allow_proposal",
+          "type": "bool",
+          "optional": true,
+          "purpose": "Разрешить собственное решение в виде заявки мастеру",
+          "allowed": null,
+          "constraint": null,
+          "default": false,
+          "unit": null,
+          "reference": null,
+          "example": true
+        },
+        {
+          "name": "recipient",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле recipient из справочника",
+          "allowed": [
+            "hero",
+            "company"
+          ],
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "company"
+        },
+        {
+          "name": "hero_id",
+          "type": "text",
+          "optional": true,
+          "purpose": "ID конкретного героя кампании",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
+          "name": "hours",
+          "type": "int",
+          "optional": true,
+          "purpose": "Длительность занятия или работы",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": "ч",
+          "reference": null,
+          "example": 0
+        },
+        {
+          "name": "cost_gold",
+          "type": "int",
+          "optional": true,
+          "purpose": "Поле cost_gold из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": 0
+        },
+        {
+          "name": "cost_item_id",
+          "type": "@items",
+          "optional": true,
+          "purpose": "ID связанной записи из items",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": "items",
+          "example": "ore"
+        },
+        {
+          "name": "cost_quantity",
+          "type": "pos",
+          "optional": true,
+          "purpose": "Поле cost_quantity из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": 1
+        },
+        {
+          "name": "region_id",
+          "type": "@regions",
+          "optional": true,
+          "purpose": "ID связанной записи из regions",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": "regions",
+          "example": "durotar"
+        },
+        {
+          "name": "phase",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле phase из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
+          "name": "repeat",
+          "type": "text",
+          "optional": true,
+          "purpose": "Периодичность поручения",
+          "allowed": [
+            "once",
+            "stay",
+            "day",
+            "period"
+          ],
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "once"
+        },
+        {
+          "name": "period",
+          "type": "pos",
+          "optional": true,
+          "purpose": "Интервал повторения поручения",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": "игровые дни",
+          "reference": null,
+          "example": 1
+        },
+        {
+          "name": "conditions",
+          "type": "json",
+          "optional": true,
+          "purpose": "Условия доступности",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": {
+            "level": 1
+          }
         },
         {
           "name": "giver",
@@ -5957,7 +6313,7 @@
           "default": null,
           "unit": null,
           "reference": "nodes",
-          "example": "crossroads"
+          "example": "demo.ford.place"
         },
         {
           "name": "reward",
@@ -6023,9 +6379,13 @@
         }
       ],
       "example": {
-        "id": "quest.crossroads.notice",
-        "title": "Дорожное объявление",
-        "location": "crossroads",
+        "id": "demo.ford.watch",
+        "title": "Пропавший дозор",
+        "desc": "У брода заметили сигнальный огонь. Разберитесь, кто его зажёг.",
+        "location": "demo.ford.place",
+        "allow_proposal": true,
+        "recipient": "company",
+        "repeat": "once",
         "source": {
           "origin": "demo"
         }
@@ -6452,6 +6812,45 @@
           "example": 0
         },
         {
+          "name": "gathering_profile",
+          "type": "text",
+          "optional": true,
+          "purpose": "Распределённая добыча за одну проверку (bulk) или диапазон одной строки (single)",
+          "allowed": [
+            "bulk",
+            "single"
+          ],
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "bulk"
+        },
+        {
+          "name": "check_stat",
+          "type": "text",
+          "optional": true,
+          "purpose": "Явное переопределение характеристики проверки добычи",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
+          "name": "no_failure_loot",
+          "type": "bool",
+          "optional": true,
+          "purpose": "Ничего не выдавать при провале в профиле bulk",
+          "allowed": null,
+          "constraint": null,
+          "default": false,
+          "unit": null,
+          "reference": null,
+          "example": false
+        },
+        {
           "name": "hours",
           "type": "pos",
           "optional": true,
@@ -6712,6 +7111,45 @@
           "unit": null,
           "reference": null,
           "example": 0
+        },
+        {
+          "name": "gathering_profile",
+          "type": "text",
+          "optional": true,
+          "purpose": "Распределённая добыча за одну проверку (bulk) или диапазон одной строки (single)",
+          "allowed": [
+            "bulk",
+            "single"
+          ],
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "bulk"
+        },
+        {
+          "name": "check_stat",
+          "type": "text",
+          "optional": true,
+          "purpose": "Явное переопределение характеристики проверки добычи",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
+          "name": "no_failure_loot",
+          "type": "bool",
+          "optional": true,
+          "purpose": "Ничего не выдавать при провале в профиле bulk",
+          "allowed": null,
+          "constraint": null,
+          "default": false,
+          "unit": null,
+          "reference": null,
+          "example": false
         },
         {
           "name": "hours",
@@ -6976,6 +7414,45 @@
           "example": 0
         },
         {
+          "name": "gathering_profile",
+          "type": "text",
+          "optional": true,
+          "purpose": "Распределённая добыча за одну проверку (bulk) или диапазон одной строки (single)",
+          "allowed": [
+            "bulk",
+            "single"
+          ],
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "bulk"
+        },
+        {
+          "name": "check_stat",
+          "type": "text",
+          "optional": true,
+          "purpose": "Явное переопределение характеристики проверки добычи",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
+          "name": "no_failure_loot",
+          "type": "bool",
+          "optional": true,
+          "purpose": "Ничего не выдавать при провале в профиле bulk",
+          "allowed": null,
+          "constraint": null,
+          "default": false,
+          "unit": null,
+          "reference": null,
+          "example": false
+        },
+        {
           "name": "hours",
           "type": "pos",
           "optional": true,
@@ -7151,7 +7628,7 @@
           "default": null,
           "unit": null,
           "reference": null,
-          "example": "task-0"
+          "example": "demo.ford.lamps"
         },
         {
           "name": "title",
@@ -7163,7 +7640,7 @@
           "default": null,
           "unit": null,
           "reference": null,
-          "example": "Незадачливый торговец"
+          "example": "Проверить фонари"
         },
         {
           "name": "desc",
@@ -7175,7 +7652,46 @@
           "default": null,
           "unit": null,
           "reference": null,
-          "example": "Колесо телеги гоблина застряло в канаве."
+          "example": "Дозор просит зажечь фонари перед наступлением темноты."
+        },
+        {
+          "name": "allow_proposal",
+          "type": "bool",
+          "optional": true,
+          "purpose": "Разрешить собственное решение в виде заявки мастеру",
+          "allowed": null,
+          "constraint": null,
+          "default": false,
+          "unit": null,
+          "reference": null,
+          "example": false
+        },
+        {
+          "name": "recipient",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле recipient из справочника",
+          "allowed": [
+            "hero",
+            "company"
+          ],
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "hero"
+        },
+        {
+          "name": "hero_id",
+          "type": "text",
+          "optional": true,
+          "purpose": "ID конкретного героя кампании",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
         },
         {
           "name": "hours",
@@ -7235,7 +7751,7 @@
           "default": null,
           "unit": null,
           "reference": "regions",
-          "example": "durotar"
+          "example": "demo.ford.region"
         },
         {
           "name": "location",
@@ -7247,7 +7763,7 @@
           "default": null,
           "unit": null,
           "reference": "nodes",
-          "example": "crossroads"
+          "example": "demo.ford.place"
         },
         {
           "name": "giver",
@@ -7368,13 +7884,13 @@
         }
       ],
       "example": {
-        "id": "task-0",
-        "title": "Незадачливый торговец",
-        "desc": "Колесо телеги гоблина застряло в канаве.",
-        "type": "local",
-        "status": "available",
-        "repeat": "stay",
+        "id": "demo.ford.lamps",
+        "title": "Проверить фонари",
+        "desc": "Дозор просит зажечь фонари перед наступлением темноты.",
         "hours": 1,
+        "region_id": "demo.ford.region",
+        "location": "demo.ford.place",
+        "repeat": "stay",
         "source": {
           "origin": "demo"
         }
@@ -7382,7 +7898,7 @@
     },
     "solutions": {
       "title": "Решения поручений",
-      "notes": "mode: check требует skill и dc. certain завершает поручение без броска. master передаёт его мастеру. Старый флаг encounter равнозначен master.",
+      "notes": "quest_id ссылается на quests или errands. mode: check, certain или master. Напишите отдельно success и failure. В формате conditions используйте quest и при необходимости option вместе.",
       "fields": [
         {
           "name": "id",
@@ -7394,19 +7910,19 @@
           "default": null,
           "unit": null,
           "reference": null,
-          "example": "option-0"
+          "example": "demo.ford.tracks"
         },
         {
           "name": "quest_id",
-          "type": "@errands",
+          "type": "@contracts",
           "optional": false,
-          "purpose": "ID связанной записи из errands",
+          "purpose": "ID задания из quests или местного поручения из errands",
           "allowed": null,
           "constraint": null,
           "default": null,
           "unit": null,
-          "reference": "errands",
-          "example": "task-0"
+          "reference": "contracts",
+          "example": "demo.ford.watch"
         },
         {
           "name": "name",
@@ -7418,7 +7934,19 @@
           "default": null,
           "unit": null,
           "reference": null,
-          "example": "Помочь"
+          "example": "Проследить за огнём"
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "optional": true,
+          "purpose": "Полное описание механики",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Полное описание работы"
         },
         {
           "name": "mode",
@@ -7446,7 +7974,7 @@
           "default": null,
           "unit": null,
           "reference": null,
-          "example": "Атлетика"
+          "example": "Выживание"
         },
         {
           "name": "dc",
@@ -7458,7 +7986,7 @@
           "default": null,
           "unit": null,
           "reference": null,
-          "example": 10
+          "example": 12
         },
         {
           "name": "stat",
@@ -7470,7 +7998,7 @@
           "default": null,
           "unit": null,
           "reference": null,
-          "example": "Пример"
+          "example": "wis"
         },
         {
           "name": "tool",
@@ -7485,6 +8013,111 @@
           "example": "Пример"
         },
         {
+          "name": "profession_id",
+          "type": "@professions",
+          "optional": true,
+          "purpose": "ID связанной записи из professions",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": "professions",
+          "example": "mining"
+        },
+        {
+          "name": "roll_mode",
+          "type": "text",
+          "optional": true,
+          "purpose": "Обычный бросок, преимущество или помеха",
+          "allowed": [
+            "normal",
+            "adv",
+            "dis"
+          ],
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "normal"
+        },
+        {
+          "name": "conditions",
+          "type": "json",
+          "optional": true,
+          "purpose": "Условия доступности",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": {
+            "level": 1
+          }
+        },
+        {
+          "name": "hours",
+          "type": "int",
+          "optional": true,
+          "purpose": "Длительность занятия или работы",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": "ч",
+          "reference": null,
+          "example": 0
+        },
+        {
+          "name": "cost_gold",
+          "type": "int",
+          "optional": true,
+          "purpose": "Поле cost_gold из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": 0
+        },
+        {
+          "name": "cost_item_id",
+          "type": "@items",
+          "optional": true,
+          "purpose": "ID связанной записи из items",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": "items",
+          "example": "ore"
+        },
+        {
+          "name": "cost_quantity",
+          "type": "pos",
+          "optional": true,
+          "purpose": "Поле cost_quantity из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": 1
+        },
+        {
+          "name": "outcome",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле outcome из справочника",
+          "allowed": [
+            "success",
+            "failure"
+          ],
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "success"
+        },
+        {
           "name": "success",
           "type": "text",
           "optional": true,
@@ -7494,7 +8127,7 @@
           "default": null,
           "unit": null,
           "reference": null,
-          "example": "Поручение выполнено."
+          "example": "Следы привели к дозорным."
         },
         {
           "name": "failure",
@@ -7506,7 +8139,7 @@
           "default": null,
           "unit": null,
           "reference": null,
-          "example": "Попытка не удалась."
+          "example": "Цепочка следов потерялась у воды."
         },
         {
           "name": "encounter",
@@ -7530,6 +8163,18 @@
           "default": false,
           "unit": null,
           "reference": null,
+          "example": true
+        },
+        {
+          "name": "hidden",
+          "type": "bool",
+          "optional": true,
+          "purpose": "Скрыто от игроков",
+          "allowed": null,
+          "constraint": null,
+          "default": false,
+          "unit": null,
+          "reference": null,
           "example": false
         },
         {
@@ -7543,7 +8188,7 @@
           "unit": null,
           "reference": null,
           "example": {
-            "origin": "house"
+            "origin": "demo"
           }
         },
         {
@@ -7560,18 +8205,24 @@
         }
       ],
       "example": {
-        "id": "option-0",
-        "quest_id": "task-0",
-        "name": "Помочь",
-        "skill": "Атлетика",
-        "dc": 10,
-        "success": "Поручение выполнено.",
-        "failure": "Попытка не удалась."
+        "id": "demo.ford.tracks",
+        "quest_id": "demo.ford.watch",
+        "name": "Проследить за огнём",
+        "mode": "check",
+        "stat": "wis",
+        "skill": "Выживание",
+        "dc": 12,
+        "secret": true,
+        "success": "Следы привели к дозорным.",
+        "failure": "Цепочка следов потерялась у воды.",
+        "source": {
+          "origin": "demo"
+        }
       }
     },
     "rewards": {
       "title": "Структурированные награды",
-      "notes": "type: gold, item, rep, contact, discover, achievement, recipe. Для recipe нужен recipe_id. when: success или failure. Для item обязательны item_id и quantity, для rep — faction и amount.",
+      "notes": "Награды привязаны к solution_id и выдаются при исходе when. recipient=company направляет золото в казну, а предметы в общий банк. Для конкретного персонажа укажите hero_id.",
       "fields": [
         {
           "name": "id",
@@ -7583,7 +8234,7 @@
           "default": null,
           "unit": null,
           "reference": null,
-          "example": "gold-option-0"
+          "example": "demo.ford.tip"
         },
         {
           "name": "solution_id",
@@ -7595,7 +8246,7 @@
           "default": null,
           "unit": null,
           "reference": "solutions",
-          "example": "option-0"
+          "example": "demo.ford.light"
         },
         {
           "name": "type",
@@ -7631,6 +8282,33 @@
           "unit": null,
           "reference": null,
           "example": "success"
+        },
+        {
+          "name": "recipient",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле recipient из справочника",
+          "allowed": [
+            "hero",
+            "company"
+          ],
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "hero"
+        },
+        {
+          "name": "hero_id",
+          "type": "text",
+          "optional": true,
+          "purpose": "ID конкретного героя кампании",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
         },
         {
           "name": "amount",
@@ -7751,7 +8429,7 @@
           "unit": null,
           "reference": null,
           "example": {
-            "origin": "house"
+            "origin": "demo"
           }
         },
         {
@@ -7768,11 +8446,15 @@
         }
       ],
       "example": {
-        "id": "gold-option-0",
-        "solution_id": "option-0",
+        "id": "demo.ford.tip",
+        "solution_id": "demo.ford.light",
         "type": "gold",
+        "when": "success",
+        "recipient": "hero",
         "amount": 2,
-        "when": "success"
+        "source": {
+          "origin": "demo"
+        }
       }
     },
     "achievements": {

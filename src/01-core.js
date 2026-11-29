@@ -41,8 +41,10 @@ function applyCommand(source, actor, name, payload, key) {
     "Операция уже применена",
   );
   const next = structuredClone(source);
+  refreshStayRegion(next);
   if (payload.companion) applyCompanionContext(next, actor, name, payload);
   cmd.run(next, payload, actor);
+  refreshStayRegion(next);
   let event = name,
     recipient = payload.hero;
   if (name === "quest" || name === "resolveCompanionRequest" && next.engine.companionRequests?.find((row) =>
@@ -51,7 +53,7 @@ function applyCommand(source, actor, name, payload, key) {
     event = next.engine.completions.length > (source.engine.completions || []).length && resolution?.success ? "quest" : "";
     recipient = resolution?.hero;
   }
-  if (name === "gather" && !currentStay(next).history.at(-1)?.item_id)
+  if (name === "gather" && !gatheredResources(currentStay(next).history.at(-1)).length)
     event = "";
   if (name === "work" || name === "staffWork") {
     const project = byId(next.engine.projects, payload.project);

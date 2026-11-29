@@ -6,6 +6,7 @@ const ctx = vm.createContext({
   crypto: require("node:crypto").webcrypto,
   assert,
   normalize: (state) => state,
+  adventurePolishFixture: JSON.parse(readFileSync("content/examples/adventure-polish.json", "utf8")),
   tradeLoopFixture: JSON.parse(readFileSync("content/examples/trade-loop.json", "utf8")),
   bookEquipmentFixture: JSON.parse(readFileSync("content/core/book-equipment.json", "utf8")),
 });

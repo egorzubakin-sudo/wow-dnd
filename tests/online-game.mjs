@@ -173,3 +173,38 @@ assert.deepEqual([...new Uint8Array(await mediaResponse.arrayBuffer())],[7,8,9])
   assert.equal(received.engine.companionRequests[0].result,verdict.result);
   assert(received.engine.profiles.hero.recipes.includes("smith"));
 }
+
+{
+  document = structuredClone(fixture);
+  delete document.engine.stays[0].region;
+  document.nodes[0].regionId = "region";
+  document.engine.loot[0].gathering_profile = "bulk";
+  document.engine.loot[0].stock = 10;
+  document.engine.items.push({id:"stone",name:"Камень",category:"Материалы",quality:"common"});
+  document.engine.loot.push({...document.engine.loot[0],id:"gravel",item_id:"stone"});
+  const gathered = await call(player,command("gather",{hero:"hero",profession:"mining"},revision));
+  assert.equal(gathered.status,200);
+  const engine = gathered.data.document.engine;
+  assert.equal(engine.stays[0].regionMode,"auto");
+  assert.equal(engine.stays[0].region,"region");
+  assert.equal(engine.stays[0].history.at(-1).loot.length,2);
+  assert.equal(engine.rolls[0].stat,"str");
+  assert.equal(engine.rolls[0].dc,undefined);
+
+  document.engine.stays[0].closed = true;
+  document.engine.phase = "adventure";
+  document.contracts.push({id:"watch",title:"Дозор",location:"mine",status:"available",recipient:"company"});
+  document.engine.solutions = [{id:"signal",quest_id:"watch",name:"Подать сигнал",mode:"certain",success:"Дозор ответил"}];
+  document.engine.rewards = [
+    {id:"gold",solution_id:"signal",when:"success",type:"gold",amount:3,recipient:"company"},
+    {id:"secret-gold",solution_id:"signal",when:"success",type:"gold",amount:7,recipient:"hero",secret:true},
+  ];
+  const attempt = {hero:"hero",quest:"watch",option:"signal"};
+  const result = await call(player,command("quest",attempt,revision,"signal-once"));
+  assert.equal(result.status,200);
+  assert.equal(result.data.document.company.gold,8);
+  assert.deepEqual(result.data.document.engine.completions.at(-1).rewards,[{type:"gold",amount:3,recipient:"company"}]);
+  assert.equal((await call(player,command("quest",attempt,revision,"signal-once"))).status,200);
+  assert.equal((await call(player,command("quest",attempt,revision))).status,422);
+  assert.equal(document.company.gold,8);
+}

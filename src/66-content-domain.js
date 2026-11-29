@@ -23,6 +23,7 @@ function contentMetadata(pack) {
   return Object.fromEntries(["format", "schemaVersion", "id", "name", "description", "version", "author", "sources", "dependencies"].map((key) => [key, pack[key]]));
 }
 function catalogIdentity(table, id) {
+  if (table === "contracts") return "contracts / " + id;
   requireThat(Object.hasOwn(tables, table), "Неизвестный справочник " + table);
   return tables[table][1] + " / " + id;
 }
@@ -117,6 +118,7 @@ function contentPlan(s, pack, options = {}) {
       if (!row || typeof row !== "object") continue;
       const fields = columns(table).filter((field) => field.type.startsWith("@"));
       const refs = fields.map((field) => [field.type.slice(1), row[field.name]]);
+      for (const [field,target] of conditionCatalogs) refs.push([target,row.conditions?.[field]]);
       for (const id of row.locations || []) refs.push(["nodes", id]);
       for (const id of row.craft_properties || []) refs.push(["craftProperties", id]);
       for (const line of Array.isArray(row.goods) ? row.goods : []) refs.push(["items", line.item_id]);

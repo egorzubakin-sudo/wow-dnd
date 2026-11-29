@@ -485,19 +485,7 @@ function rollHistory() {
       S.engine.rolls
         .filter((r) => r.hero === hero)
         .slice(0, 100)
-        .map(
-          (r) =>
-            "<p>" +
-            esc(r.label) +
-            " · [" +
-            esc(r.raw.join(", ")) +
-            "] + " +
-            esc(r.mod) +
-            " = " +
-            esc(r.total) +
-            (!player || r.showDC !== false ? " · Сл " + esc(r.dc) : "") +
-            "</p>",
-        )
+        .map((r) => rollCard(r))
         .join("") +
       "</div>",
   );

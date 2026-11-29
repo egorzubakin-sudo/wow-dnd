@@ -111,6 +111,7 @@ function validateBackup(raw) {
   for (const t of e.stays || []) {
     integer(t.hours, 1, 24);
     integer(t.days, 1, 3650);
+    requireThat(t.regionMode == null || ["auto","manual"].includes(t.regionMode), "Неизвестный режим определения региона");
     for (const v of Object.values(t.spent))
       requireThat(
         Number.isFinite(v) && v >= 0 && v <= t.hours * t.days,
@@ -169,5 +170,7 @@ function validateBackup(raw) {
 const normalizeEngine = normalize;
 normalize = function (raw) {
   validateBackup(raw);
-  return normalizeEngine(raw);
+  const state = normalizeEngine(raw);
+  refreshStayRegion(state);
+  return state;
 };

@@ -1,1 +1,1 @@
-﻿"id";"title";"desc";"objectives";"giver";"faction";"location";"reward";"rewards";"hidden";"source";"extra"
+﻿"id";"title";"desc";"objectives";"allow_proposal";"recipient";"hero_id";"hours";"cost_gold";"cost_item_id";"cost_quantity";"region_id";"phase";"repeat";"period";"conditions";"giver";"faction";"location";"reward";"rewards";"hidden";"source";"extra"

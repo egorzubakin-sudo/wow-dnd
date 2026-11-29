@@ -82,7 +82,7 @@ const tables = {
   ],
   quests: [
     "Контракты и задания", "contracts",
-    "id title desc? objectives? giver:@people? faction:@factions? location:@nodes? reward? rewards:json? hidden:bool?",
+    "id title desc? objectives? allow_proposal:bool? recipient? hero_id? hours:int? cost_gold:int? cost_item_id:@items? cost_quantity:pos? region_id:@regions? phase? repeat? period:pos? conditions:json? giver:@people? faction:@factions? location:@nodes? reward? rewards:json? hidden:bool?",
   ],
   deliveries: [
     "Торговые контракты", "contracts",
@@ -96,24 +96,24 @@ const tables = {
   loot: [
     "Региональная добыча",
     "engine.loot",
-    "id region_id:@regions profession_id:@professions item_id:@items weight:pos min_quantity:pos max_quantity:pos min_margin:signed hours:pos? dc:int? stock:int? attempts:pos? skill? fail_text? rare_chance:int? required_tool_id:@items? origin? treasure_id:@items?",
+    "id region_id:@regions profession_id:@professions item_id:@items weight:pos min_quantity:pos max_quantity:pos min_margin:signed gathering_profile? check_stat? no_failure_loot:bool? hours:pos? dc:int? stock:int? attempts:pos? skill? fail_text? rare_chance:int? required_tool_id:@items? origin? treasure_id:@items?",
   ],
   hunting: ["Охотничьи таблицы", "engine.loot", ""],
   fishing: ["Рыболовные таблицы", "engine.loot", ""],
   errands: [
     "Местные поручения",
     "contracts",
-    "id title desc? hours:int cost_gold:int? cost_item_id:@items? cost_quantity:pos? region_id:@regions? location:@nodes? giver:@people? faction:@factions? conditions:json? repeat? image? period:pos? hidden:bool?",
+    "id title desc? allow_proposal:bool? recipient? hero_id? hours:int cost_gold:int? cost_item_id:@items? cost_quantity:pos? region_id:@regions? location:@nodes? giver:@people? faction:@factions? conditions:json? repeat? image? period:pos? hidden:bool?",
   ],
   solutions: [
     "Решения поручений",
     "engine.solutions",
-    "id quest_id:@errands name mode? skill? dc:int? stat? tool? success? failure? encounter:bool? secret:bool?",
+    "id quest_id:@contracts name description? mode? skill? dc:int? stat? tool? profession_id:@professions? roll_mode? conditions:json? hours:int? cost_gold:int? cost_item_id:@items? cost_quantity:pos? outcome? success? failure? encounter:bool? secret:bool? hidden:bool?",
   ],
   rewards: [
     "Структурированные награды",
     "engine.rewards",
-    "id solution_id:@solutions type when amount:signed? item_id:@items? quantity:pos? secret:bool? faction:@factions? npc:@people? node:@nodes? achievement:@achievements? recipe_id:@recipes?",
+    "id solution_id:@solutions type when recipient? hero_id? amount:signed? item_id:@items? quantity:pos? secret:bool? faction:@factions? npc:@people? node:@nodes? achievement:@achievements? recipe_id:@recipes?",
   ],
   achievements: [
     "Достижения",
@@ -166,6 +166,7 @@ function subset(k, r) {
   return true;
 }
 function records(s, k) {
+  if (k === "contracts") return s.contracts || [];
   if (k === "news")
     return [
       ...arr(s, k).map((x) => ({ ...x, kind: "news" })),
@@ -399,13 +400,19 @@ function rowFrom(k, row, categories = []) {
     );
     out.events ??= Array(6).fill("Событие маршрута");
   }
-  if (["loot", "fishing", "hunting"].includes(k))
+  if (["loot", "fishing", "hunting", "archaeology"].includes(k)) {
     requireThat(
       out.min_quantity <= out.max_quantity && subset(k, out),
       "Проверьте количество и профессию",
     );
-  if (k === "errands") {
+    requireThat(!out.gathering_profile || ["bulk","single"].includes(out.gathering_profile), "Неизвестный профиль добычи");
+    requireThat(!out.check_stat || Object.hasOwn(stats,out.check_stat), "Неизвестная характеристика добычи");
+    if (out.rare_chance != null) integer(out.rare_chance,0,100);
+  }
+  if (k === "quests" || k === "errands") requireThat(!out.recipient || ["hero","company"].includes(out.recipient), "Неизвестный получатель");
+  if (k === "quests" || k === "errands")
     requireThat(!!out.cost_item_id === !!out.cost_quantity, "Укажите предмет и количество для расхода");
+  if (k === "errands") {
     out.type = "local";
     out.status = "available";
   }
@@ -413,17 +420,23 @@ function rowFrom(k, row, categories = []) {
     const mode = errandMode(out);
     requireThat(Object.hasOwn(errandModes, mode), "Неизвестный способ решения поручения");
     if (mode === "check") {
-      requireThat(Object.hasOwn(skills, out.skill), "Неизвестный навык");
+      requireThat(out.skill ? Object.hasOwn(skills, out.skill) :
+        Object.hasOwn(stats,out.stat) || craftChecks[out.profession_id], "Выберите навык, характеристику или профессию");
       integer(out.dc, 0, 100);
     }
+    requireThat(!out.roll_mode || ["normal","adv","dis"].includes(out.roll_mode), "Неизвестный режим броска");
+    requireThat(!out.outcome || ["success","failure"].includes(out.outcome), "Неизвестный исход");
+    requireThat(!out.cost_item_id || out.cost_quantity > 0, "Укажите количество расходуемого предмета");
   }
   if (k === "rewards") {
     requireThat(
-      ["gold", "rep", "item", "contact", "discover", "achievement"].includes(
+      ["gold", "rep", "item", "contact", "discover", "achievement", "recipe"].includes(
         out.type,
       ) && ["success", "failure"].includes(out.when),
       "Тип или условие награды",
     );
+    requireThat(!out.recipient || ["hero","company"].includes(out.recipient), "Неизвестный получатель награды");
+    requireThat(out.recipient !== "company" || !["recipe","contact"].includes(out.type), "Для этой награды нужен герой");
     const req = {
       gold: ["amount"],
       rep: ["amount", "faction"],
@@ -594,6 +607,7 @@ function planImport(s, pack, mode, options = {}) {
       return [key, new Set(rows.map((row) => row.id))];
     }),
   );
+  ids.contracts = new Set(next.contracts.map((row) => row.id));
   for (const k of validationKeys) {
     for (const r of records(next, k)) {
       if (k === "achievements" && r.unique)
@@ -634,20 +648,24 @@ function planImport(s, pack, mode, options = {}) {
     for (const p of h.professions || [])
       reference(p, ids.professions, "Профессии героя " + id);
   }
+  function checkConditions(row) {
+    for (const [key, table] of conditionCatalogs)
+      reference(row.conditions?.[key], ids[table], row.title || row.name);
+    if (row.conditions?.option)
+      check(() => requireThat(next.engine.solutions.some((option) =>
+        option.id === row.conditions.option && option.quest_id === row.conditions.quest),
+        "Вариант не принадлежит указанному заданию"), row.title || row.name);
+  }
   for (const q of next.contracts) {
     reference(q.location, ids.nodes, q.title);
     reference(q.faction, ids.factions, q.title);
     reference(q.giver, ids.people, q.title);
-    const c = q.conditions || {};
-    for (const [key, table] of [
-      ["profession", "professions"],
-      ["item", "items"],
-      ["recipe", "recipes"],
-      ["faction", "factions"],
-      ["npc", "people"],
-      ["achievement", "achievements"],
-    ])
-      reference(c[key], ids[table], q.title);
+    checkConditions(q);
+  }
+  for (const row of next.engine.solutions) {
+    const q = next.contracts.find((q) => q.id === row.quest_id);
+    if (q?.type === "delivery") check(() => { throw Error("Поставки настраиваются отдельно"); },row.name);
+    checkConditions(row);
   }
   for (const r of next.engine.recipes)
     for (const id of r.locations || []) reference(id, ids.nodes, r.name);
@@ -664,7 +682,7 @@ function planImport(s, pack, mode, options = {}) {
   for (const entry of next.engine.contentPackages || []) {
     const label = "Запись пакета " + entry.id;
     for (const row of entry.records) {
-      if (!Object.hasOwn(ids, row.table)) {
+      if (!Object.hasOwn(tables, row.table)) {
         check(() => { throw Error("Неизвестный справочник " + row.table); }, label);
         continue;
       }

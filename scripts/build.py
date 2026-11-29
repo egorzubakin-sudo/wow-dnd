@@ -20,6 +20,7 @@ for name in ('rules', 'demo', 'achievements'):
 
 content = {
     'bookEquipment': json.loads(read(ROOT / 'content/core/book-equipment.json')),
+    'adventurePolish': json.loads(read(ROOT / 'content/examples/adventure-polish.json')),
     'tradeLoop': json.loads(read(ROOT / 'content/examples/trade-loop.json')),
 }
 modules = insert(modules, '/*BUNDLED_CONTENT*/ null',

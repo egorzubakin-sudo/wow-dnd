@@ -3711,6 +3711,13 @@ body.atlas-kit-active { font-size: 16px; }
 .node-hit .map-hover-label { opacity: 0; }
 .node-hit:hover .map-hover-label, .node-hit:focus-within .map-hover-label, .node-hit.selected .map-hover-label { opacity: 1; }
 [data-bend] { cursor: grab; }
+
+.atlas-roll { padding: .75rem; margin-block: .5rem; }
+.atlas-roll h4 { color: var(--gold, #ddb46c); margin: 0; }
+.atlas-roll p { margin-block: .3rem 0; }
+.atlas-roll-values { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin-block: .4rem; }
+.atlas-die { padding: .25rem .55rem; border: 1px solid #b29051; border-radius: .4rem; }
+.atlas-die.muted { opacity: .58; }
 </style></head><body class="locked"><section id="gate" class="card" aria-live="polite"></section>
 <header class="header"><div id="kitTop" hidden></div><div class="sigil" aria-hidden="true">✥</div><div class="brand"><div class="eyebrow">Хроники расколотого мира</div><h1>Warcraft: Век Авантюристов</h1></div><div id="uxTools" class="ux-tools"></div><div class="head-actions"><button id="modeBtn" onclick="toggleMode()">Профиль</button><details class="visual-menu" id="atlasOperations" data-context-menu><summary aria-label="Настройки Атласа" title="Настройки Атласа">⋯</summary><div class="visual-menu-panel"><button id="navIconBtn" onclick="editNavIcons()">Иконки меню</button><button id="exportBtn" onclick="exportData()">Экспорт JSON</button><button id="importBtn" onclick="document.getElementById('importFile').click()">Импорт</button></div></details><input id="importFile" type="file" accept=".json,application/json" hidden></div></header><div id="uxAchievementPopup" class="ux-ach-popup" hidden role="status"></div>
 <nav class="nav" id="nav"></nav><div class="status" id="status"></div><main id="main"></main><footer class="footer">Warcraft: Век Авантюристов · D&D 2024 / домашние правила Вольной компании</footer>
@@ -3779,7 +3786,7 @@ function editNode(id,pos){if(!canEditMap())return;const a=id?node(id):{...pos,na
 function editRoute(id,a,b){if(!canEditMap())return;const r=id?route(id):{a,b,name:'',kind:'road',min:2,max:2,risk:1,status:'open',visibility:'known',cost:0,desc:'',notes:'',events:[...DEF_EVENTS]};if(!r)return;openModal(id?'Редактировать маршрут':'Новый маршрут',`<p class="muted">${esc(nameOf(r.a))} — ${esc(nameOf(r.b))}</p><form id="routeForm">${field('Название нити','rn',r.name,'text','placeholder="Большой тракт"')}<div class="cols">${selectField('Тип','rk',ROUTES.map(k=>[k[0],k[1]]),r.kind)}${selectField('Опасность','rr',RISKS.map((v,i)=>[i,v]),r.risk)}</div><div class="cols">${field('Минимум дней','rmin',r.min,'number','min="0" max="3650" required')}${field('Максимум дней','rmax',r.max,'number','min="0" max="3650" required')}</div><div class="cols">${selectField('Состояние','rs',[['open','Открыт'],['conditional','С условиями'],['closed','Закрыт']],r.status)}${selectField('Видимость','rv',VIS,r.visibility)}</div>${field('Цена перехода для всей компании, зм','rc',r.cost,'number','min="0" step="0.01"')}${area('Описание / условия (видно игрокам)','rd',r.desc)}${area('Заметки мастера','rp',r.notes)}<h3>Таблица событий d6</h3>${r.events.map((v,i)=>field(`${i+1} · ${['Удача','Спокойно','Спокойно','Встреча','Осложнение','Серьёзное событие'][i]}`,'re'+i,v)).join('')}${controls()}</form>`);$('routeForm').onsubmit=e=>{e.preventDefault();if(!canEditMap())return;let min=int(val('rmin'),0,3650),max=int(val('rmax'),0,3650);if(max<min){toast('Максимум не может быть меньше минимума');return}const obj={...r,id:id||uid(),name:val('rn').trim(),kind:val('rk'),risk:int(val('rr'),0,2),min,max,status:val('rs'),visibility:val('rv'),cost:Math.max(0,n(val('rc'))),desc:val('rd'),notes:val('rp'),events:DEF_EVENTS.map((v,i)=>val('re'+i).trim()||v)};if(id)Object.assign(r,obj);else{const data=mapData(S);S.routes.push(obj);putMapEntry(data.routeGeometries,'route_id',obj.id,activeSheet,{points:[]})}selected={type:'route',id:obj.id};tool='select';routeStart=null;closeModal();commit()}}
 function deleteNode(id){if(!canEditMap())return;if(S.engine.stays?.some(t=>t.location===id)||S.engine.recipes?.some(r=>r.locations?.includes(id)))return toast('Узел используется в истории стоянок или рецептах.');if(S.journey&&[S.journey.from,S.journey.to].includes(id)){toast('Сначала завершите или отмените путешествие');return}if(!confirm('Удалить узел и все соединённые маршруты?'))return;S.nodes=S.nodes.filter(a=>a.id!==id);S.routes=S.routes.filter(r=>r.a!==id&&r.b!==id);pruneMapReferences(S);S.contracts.forEach(c=>{if(c.location===id)c.location=''});if(S.company.location===id)S.company.location='';selected=null;commit()}
 function deleteRoute(id){if(!canEditMap())return;if(S.journey?.routeId===id){toast('Сначала завершите или отмените путешествие');return}if(!confirm('Удалить этот маршрут?'))return;S.routes=S.routes.filter(r=>r.id!==id);pruneMapReferences(S);selected=null;commit()}
-function setLocation(id){if(player||S.journey)return;if(S.company.location&&S.company.location!==id&&!confirm('Перенести компанию без путешествия?'))return;S.company.location=id;commit()}
+function setLocation(id){if(player||S.journey)return;if(S.company.location&&S.company.location!==id&&!confirm('Перенести компанию без путешествия?'))return;S.company.location=id;const stay=currentStay(S);if(stay){if(stay.location!==id)delete stay.rentals;stay.location=id}commit()}
 function entryNode(a){return `<button class="entry" onclick="selectItem('node',${jsid(a.id)})"><span class="sym" style="color:${safeColor(player&&faction(a.faction)?.hidden?'#a79668':faction(a.faction)?.color)}">${esc(type(a.type)[1])}</span><span class="content"><strong>${esc(a.name)}</strong><small>${esc(type(a.type)[2])} · ${esc(fName(a.faction))}</small></span>${S.company.location===a.id?'<span class="tag med">Здесь</span>':a.visibility==='rumor'?'<span class="tag">Слух</span>':!player&&a.visibility==='hidden'?'<span class="tag">Тайна</span>':''}</button>`}
 function riskTag(r){return `<span class="tag ${['low','med','high'][r.risk]}">${RISKS[r.risk]}</span>`}function duration(r){return r.min===r.max?`${r.min} дн.`:`${r.min}–${r.max} дн.`}
 function entryRoute(r,from){return `<button class="entry" onclick="selectItem('route',${jsid(r.id)})"><span class="sym" style="color:${kind(r.kind)[2]}">⌁</span><span class="content"><strong>${esc(from?nameOf(r.a===from?r.b:r.a):routeLabel(r))}</strong><small>${esc(kind(r.kind)[1])} · ${duration(r)}${r.name&&from?' · '+esc(r.name):''}</small></span>${r.status==='closed'?'<span class="tag high">Закрыт</span>':riskTag(r)}</button>`}
@@ -3787,7 +3794,7 @@ function renderSidebar(){const el=$('sidebar');if(!el)return;let h='<div class="
 function loadDemo(){if(!canEditMap()||S.nodes.length)return;const points=[['Терамор','port','f4',.70,.78],['Кабестан','port','f7',.76,.39],['Перекрёсток','village','',.44,.43],['Астранаар','village','f6',.23,.16],['Скрытые руины','ruin','',.29,.72]];S.nodes=points.map(p=>({id:uid(),name:p[0],type:p[1],faction:p[2],x:p[3],y:p[4],visibility:p[0]==='Скрытые руины'?'hidden':'known',desc:'Демонстрационная точка; положение и сведения условны.',notes:''}));const [a,b,c,d,e]=S.nodes.map(a=>a.id);const r=(a,b,name,kind,min,max,risk,events=DEF_EVENTS,visibility='known')=>({id:uid(),a,b,name,kind,min,max,risk,events:[...events],visibility,status:'open',cost:0,desc:'Демонстрационный маршрут.',notes:''});S.routes=[r(a,b,'Большой тракт','road',6,6,1,['Торговец предлагает редкий товар','Спокойная дорога','Спокойная дорога','Встречный караван','Патруль требует хартию','Мост разрушен диверсантами']),r(a,b,'Через Пылевые топи','wild',9,9,2,['Редкие алхимические растения','Спокойная дорога','Спокойная дорога','Хижина травницы','Заболоченная переправа','Логово чёрного дракона']),r(a,b,'Торговое судно','sea',3,5,0,['Выгодная сделка','Спокойное плавание','Спокойное плавание','Встречное судно','Шторм','Пиратские паруса']),r(b,c,'Караванный путь','road',2,2,1),r(c,d,'Северная дорога','road',4,4,1),r(c,e,'Забытая тропа','secret',3,3,2,DEF_EVENTS,'hidden')];S.company.location=a;selected={type:'node',id:a};delete S.engine.mapPlacements;delete S.engine.routeGeometries;mapData(S);commit();toast('Добавлены демонстрационные точки и маршруты')}
 function log(kind,title,text='',hidden=false,day=S.company.day){S.journal.unshift({id:uid(),kind,title,text,hidden,day,year:S.company.year})}
 function beginJourney(id){if(!canTravel()||S.journey||currentStay(S))return;const r=route(id),from=S.company.location;if(!r||r.status==='closed'||![r.a,r.b].includes(from))return;const to=from===r.a?r.b:r.a;const roster=S.company.members.filter(m=>m.active);openModal('Подготовка к путешествию',`<p class="muted">${esc(nameOf(from))} → ${esc(nameOf(to))} · ${duration(r)} · ${RISKS[r.risk]} опасность</p>${r.status==='conditional'?'<div class="notice">Путь доступен с условиями. Мастер должен подтвердить их выполнение.</div>':''}${r.desc?`<p style="margin-top:8px">${esc(r.desc)}</p>`:''}<form id="startForm">${selectField('Проводник','jg',[['random','Определить жребием (d'+(roster.length||1)+')'],...(roster.length?[['physical','Ввести физический жребий']]:[]),['','Без проводника'],...roster.map(m=>[m.id,memberName(m)])],'random')}<div id="manualGuide" class="hidden">${field('Номер на кубике (от 1 до '+roster.length+')','jgd',1,'number','min="1" max="'+Math.max(1,roster.length)+'"') }<small>${roster.map((m,i)=>`${i+1} — ${esc(memberName(m))}`).join(' · ')}</small></div>${field('Стоимость перехода для компании, зм','jc',r.cost,'number','min="0" step="0.01"')}${controls('Отправиться в путь')}</form>`);$('jg').onchange=()=>{$('manualGuide').classList.toggle('hidden',val('jg')!=='physical')};$('startForm').onsubmit=e=>{e.preventDefault();if(!canTravel()||S.journey||currentStay(S))return;const g=val('jg'),cost=player?r.cost:Math.max(0,n(val('jc')));if(cost>S.company.gold){toast('Недостаточно золота в казне');return}let guideDie=g==='random'&&roster.length?roll(roster.length):g==='physical'&&roster.length?int(val('jgd'),1,roster.length):null;let guide=['random','physical'].includes(g)?(guideDie?roster[guideDie-1]?.id:''):g;const days=r.min===r.max?r.min:r.min+roll(r.max-r.min+1)-1;S.company.gold=Math.round((S.company.gold-cost)*100)/100;S.engine.phase='travel';S.journey={routeId:id,from,to,routeName:routeLabel(r),start:S.company.day,days,risk:r.risk,events:[...r.events],guide,guideDie,guideSides:roster.length,cost,rolls:[],outcome:null,guideCheck:null};log('travel','Выход в путь',`${nameOf(from)} → ${nameOf(to)} · ${routeLabel(r)}. Проводник: ${memberName(S.company.members.find(m=>m.id===guide))}. ${days} дн. по плану.`);closeModal();commit()}}
-function journeyPanel(){const j=S.journey;if(!j)return '';const g=S.company.members.find(m=>m.id===j.guide);let h=`<section class="section stack"><div class="eyebrow">Путешествие в процессе</div><h3>${esc(nameOf(j.from))} → ${esc(nameOf(j.to))}</h3><p>${esc(j.routeName)} · ${j.days} дн. · ${RISKS[j.risk]} опасность</p><p class="muted">Проводник: <strong style="color:var(--ink)">${esc(memberName(g))}</strong>${j.guideDie?` (жребий d${j.guideSides}: ${j.guideDie})`:''}</p>`;if(j.guideCheck!==null&&j.guideCheck!==undefined)h+=`<p>Выживание: <strong>${j.guideCheck.total}</strong> (${j.guideCheck.roll}${j.guideCheck.mod>=0?'+':''}${j.guideCheck.mod})</p>`;else if(g&&canTravel())h+=`<button onclick="guideCheck()">Бросок Выживания d20 ${signed(guideModifier(g))}</button>`;if(j.outcome===null){if(canTravel())h+=`<button class="primary" onclick="rollJourney()">Бросить ${j.risk===1?'1d6':'2d6'} ${j.risk===0?'· меньший':j.risk===2?'· больший':''}</button><button class="ghost" onclick="manualRoll()">Ввести результат физических кубиков</button>`}else{h+=`<div class="dice">${j.rolls.map(v=>`<div class="die ${v===j.outcome?'chosen':''}">${v}</div>`).join('')}</div><div class="notice"><small>Событие · ${j.outcome}</small><h3>${esc(j.events[j.outcome-1])}</h3><p>${j.outcome>=5?'Разыграйте сцену перед завершением перехода.':j.outcome===4?'Решите, как компания взаимодействует со встречей.':'Путь продолжается.'}</p></div>${!player?'<button class="primary" onclick="finishJourney()">Завершить переход</button>':''}`}if(!player)h+='<button class="ghost danger" onclick="cancelJourney()">Отменить / прервать путь</button>';return h+'</section>'}
+function journeyPanel(){const j=S.journey;if(!j)return '';const g=S.company.members.find(m=>m.id===j.guide);let h=`<section class="section stack"><div class="eyebrow">Путешествие в процессе</div><h3>${esc(nameOf(j.from))} → ${esc(nameOf(j.to))}</h3><p>${esc(j.routeName)} · ${j.days} дн. · ${RISKS[j.risk]} опасность</p><p class="muted">Проводник: <strong style="color:var(--ink)">${esc(memberName(g))}</strong>${j.guideDie?` (жребий d${j.guideSides}: ${j.guideDie})`:''}</p>`;if(j.guideCheck!==null&&j.guideCheck!==undefined)h+=`${rollCard({label:"Выживание",raw:[j.guideCheck.roll],natural:j.guideCheck.roll,sides:20,mod:j.guideCheck.mod,total:j.guideCheck.total})}`;else if(g&&canTravel())h+=`<button onclick="guideCheck()">Бросок Выживания d20 ${signed(guideModifier(g))}</button>`;if(j.outcome===null){if(canTravel())h+=`<button class="primary" onclick="rollJourney()">Бросить ${j.risk===1?'1d6':'2d6'} ${j.risk===0?'· меньший':j.risk===2?'· больший':''}</button><button class="ghost" onclick="manualRoll()">Ввести результат физических кубиков</button>`}else{h+=`${rollCard({label:"Случайное событие",raw:j.rolls,natural:j.outcome,sides:6,total:j.outcome,mode:j.risk===0?"dis":j.risk===2?"adv":"normal"})}<div class="notice"><small>Событие · ${j.outcome}</small><h3>${esc(j.events[j.outcome-1])}</h3><p>${j.outcome>=5?'Разыграйте сцену перед завершением перехода.':j.outcome===4?'Решите, как компания взаимодействует со встречей.':'Путь продолжается.'}</p></div>${!player?'<button class="primary" onclick="finishJourney()">Завершить переход</button>':''}`}if(!player)h+='<button class="ghost danger" onclick="cancelJourney()">Отменить / прервать путь</button>';return h+'</section>'}
 function guideCheck(){const j=S.journey;if(!j||j.guideCheck!=null)return;const g=S.company.members.find(m=>m.id===j.guide);if(!g)return;const d=roll(20),mod=guideModifier(g);j.guideCheck={roll:d,mod,total:d+mod};commit()}
 function applyRoll(vals){const j=S.journey;if(!j||j.outcome!==null)return;j.rolls=vals;j.outcome=j.risk===0?Math.min(...vals):j.risk===2?Math.max(...vals):vals[0];commit()}
 function rollJourney(){const j=S.journey;if(!j||j.outcome!==null)return;applyRoll(Array.from({length:j.risk===1?1:2},()=>roll(6)))}
@@ -4077,7 +4084,7 @@ function uxDismissPopup(){clearTimeout(uxPopupTimer);uxPopupTimer=null;$('uxAchi
 function uxToolbar(){const el=$('uxTools');if(!el)return;const count=uxNotifications().filter(r=>!uxReadSet()[1].has(r.notification)).length;el.innerHTML=`<button onclick="uxSearch()" title="Поиск по всему Атласу">⌕ Поиск</button><button onclick="uxFavorites()">☆ Избранное</button><button onclick="uxInbox()">♢ Уведомления${count?' <b class="ux-count">'+count+'</b>':''}</button>${!player?`<button onclick="uxArchiveView()">Архив</button><button onclick="uxHistory()">История</button><button title="Отменить последнее действие" ${uxUndo.length?'':'disabled'} onclick="uxRestore(false)">↶</button><button title="Повторить действие" ${uxRedo.length?'':'disabled'} onclick="uxRestore(true)">↷</button>`:''}`}
 function uxDecorate(){uxToolbar();const hero=document.querySelector('.home-hero');if(hero){const img=uxPrepare().cover;if(img){hero.style.backgroundImage=`linear-gradient(90deg,rgba(13,20,16,.94),rgba(13,20,16,.42)),url("${img}")`;hero.style.backgroundSize='cover';hero.style.backgroundPosition='center'}if(!player&&!hero.querySelector('.ux-cover')){const b=document.createElement('button');b.className='ghost ux-cover';b.textContent='▧ Обложка';b.onclick=uxCover;hero.append(b)}}uxLinkify($('main'))}
 const uxBaseRender=render;render=function(){uxPrepare();uxBaseRender();uxDecorate()};
-commit=function(){portalData();checkAchievements();uxTrack();save();render()};
+commit=function(){refreshStayRegion(S);portalData();checkAchievements();uxTrack();save();render()};
 const uxBaseInit=init;init=async function(){await uxBaseInit();uxLast=uxSnapshot();uxToolbar()};
 const uxBasePortal=openPortalRecord;openPortalRecord=function(k,id){uxBasePortal(k,id);if(uxFind(k,id))uxDetailExtras(k,id)};
 const uxBaseQuest=openMapQuest;openMapQuest=function(id){uxBaseQuest(id);if(uxFind('contract',id))uxDetailExtras('contract',id)};
@@ -4135,8 +4142,10 @@ function applyCommand(source, actor, name, payload, key) {
     "Операция уже применена",
   );
   const next = structuredClone(source);
+  refreshStayRegion(next);
   if (payload.companion) applyCompanionContext(next, actor, name, payload);
   cmd.run(next, payload, actor);
+  refreshStayRegion(next);
   let event = name,
     recipient = payload.hero;
   if (name === "quest" || name === "resolveCompanionRequest" && next.engine.companionRequests?.find((row) =>
@@ -4145,7 +4154,7 @@ function applyCommand(source, actor, name, payload, key) {
     event = next.engine.completions.length > (source.engine.completions || []).length && resolution?.success ? "quest" : "";
     recipient = resolution?.hero;
   }
-  if (name === "gather" && !currentStay(next).history.at(-1)?.item_id)
+  if (name === "gather" && !gatheredResources(currentStay(next).history.at(-1)).length)
     event = "";
   if (name === "work" || name === "staffWork") {
     const project = byId(next.engine.projects, payload.project);
@@ -4703,14 +4712,14 @@ function ability(p, { stat, skill, tool, mode, dc }, die = dice) {
     raw.push(die(20));
     natural = (advantage ? Math.max : Math.min)(...raw);
   }
-  const mod =
-    Math.floor((p.stats[stat] - 10) / 2) +
-    bv(p) * Math.max(trained, toolPro ? 1 : 0) +
-    p.bonus;
+  const attribute = Math.floor((p.stats[stat] - 10) / 2);
+  const proficiency = bv(p) * Math.max(trained, toolPro ? 1 : 0);
+  const bonus = p.bonus || 0, mod = attribute + proficiency + bonus;
   return {
     source: { book: "phb2024", printed_page: 14 },
-    natural,
-    raw,
+    natural, raw, stat, skill, tool, sides:20,
+    mode:raw.length === 1 ? "normal" : disadvantage ? "dis" : "adv",
+    attribute, proficiency, bonus,
     mod,
     total: natural + mod,
     dc,
@@ -4805,6 +4814,7 @@ register("roll", "hero", (s, p) => {
         raw: Array.from({ length: integer(p.count, 1, 50) }, () =>
           dice(integer(p.sides, 2, 1000)),
         ),
+        sides: p.sides,
         mod: 0,
         dc: p.dc,
       }
@@ -4844,6 +4854,18 @@ function regionAt(s, n) {
       ? [{region, depth:mapAncestry(maps, boundary.map_id).length}] : [];
   }).sort((a,b) => (b.region.priority || 0) - (a.region.priority || 0) || b.depth - a.depth ||
     a.region.id.localeCompare(b.region.id))[0]?.region;
+}
+function refreshStayRegion(s) {
+  const stay = currentStay(s);
+  if (!stay) return;
+  if (stay.regionMode == null) stay.regionMode = stay.region ? "manual" : "auto";
+  if (stay.regionMode === "auto") {
+    if (s.company.location && stay.location !== s.company.location) {
+      stay.location = s.company.location;
+      stay.rentals = {};
+    }
+    stay.region = regionAt(s, (s.nodes || []).find((row) => row.id === stay.location))?.id || "";
+  }
 }
 function currentStay(s) {
   return foundation(s).stays.find((x) => !x.closed);
@@ -4892,7 +4914,7 @@ register("stay", "master", (s, p) => {
   s.engine.phase = "stay";
   s.engine.stays.push({
     ...p,
-    region,
+    region, regionMode:p.region ? "manual" : "auto",
     id: crypto.randomUUID(),
     start: s.company.day,
     spent: {},
@@ -4913,7 +4935,7 @@ register("editStay", "master", (s, p) => {
   if (region) byId(s.engine.regions, region);
   if (stay.location !== location.id) delete stay.rentals;
   const { startDay, ...settings } = p;
-  Object.assign(stay, settings, { region });
+  Object.assign(stay, settings, { region, regionMode:p.region ? "manual" : "auto" });
   s.company.location = location.id;
 });
 register("rest", "hero", (s, p) => spend(s, p.hero, p.hours, "Отдых"));
@@ -5282,7 +5304,8 @@ function rollForm(stat = "", skill = "") {
   const hero = chosen(),
     p = profile(S, hero),
     rows = (o) => Object.keys(o).map((k) => [k, k]);
-  commandForm(
+  const commandKey = crypto.randomUUID();
+  form(
     "Проверка героя",
     pick("Навык", "skill", [["", "Без навыка"], ...rows(skills)], skill) +
       pick("Характеристика", "stat", [["", "По навыку"], ...opts(stats)], stat) +
@@ -5304,12 +5327,11 @@ function rollForm(stat = "", skill = "") {
       ) +
       input("Сложность", "dc", "number", 10) +
       input("Произвольный бросок (например 2d6)", "custom"),
-    "roll",
-    () => {
+    async () => {
       const d = val("custom").trim(),
         m = /^(\d+)d(\d+)$/i.exec(d);
       requireThat(!d || m, "Формат NdM");
-      return {
+      await execute("roll",{
         hero,
         dc: num("dc"),
         stat: val("stat") || skills[val("skill")] || "str",
@@ -5318,7 +5340,8 @@ function rollForm(stat = "", skill = "") {
         mode: val("mode"),
         count: m && +m[1],
         sides: m && +m[2],
-      };
+      },commandKey);
+      openModal("Проверка героя",rollCard(S.engine.rolls.find((row) => row.hero === hero),true));
     },
     "Бросить",
   );
@@ -5337,7 +5360,7 @@ function stayForm(edit = null) {
         "Регион",
         "reg",
         [["", "Определить по карте"], ...pairs(S.engine.regions)],
-        edit?.region || "",
+        edit?.regionMode === "auto" ? "" : edit?.region || "",
       ) +
       (edit
         ? ""
@@ -6632,6 +6655,28 @@ function renderMapRegion(id) {
     (canEditMap() ? visualAction("Изменить границу","startRegionShape("+jsid(id)+")") : "")+'</div>'+
     '<h3>Места на этой карте</h3>'+ (places.length ? places.map((p) =>
       visualAction(p.name,"focusMapPlace("+jsid(p.id)+")")).join("") : '<p>Пока нет мест в этом регионе.</p>')+'</section></div>';
+}
+
+function rollCard(r, expanded = false) {
+  if (!r) return "";
+  const raw = r.raw || [], sides = r.sides || (r.natural != null ? 20 : null);
+  const chosen = raw.indexOf(r.natural);
+  const showDC = Number.isFinite(r.dc) && (!player || r.showDC !== false);
+  const outcome = r.success === false ? "Провал" : r.success === true ?
+    (showDC && r.total - r.dc >= 5 ? "Отличный результат" : "Успех") : "";
+  const context = [stats[r.stat],r.skill,r.tool,r.mode === "adv" ? "Преимущество" : r.mode === "dis" ? "Помеха" : r.mode === "normal" ? "Обычный" : ""];
+  const details = [["Характеристика",r.attribute],["Владение",r.proficiency],["Прочие бонусы",r.bonus]]
+    .filter(([,value]) => Number.isFinite(value)).map(([label,value]) => label+" "+signed(value));
+  return '<article class="kit-panel atlas-roll"><h4>'+esc(r.label || "Бросок")+'</h4><small>'+
+    esc(context.filter(Boolean).join(" · "))+'</small><div class="atlas-roll-values">'+
+    raw.map((value,i) => '<span class="atlas-die'+(chosen >= 0 && chosen !== i ? ' muted' : '')+'">'+
+      esc((sides ? 'd'+sides+' · ' : '')+value)+'</span>').join("")+
+    (Number.isFinite(r.mod) ? '<span>'+esc(signed(r.mod))+'</span>' : '')+
+    '<strong>'+esc(r.total == null ? "" : "= "+r.total)+'</strong></div>'+
+    (expanded && details.length ? '<small>'+esc(details.join(" · "))+'</small>' : "")+
+    '<p class="'+(r.success === false ? "game-bad" : r.success ? "game-good" : "")+'">'+
+    esc([outcome,(sides === 20 && [1,20].includes(r.natural)) ? "Натуральная "+r.natural : "",showDC ? "Сл "+r.dc : ""]
+      .filter(Boolean).join(" · "))+'</p></article>';
 }
 
 const rulebook = {
@@ -8289,35 +8334,68 @@ register("gold", "master", (s, p) => {
   h.wallet += p.amount;
   s.company.gold -= p.amount;
 });
+const gatherChecks = {
+  mining:{stat:"str",skill:"Атлетика"}, herbalism:{stat:"wis",skill:"Выживание"},
+  fishing:{stat:"dex",skill:"Выживание"}, hunt:{stat:"dex",skill:"Выживание"},
+  skinning:{stat:"dex",skill:"Выживание"}, archaeology:{stat:"int",skill:"История"},
+};
+const craftChecks = {
+  smithing:"str", leather:"dex", tailor:"dex", jewelry:"dex", engineering:"int",
+  alchemy:"int", enchanting:"int", inscription:"int", cooking:"wis",
+};
+const harvestRanges = [[1,2,0],[4,6,0],[6,8,1],[8,12,2]];
+function gatheredResources(entry) {
+  return entry?.loot || (entry?.item_id ? [{item_id:entry.item_id,qty:entry.qty}] : []);
+}
+function weightedLoot(rows, die) {
+  let weight = die(rows.reduce((sum,row) => sum+row.weight,0));
+  return rows.find((row) => (weight -= row.weight) <= 0);
+}
+function bulkGather(rows, rule, check, dc, die, items = []) {
+  const margin = check.total-dc;
+  const tier = check.natural === 20 ? 3 : margin >= 5 ? 2 : check.success ? 1 : 0;
+  const [min,max,extra] = harvestRanges[tier];
+  const regular = rows.filter((row) => row.min_margin <= 0 && (tier > 0 || row.min_margin === 0 || margin >= row.min_margin));
+  const unique = new Set(items.filter((row) => row.stackable === false).map((row) => row.id));
+  const rare = tier < 2 ? [] : rows.filter((row) => row.min_margin > 0 &&
+    row.min_margin <= (tier === 3 ? Math.max(margin,5) : margin) && (row.rare_chance == null || die(100) <= row.rare_chance));
+  const harvest = new Map(), used = new Set();
+  function pickUnits(pool, units, rare) {
+    for (let i=0; i<units; i++) {
+      const available = pool.filter((row) => (row.stock == null || row.stock > 0) &&
+        (!unique.has(row.item_id) || !used.has(row.item_id)));
+      if (!available.length) break;
+      const fresh = available.filter((row) => !used.has(row.item_id));
+      const row = weightedLoot(fresh.length ? fresh : available,die);
+      const item = harvest.get(row.item_id) || {item_id:row.item_id,qty:0,rare};
+      item.qty++;
+      harvest.set(row.item_id,item);
+      used.add(row.item_id);
+      if (row.stock != null) row.stock--;
+    }
+  }
+  if (tier > 0 || !rule.no_failure_loot) pickUnits(regular,min + die(max-min+1)-1,false);
+  pickUnits(rare,extra,true);
+  return [...harvest.values()];
+}
 function gatheringDetails(s, p) {
   const h = profile(s, p.hero),
     t = currentStay(s),
     e = economy(s),
     id = p.profession;
-  requireThat(
-    t && eligibleProfession(s, h, id),
-    "Нужна стоянка и подходящие владения",
-  );
-  const rows = e.loot.filter(
-    (r) =>
-      r.region_id === t.region &&
-      r.profession_id === id &&
-      (r.stock == null || r.stock > 0),
-  );
-  requireThat(rows.length, "В регионе нет доступного ресурса");
-  const rule = rows[0],
-    prof = byId(e.professions, id),
-    region = byId(e.regions, t.region);
-  if (rule.required_tool_id)
-    requireThat(
-      s.company.inventory.some(
-        (x) =>
-          x.item_id === rule.required_tool_id &&
-          x.owner === "member:" + p.hero &&
-          x.qty > 0,
-      ),
-      "Нужно оборудование",
-    );
+  requireThat(t && s.engine.phase === "stay", "Нужна активная стоянка");
+  requireThat(t.region, "Регион стоянки не определён");
+  requireThat(learnedProfession(h,id), "Профессия не изучена");
+  requireThat(eligibleProfession(s,h,id), "Нужны подходящие владения");
+  const table = e.loot.filter((row) => row.region_id === t.region && row.profession_id === id &&
+    (!row.hidden && !row.archived));
+  requireThat(table.length, "В регионе нет таблицы добычи этой профессии");
+  const prof = byId(e.professions,id), region = byId(e.regions,t.region);
+  const supported = table.filter((row) => !row.required_tool_id || s.company.inventory.some((item) =>
+    item.item_id === row.required_tool_id && item.owner === "member:"+p.hero && item.qty > 0 && !item.hidden));
+  requireThat(supported.length, "Нужно оборудование");
+  const rule = supported[0], rows = supported.filter((row) => row.stock == null || row.stock > 0);
+  requireThat(rows.length, "Запасы ресурсов исчерпаны");
   const count = t.history.filter(
     (x) => x.hero === p.hero && x.activity === id,
   ).length;
@@ -8356,11 +8434,12 @@ function gatheringDetails(s, p) {
   const heroProfile = {
     ...h,
     bonus:
-      h.bonus +
+      (h.bonus || 0) +
       effects.reduce((total, effect) => total + (effect.bonus || 0), 0),
   };
   const modifiers = {
-    skill: rule.skill || (id === "archaeology" ? "История" : "Выживание"),
+    ...(gatherChecks[id] || { skill:rule.skill || "Выживание" }),
+    ...(rule.check_stat ? { stat:rule.check_stat, skill:rule.skill || gatherChecks[id]?.skill } : {}),
     tool: prof.tools?.find((tool) => h.tools.includes(tool)),
     dc,
     mode: effects.some((effect) => effect.advantage) ? "adv" : "normal",
@@ -8378,6 +8457,10 @@ function gatheringDetails(s, p) {
     modifiers,
     heroProfile,
   };
+}
+function supportedFlatRows(e,t,id) {
+  return !e.loot.some((row) => row.region_id === t.region && row.profession_id === id &&
+    !row.hidden && !row.archived && (row.min_quantity !== 1 || row.max_quantity !== 1));
 }
 function gather(s, p, die = dice) {
   const id = p.profession;
@@ -8403,6 +8486,14 @@ function gather(s, p, die = dice) {
     label: prof.name,
     showDC: t.showDC !== false,
   });
+  const bulk = rule.gathering_profile === "bulk" || !rule.gathering_profile &&
+    ["mining","herbalism"].includes(id) && supportedFlatRows(e,t,id);
+  if (bulk && !["archaeology","skinning","fishing"].includes(id)) {
+    const loot = bulkGather(rows,rule,check,dc,die,e.items);
+    for (const row of loot) deposit(s,row.item_id,"member:"+p.hero,row.qty);
+    Object.assign(t.history.at(-1),{loot,...(!loot.length && rule.fail_text ? {result:rule.fail_text} : {})});
+    return;
+  }
   if (
     id === "archaeology" ||
     (id === "fishing" && check.natural === 20 && rule.treasure_id)
@@ -8690,6 +8781,8 @@ function recipeBook() {
   openCraftTab("recipes");
 }
 
+const conditionCatalogs = [["profession","professions"],["item","items"],["recipe","recipes"],
+  ["faction","factions"],["npc","people"],["achievement","achievements"],["quest","contracts"],["option","solutions"]];
 function meetsConditions(s, hero, c = {}) {
   const h = profile(s, hero),
     m = heroOf(s, hero),
@@ -8710,7 +8803,7 @@ function meetsConditions(s, hero, c = {}) {
   if (
     c.item &&
     !s.company.inventory.some(
-      (i) => i.owner === "member:" + hero && i.item_id === c.item && i.qty > 0,
+      (i) => i.owner === "member:" + hero && i.item_id === c.item && i.qty > 0 && !i.hidden,
     )
   )
     return false;
@@ -8730,10 +8823,11 @@ function meetsConditions(s, hero, c = {}) {
       ))
   )
     return false;
+  if (c.phase && c.phase !== s.engine.phase) return false;
   if (
     c.quest &&
-    !e.completions.some((r) => r.hero === hero && r.quest === c.quest && r.success !== false) &&
-    !s.contracts.some((r) => r.id === c.quest && r.status === "done")
+    !e.completions.some((r) => r.hero === hero && r.quest === c.quest && r.success !== false && (!c.option || r.option === c.option)) &&
+    (c.option || !s.contracts.some((r) => r.id === c.quest && r.status === "done"))
   )
     return false;
   return true;
@@ -8749,22 +8843,23 @@ function questAvailable(s, q, hero) {
     t = currentStay(s),
     c = q.conditions || {};
   if (
-    !t ||
+    q.type === "delivery" || q.type === "local" && !t ||
+    q.hero_id && q.hero_id !== hero || q.phase && q.phase !== s.engine.phase ||
     ["locked", "done", "failed", "cancelled", "paused", "draft"].includes(q.status) ||
     q.archived ||
     q.conditionsUnavailable ||
     q.hidden ||
-    (q.region_id && q.region_id !== t.region) ||
-    (q.location && q.location !== t.location)
+    (q.region_id && q.region_id !== (t?.region || regionAt(s,(s.nodes || []).find((n) => n.id === s.company.location))?.id)) ||
+    (q.location && q.location !== (t?.location || s.company.location))
   )
     return false;
-  if (!meetsConditions(s, hero, c) || pendingErrands(s, hero).some((row) => row.quest === q.id)) return false;
+  if (!meetsConditions(s, hero, c) || pendingErrands(s, q.recipient === "company" ? null : hero).some((row) => row.quest === q.id)) return false;
   return !e.completions.some(
     (r) =>
-      r.hero === hero &&
+      (r.hero === hero || q.recipient === "company" && r.success !== false) &&
       r.quest === q.id &&
       (q.repeat === "stay"
-        ? r.stay === t.id
+        ? r.stay === t?.id
         : q.repeat === "day"
           ? r.day === s.company.day
           : q.period
@@ -8842,8 +8937,9 @@ function pendingErrands(s, hero) {
   return (s.engine.companionRequests || []).filter((row) =>
     row.kind === "errand" && row.status === "pending" && (!hero || row.hero === hero));
 }
-function errandCost(s, q, hero) {
-  const cost = { hours: q.hours ?? 1, gold: q.cost_gold || 0, item: q.cost_item_id, qty: q.cost_quantity || 0 };
+function errandCost(s, q, hero, option = {}) {
+  const policy = {...q,...Object.fromEntries(Object.entries(option).filter(([,value]) => value != null))};
+  const cost = { hours: policy.hours ?? (q.type === "local" ? 1 : 0), gold: policy.cost_gold || 0, item: policy.cost_item_id, qty: policy.cost_quantity || 0 };
   const reasons = [];
   if (remaining(s, hero) < cost.hours) reasons.push("Недостаточно времени");
   if (profile(s, hero).wallet < cost.gold) reasons.push("Недостаточно золота");
@@ -8862,6 +8958,8 @@ const errandRewardTargets = {
 };
 function validateErrandReward(s, reward) {
   requireThat(["success", "failure"].includes(reward.when), "Укажите исход для награды");
+  if (reward.hero_id) heroOf(s,reward.hero_id);
+  if (reward.recipient === "company") requireThat(!["recipe","contact"].includes(reward.type), "Для этой награды нужен герой");
   if (reward.type === "gold") integer(reward.amount, 0);
   else {
     requireThat(Object.hasOwn(errandRewardTargets, reward.type), "Неизвестная награда");
@@ -8873,15 +8971,15 @@ function validateErrandReward(s, reward) {
 }
 register("errand", "master", (s, p) => {
   const e = adventure(s), id = p.id || crypto.randomUUID();
-  requireThat(p.title?.trim() && p.options?.length, "Нужны название и варианты");
+  requireThat(p.title?.trim() && Array.isArray(p.options), "Нужны название и варианты");
   const prior = s.contracts.find((row) => row.id === id);
-  requireThat(!prior || prior.type === "local", "ID занят контрактом");
+  requireThat(prior?.type !== "delivery" && p.type !== "delivery", "Поставки настраиваются отдельно");
   const q = {
-    id, title: p.title.trim(), type: "local", desc: p.desc, region_id: p.region_id,
+    id, title: p.title.trim(), type: prior ? prior.type : p.type || "local", desc: p.desc, region_id: p.region_id,
     hours: integer(p.hours, 0), repeat: p.repeat, period: p.period || 0,
     conditions: p.conditions || {}, status: p.status ?? prior?.status ?? "available",
   };
-  for (const key of ["location", "giver", "faction", "hidden", "cost_gold", "cost_item_id", "cost_quantity"])
+  for (const key of ["location", "giver", "faction", "hidden", "cost_gold", "cost_item_id", "cost_quantity", "allow_proposal", "recipient", "hero_id", "phase"])
     if (Object.hasOwn(p, key)) q[key] = p[key];
   for (const [key, rows] of [["location",s.nodes],["giver",s.portal.people],["faction",s.factions],
     ["region_id",e.regions],["cost_item_id",e.items]])
@@ -8896,13 +8994,21 @@ register("errand", "master", (s, p) => {
     const mode = errandMode(o);
     requireThat(o.name?.trim() && Object.hasOwn(errandModes, mode), "Проверьте вариант");
     if (mode === "check") {
-      requireThat(Object.hasOwn(skills, o.skill), "Выберите навык");
+      requireThat(o.skill ? Object.hasOwn(skills, o.skill) : Object.hasOwn(stats,o.stat) || craftChecks[o.profession_id], "Выберите навык");
       integer(o.dc, 0, 100);
+    }
+    requireThat(!o.roll_mode || ["normal","adv","dis"].includes(o.roll_mode), "Неизвестный режим броска");
+    if (o.hours != null) integer(o.hours,0);
+    if (o.cost_gold != null) integer(o.cost_gold,0);
+    if (o.cost_item_id) {
+      byId(e.items,o.cost_item_id);
+      integer(o.cost_quantity,1);
     }
     const existing = o.id && e.solutions.find((row) => row.id === o.id && row.quest_id === id);
     const key = existing?.id || crypto.randomUUID();
     const fields = {name:o.name.trim(), skill:o.skill, stat:o.stat, tool:o.tool, dc:o.dc,
-      success:o.success, failure:o.failure, secret:!!o.secret};
+      success:o.success, failure:o.failure, secret:!!o.secret,
+      ...Object.fromEntries(["description","profession_id","roll_mode","conditions","hours","cost_gold","cost_item_id","cost_quantity","outcome","hidden"].filter((k) => Object.hasOwn(o,k)).map((k) => [k,o[k]]))};
     const { rewards, gold } = o;
     if (existing) Object.assign(existing, fields, {mode});
     else e.solutions.push({ ...fields, mode, id:key, quest_id:id });
@@ -8923,12 +9029,15 @@ register("errand", "master", (s, p) => {
   }
 });
 function finishErrand(s, entry, success, result, rewards) {
-  for (const reward of rewards)
-    if (reward.when === (success ? "success" : "failure")) grant(s, reward, entry.hero);
+  const granted = rewards.filter((row) => row.when === (success ? "success" : "failure"));
+  for (const reward of granted)
+    grant(s, reward, reward.recipient === "company" ? "" : reward.hero_id || entry.hero);
+  const quest = byId(s.contracts,entry.quest);
+  if (success && quest.recipient === "company" && (!quest.repeat || quest.repeat === "once")) quest.status = "done";
   const text = result || (success ? "Поручение выполнено" : "Поручение не удалось");
   adventure(s).completions.push({
     hero:entry.hero, quest:entry.quest, option:entry.option, stay:entry.stay, day:entry.day,
-    year:entry.year, success, result:text,
+    year:entry.year, success, result:text, rewards:granted,
   });
   (s.journal ??= []).unshift({
     id: crypto.randomUUID(), kind: "contract", title: entry.title, text, hidden: true,
@@ -8946,10 +9055,14 @@ function resolveErrandRequest(s, request, p) {
   delete request.resolution;
 }
 register("quest", "hero", (s, p) => {
-  const e = adventure(s), q = byId(s.contracts, p.quest), o = byId(e.solutions, p.option);
-  requireThat(q.type === "local" && q.id === o.quest_id && !o.hidden && !o.archived &&
-    s.engine.phase === "stay" && questAvailable(s, q, p.hero), "Поручение недоступно");
-  const cost = errandCost(s, q, p.hero);
+  const e = adventure(s), q = byId(s.contracts,p.quest);
+  const proposed = !p.option && q.allow_proposal && typeof p.message === "string" && p.message.trim() && p.message.length <= 4000;
+  const o = proposed ? {quest_id:q.id,name:p.message.trim(),mode:"master",hours:0,cost_gold:0,cost_item_id:""} : byId(e.solutions,p.option);
+  requireThat(q.type !== "delivery" && q.id === o.quest_id && !o.hidden && !o.archived && !o.conditionsUnavailable &&
+    (q.type !== "local" || s.engine.phase === "stay") && questAvailable(s, q, p.hero) && meetsConditions(s,p.hero,o.conditions), "Поручение недоступно");
+  const cost = errandCost(s, q, p.hero, o);
+  integer(cost.hours,0);
+  integer(cost.gold,0);
   requireThat(!cost.reasons.length, cost.reasons.join(" · "));
   if (cost.hours) spend(s, p.hero, cost.hours, q.title);
   if (cost.gold) {
@@ -8957,8 +9070,13 @@ register("quest", "hero", (s, p) => {
     purse.wallet = tradeMoney(purse.wallet - cost.gold);
   }
   if (cost.item) take(s, cost.item, "member:" + p.hero, cost.qty, (row) => !row.hidden);
-  const entry = { hero:p.hero, quest:q.id, option:o.id, stay:currentStay(s).id, day:s.company.day, year:s.company.year, title:q.title };
-  const rewards = e.rewards.filter((row) => row.solution_id === o.id);
+  const entry = { hero:p.hero, quest:q.id, option:o.id, stay:currentStay(s)?.id, day:s.company.day, year:s.company.year, title:q.title };
+  const defaults = (q.rewards || []).filter((row) => ["gold","item","rep","recipe","contact","discover","achievement"].includes(row.type) &&
+    (row.type !== "item" || row.item_id))
+    .map((row) => ({...row,when:row.when || "success",quantity:row.quantity || row.qty,
+      recipient:row.recipient || (["gold","item"].includes(row.type) ? q.recipient : undefined),
+      secret:!q.rewardRevealed && (row.secret || q.rewardHidden)}));
+  const rewards = [...defaults,...e.rewards.filter((row) => o.id && row.solution_id === o.id)];
   const mode = errandMode(o);
   if (mode === "master") {
     (e.companionRequests ??= []).unshift({
@@ -8967,10 +9085,10 @@ register("quest", "hero", (s, p) => {
     });
     return;
   }
-  let success = true;
+  let success = o.outcome !== "failure";
   if (mode === "check") {
-    const roll = ability(profile(s, p.hero), { skill:o.skill, tool:o.tool, stat:o.stat, dc:o.dc, mode:"normal" });
-    e.rolls.unshift({ ...roll, hero:p.hero, label:q.title, showDC:!o.secret && currentStay(s).showDC !== false });
+    const roll = ability(profile(s, p.hero), { skill:o.skill, tool:o.tool, stat:o.stat || craftChecks[o.profession_id], dc:o.dc, mode:o.roll_mode });
+    e.rolls.unshift({ ...roll, hero:p.hero, label:q.title, showDC:!o.secret && currentStay(s)?.showDC !== false });
     success = roll.success;
   }
   finishErrand(s, entry, success, success ? o.success : o.failure, rewards);
@@ -9010,7 +9128,8 @@ function errandChoices(rows) {
   return [["", "Без выбора"], ...(rows || []).map((row) => [row.id, row.name || row.title || row.id])
     .sort((a,b) => a[1].localeCompare(b[1], "ru"))];
 }
-function errandEditor(quest = null) {
+function errandEditor(quest = null, type = "local") {
+  const local = quest ? quest.type === "local" : type === "local";
   const c = quest?.conditions || {}, e = adventure(S);
   const constraints = [
     ["profession","Профессия",e.professions], ["item","Нужен предмет",e.items],
@@ -9020,16 +9139,19 @@ function errandEditor(quest = null) {
     ["faction","Фракция для условия репутации",S.factions],
   ];
   const key = crypto.randomUUID();
-  form("Местное поручение",
+  form(local ? "Местное поручение" : "Настройка приключения",
     input("Название","qt","text",quest?.title || "","required") + area("Вступление","qd",quest?.desc || "") +
     '<div class="cols">' +
     pick("Место","questLocation",errandChoices(S.nodes),quest?.location || "") +
     pick("Регион","qr",errandChoices(e.regions),quest?.region_id || "") +
     pick("NPC","questGiver",errandChoices(S.portal.people),quest?.giver || "") +
     pick("Фракция","questFaction",errandChoices(S.factions),quest?.faction || "") + '</div>' +
+    check("Предлагать своё решение","allowQuestProposal",quest?.allow_proposal) +
+    pick("Получатель","questRecipient",[["hero","Подходящий герой"],["company","Компания"]],quest?.recipient || "hero") +
+    pick("Конкретный герой","questAssignee",errandChoices(S.company.members),quest?.hero_id || "") +
     check("Скрыть поручение от игроков","questPrivate",quest?.hidden) +
     '<details><summary>Расходы и повторение</summary>' +
-    input("Часов","qh","number",quest?.hours ?? 1,'min="0" required') +
+    input("Часов","qh","number",quest?.hours ?? (local ? 1 : 0),'min="0" required') +
     input("Золото, зм","questGold","number",quest?.cost_gold || 0,'min="0"') +
     pick("Расходуемый предмет","questCostItem",errandChoices(e.items),quest?.cost_item_id || "") +
     input("Количество предметов","questCostQty","number",quest?.cost_quantity || 1,'min="1"') +
@@ -9049,13 +9171,13 @@ function errandEditor(quest = null) {
       filters.level = num("cond-level");
       filters.rep = num("cond-rep");
       const options = [...$("optionsBox").children].map((el,i) => ({
-        id: el.dataset.id || undefined, stat: el.dataset.stat || undefined, name: val("op"+i),
+        id: el.dataset.id || undefined, stat: val("questStat"+i) || undefined, profession_id:val("questProfession"+i), roll_mode:val("questRollMode"+i), description:val("questDescription"+i), outcome:val("questOutcome"+i), name: val("op"+i),
         mode:val("questMode"+i), skill:val("skill"+i), dc:num("dc"+i), tool:val("tool"+i),
         success:val("win"+i), failure:val("loss"+i), secret:$("secretCheck"+i).checked,
         rewards:[...el.querySelectorAll(".errand-reward")].map(readErrandReward),
       }));
       await execute("errand", {
-        id:quest?.id, title:val("qt"), desc:val("qd"), location:val("questLocation"), region_id:val("qr"),
+        id:quest?.id, type:local ? "local" : "story", recipient:val("questRecipient"), hero_id:val("questAssignee"), allow_proposal:$("allowQuestProposal").checked, title:val("qt"), desc:val("qd"), location:val("questLocation"), region_id:val("qr"),
         giver:val("questGiver"), faction:val("questFaction"), hidden:$("questPrivate").checked,
         hours:num("qh"), cost_gold:num("questGold"), cost_item_id:val("questCostItem"),
         cost_quantity:val("questCostItem") ? num("questCostQty") : 0,
@@ -9069,9 +9191,14 @@ function errandEditor(quest = null) {
     el.dataset.stat = o.stat || "";
     el.innerHTML = "<summary>Решение " + (i+1) + "</summary>" +
       input("Действие","op"+i,"text",o.name || "","required") +
+      area("Описание действия","questDescription"+i,o.description || "") +
+      pick("Исход текстового выбора","questOutcome"+i,[["success","Успех"],["failure","Провал"]],o.outcome || "success") +
       pick("Способ решения","questMode"+i,Object.entries(errandModes),errandMode(o)) +
       '<div id="questCheck'+i+'">' +
-      pick("Навык","skill"+i,Object.keys(skills).map((name) => [name,name]),o.skill || "Атлетика") +
+      pick("Профессия","questProfession"+i,errandChoices(e.professions),o.profession_id || "") +
+      pick("Характеристика","questStat"+i,[["","По навыку или профессии"],...Object.entries(stats)],o.stat || "") +
+      pick("Режим броска","questRollMode"+i,[["normal","Обычный"],["adv","Преимущество"],["dis","Помеха"]],o.roll_mode || "normal") +
+      pick("Навык","skill"+i,[["","Без навыка"],...Object.keys(skills).map((name) => [name,name])],o.skill ?? "Атлетика") +
       input("Инструмент","tool"+i,"text",o.tool || "") + input("Сл","dc"+i,"number",o.dc ?? 10,'min="0" max="100"') +
       check("Скрыть сложность","secretCheck"+i,o.secret) + '</div>' +
       area("Результат успеха","win"+i,o.success || "") + area("Результат провала","loss"+i,o.failure || "") +
@@ -9092,7 +9219,7 @@ function errandEditor(quest = null) {
   $("addOption").onclick = () => add();
   const rows = quest ? e.solutions.filter((o) => o.quest_id === quest.id) : [];
   if (rows.length) rows.forEach(add);
-  else add();
+  else if (local) add();
 }
 function addErrandReward(list, reward) {
   const line = document.createElement("div"), key = crypto.randomUUID();
@@ -9130,23 +9257,29 @@ function errandCostLabel(cost) {
 }
 function localBoard(questId = null, companion = null, terms = "") {
   const hero = chosen(), e = adventure(S);
-  openModal("Местные поручения", terms + '<section class="stack" id="localBoard"></section>');
+  openModal(questId ? S.contracts.find((q) => q.id === questId)?.title || "Задание" : "Местные поручения", terms + '<section class="stack" id="localBoard"></section>');
   const box = $("localBoard");
   if (!hero || !owned(actor, hero)) {
     box.textContent = "Выберите героя, чтобы посмотреть поручения.";
     return;
   }
-  for (const q of S.contracts.filter((q) => (!questId || q.id === questId) && q.type === "local" && questAvailable(S,q,hero))) {
+  for (const q of S.contracts.filter((q) => (!questId || q.id === questId) && (q.type === "local" || questId) && questAvailable(S,q,hero))) {
     const el = document.createElement("article"), cost = errandCost(S,q,hero);
     el.className = "quest-card";
     const npc = S.portal.people.find((row) => row.id === q.giver && (!player || !row.hidden));
     el.innerHTML = "<h3>" + esc(q.title) + "</h3><p>" + esc(q.desc || "") +
       "</p><small>" + esc([npc?.title,errandCostLabel(cost),...cost.reasons].filter(Boolean).join(" · ")) + "</small>";
     for (const o of e.solutions.filter((row) => row.quest_id === q.id && !row.hidden && !row.archived)) {
-      const control = button(o.name, () => localErrandDialog(q,o,hero,companion,cost,terms));
-      control.disabled = cost.reasons.length > 0;
+      if (o.conditionsUnavailable || !meetsConditions(S,hero,o.conditions)) continue;
+      const price = errandCost(S,q,hero,o);
+      const control = button(o.name, () => localErrandDialog(q,o,hero,companion,price,terms));
+      control.disabled = price.reasons.length > 0;
+      control.title = [errandCostLabel(price),...price.reasons].join(" · ");
       el.append(control);
     }
+    if (q.allow_proposal && !companion) el.append(button("Предложить своё решение", () =>
+      commandForm(q.title,area("Что собирается сделать персонаж","questProposal"),"quest",
+        () => ({hero,quest:q.id,message:val("questProposal")}),"Передать мастеру")));
     box.append(el);
   }
   if (!companion) {
@@ -9155,22 +9288,35 @@ function localBoard(questId = null, companion = null, terms = "") {
     const recent = [...e.completions].reverse().filter((row) => row.hero === hero && (!questId || row.quest === questId)).slice(0,3);
     for (const row of recent) {
       const q = S.contracts.find((q) => q.id === row.quest && (!player || !q.hidden));
-      if (q) box.insertAdjacentHTML("beforeend",'<article class="quest-card"><b>' + esc(q.title) + '</b><p>' + esc(row.result || "") + '</p></article>');
+      if (q) box.insertAdjacentHTML("beforeend",'<article class="quest-card"><b>' + esc(q.title) + '</b><p>' + esc(row.result || "") + '</p>' + errandRewardSummary(row,hero) + '</article>');
     }
   }
   if (!box.children.length) box.textContent = "Доступных поручений пока нет.";
 }
+function errandRewardSummary(entry, hero) {
+  const labels = (entry?.rewards || []).filter((row) => !player || !row.secret && (!row.hero_id || row.hero_id === hero))
+    .map((row) => {
+      if (row.type === "gold") return goldText(row.amount) + (row.recipient === "company" ? " в казну" : "");
+      const target = errandRewardTargets[row.type];
+      const record = target && target[1](S).find((item) => item.id === row[target[0]]);
+      if (player && target && (!record || record.hidden)) return "";
+      return [row.type === "item" && row.quantity ? row.quantity + " ×" : "",record?.name || record?.title || errandRewardLabels[row.type]].filter(Boolean).join(" ");
+    }).filter(Boolean);
+  return labels.length ? '<p class="success">Награды · ' + esc(labels.join(" · ")) + '</p>' : "";
+}
 function localErrandDialog(q,o,hero,companion,cost,terms) {
   const mode = errandMode(o), key = crypto.randomUUID();
-  const details = [o.name,errandModes[mode],mode === "check" && o.skill,
+  const details = [o.name,errandModes[mode],mode === "check" && (o.skill || stats[o.stat || craftChecks[o.profession_id]]),
     mode === "check" && !o.secret && currentStay(S)?.showDC !== false && o.dc != null && "Сл " + o.dc].filter(Boolean);
-  form(q.title,terms + "<p>" + esc(details.join(" · ")) + "</p><p>" + esc(errandCostLabel(cost)) + "</p>",
+  form(q.title,terms + "<p>" + esc(details.join(" · ")) + "</p>" +
+    (o.description ? "<p>" + esc(o.description) + "</p>" : "") + "<p>" + esc(errandCostLabel(cost)) + "</p>",
     async () => {
       await execute("quest",{hero,quest:q.id,option:o.id,companion},key);
       const queued = pendingErrands(S,hero).some((row) => row.quest === q.id);
       const result = [...S.engine.completions].reverse().find((row) => row.hero === hero && row.quest === q.id);
       openModal(q.title,'<p class="record-body">' + esc(queued ? "Поручение ожидает решения мастера." :
-        result?.result || "Результат записан.") + '</p>');
+        result?.result || "Результат записан.") + '</p>' + (queued ? "" : errandRewardSummary(result,hero)) +
+        (mode === "check" ? rollCard(S.engine.rolls.find((row) => row.hero === hero && row.label === q.title),true) : ""));
     }, mode === "master" ? "Передать мастеру" : "Выполнить");
 }
 function sessionEditor() {
@@ -9329,7 +9475,7 @@ const tables = {
   ],
   quests: [
     "Контракты и задания", "contracts",
-    "id title desc? objectives? giver:@people? faction:@factions? location:@nodes? reward? rewards:json? hidden:bool?",
+    "id title desc? objectives? allow_proposal:bool? recipient? hero_id? hours:int? cost_gold:int? cost_item_id:@items? cost_quantity:pos? region_id:@regions? phase? repeat? period:pos? conditions:json? giver:@people? faction:@factions? location:@nodes? reward? rewards:json? hidden:bool?",
   ],
   deliveries: [
     "Торговые контракты", "contracts",
@@ -9343,24 +9489,24 @@ const tables = {
   loot: [
     "Региональная добыча",
     "engine.loot",
-    "id region_id:@regions profession_id:@professions item_id:@items weight:pos min_quantity:pos max_quantity:pos min_margin:signed hours:pos? dc:int? stock:int? attempts:pos? skill? fail_text? rare_chance:int? required_tool_id:@items? origin? treasure_id:@items?",
+    "id region_id:@regions profession_id:@professions item_id:@items weight:pos min_quantity:pos max_quantity:pos min_margin:signed gathering_profile? check_stat? no_failure_loot:bool? hours:pos? dc:int? stock:int? attempts:pos? skill? fail_text? rare_chance:int? required_tool_id:@items? origin? treasure_id:@items?",
   ],
   hunting: ["Охотничьи таблицы", "engine.loot", ""],
   fishing: ["Рыболовные таблицы", "engine.loot", ""],
   errands: [
     "Местные поручения",
     "contracts",
-    "id title desc? hours:int cost_gold:int? cost_item_id:@items? cost_quantity:pos? region_id:@regions? location:@nodes? giver:@people? faction:@factions? conditions:json? repeat? image? period:pos? hidden:bool?",
+    "id title desc? allow_proposal:bool? recipient? hero_id? hours:int cost_gold:int? cost_item_id:@items? cost_quantity:pos? region_id:@regions? location:@nodes? giver:@people? faction:@factions? conditions:json? repeat? image? period:pos? hidden:bool?",
   ],
   solutions: [
     "Решения поручений",
     "engine.solutions",
-    "id quest_id:@errands name mode? skill? dc:int? stat? tool? success? failure? encounter:bool? secret:bool?",
+    "id quest_id:@contracts name description? mode? skill? dc:int? stat? tool? profession_id:@professions? roll_mode? conditions:json? hours:int? cost_gold:int? cost_item_id:@items? cost_quantity:pos? outcome? success? failure? encounter:bool? secret:bool? hidden:bool?",
   ],
   rewards: [
     "Структурированные награды",
     "engine.rewards",
-    "id solution_id:@solutions type when amount:signed? item_id:@items? quantity:pos? secret:bool? faction:@factions? npc:@people? node:@nodes? achievement:@achievements? recipe_id:@recipes?",
+    "id solution_id:@solutions type when recipient? hero_id? amount:signed? item_id:@items? quantity:pos? secret:bool? faction:@factions? npc:@people? node:@nodes? achievement:@achievements? recipe_id:@recipes?",
   ],
   achievements: [
     "Достижения",
@@ -9413,6 +9559,7 @@ function subset(k, r) {
   return true;
 }
 function records(s, k) {
+  if (k === "contracts") return s.contracts || [];
   if (k === "news")
     return [
       ...arr(s, k).map((x) => ({ ...x, kind: "news" })),
@@ -9646,13 +9793,19 @@ function rowFrom(k, row, categories = []) {
     );
     out.events ??= Array(6).fill("Событие маршрута");
   }
-  if (["loot", "fishing", "hunting"].includes(k))
+  if (["loot", "fishing", "hunting", "archaeology"].includes(k)) {
     requireThat(
       out.min_quantity <= out.max_quantity && subset(k, out),
       "Проверьте количество и профессию",
     );
-  if (k === "errands") {
+    requireThat(!out.gathering_profile || ["bulk","single"].includes(out.gathering_profile), "Неизвестный профиль добычи");
+    requireThat(!out.check_stat || Object.hasOwn(stats,out.check_stat), "Неизвестная характеристика добычи");
+    if (out.rare_chance != null) integer(out.rare_chance,0,100);
+  }
+  if (k === "quests" || k === "errands") requireThat(!out.recipient || ["hero","company"].includes(out.recipient), "Неизвестный получатель");
+  if (k === "quests" || k === "errands")
     requireThat(!!out.cost_item_id === !!out.cost_quantity, "Укажите предмет и количество для расхода");
+  if (k === "errands") {
     out.type = "local";
     out.status = "available";
   }
@@ -9660,17 +9813,23 @@ function rowFrom(k, row, categories = []) {
     const mode = errandMode(out);
     requireThat(Object.hasOwn(errandModes, mode), "Неизвестный способ решения поручения");
     if (mode === "check") {
-      requireThat(Object.hasOwn(skills, out.skill), "Неизвестный навык");
+      requireThat(out.skill ? Object.hasOwn(skills, out.skill) :
+        Object.hasOwn(stats,out.stat) || craftChecks[out.profession_id], "Выберите навык, характеристику или профессию");
       integer(out.dc, 0, 100);
     }
+    requireThat(!out.roll_mode || ["normal","adv","dis"].includes(out.roll_mode), "Неизвестный режим броска");
+    requireThat(!out.outcome || ["success","failure"].includes(out.outcome), "Неизвестный исход");
+    requireThat(!out.cost_item_id || out.cost_quantity > 0, "Укажите количество расходуемого предмета");
   }
   if (k === "rewards") {
     requireThat(
-      ["gold", "rep", "item", "contact", "discover", "achievement"].includes(
+      ["gold", "rep", "item", "contact", "discover", "achievement", "recipe"].includes(
         out.type,
       ) && ["success", "failure"].includes(out.when),
       "Тип или условие награды",
     );
+    requireThat(!out.recipient || ["hero","company"].includes(out.recipient), "Неизвестный получатель награды");
+    requireThat(out.recipient !== "company" || !["recipe","contact"].includes(out.type), "Для этой награды нужен герой");
     const req = {
       gold: ["amount"],
       rep: ["amount", "faction"],
@@ -9841,6 +10000,7 @@ function planImport(s, pack, mode, options = {}) {
       return [key, new Set(rows.map((row) => row.id))];
     }),
   );
+  ids.contracts = new Set(next.contracts.map((row) => row.id));
   for (const k of validationKeys) {
     for (const r of records(next, k)) {
       if (k === "achievements" && r.unique)
@@ -9881,20 +10041,24 @@ function planImport(s, pack, mode, options = {}) {
     for (const p of h.professions || [])
       reference(p, ids.professions, "Профессии героя " + id);
   }
+  function checkConditions(row) {
+    for (const [key, table] of conditionCatalogs)
+      reference(row.conditions?.[key], ids[table], row.title || row.name);
+    if (row.conditions?.option)
+      check(() => requireThat(next.engine.solutions.some((option) =>
+        option.id === row.conditions.option && option.quest_id === row.conditions.quest),
+        "Вариант не принадлежит указанному заданию"), row.title || row.name);
+  }
   for (const q of next.contracts) {
     reference(q.location, ids.nodes, q.title);
     reference(q.faction, ids.factions, q.title);
     reference(q.giver, ids.people, q.title);
-    const c = q.conditions || {};
-    for (const [key, table] of [
-      ["profession", "professions"],
-      ["item", "items"],
-      ["recipe", "recipes"],
-      ["faction", "factions"],
-      ["npc", "people"],
-      ["achievement", "achievements"],
-    ])
-      reference(c[key], ids[table], q.title);
+    checkConditions(q);
+  }
+  for (const row of next.engine.solutions) {
+    const q = next.contracts.find((q) => q.id === row.quest_id);
+    if (q?.type === "delivery") check(() => { throw Error("Поставки настраиваются отдельно"); },row.name);
+    checkConditions(row);
   }
   for (const r of next.engine.recipes)
     for (const id of r.locations || []) reference(id, ids.nodes, r.name);
@@ -9911,7 +10075,7 @@ function planImport(s, pack, mode, options = {}) {
   for (const entry of next.engine.contentPackages || []) {
     const label = "Запись пакета " + entry.id;
     for (const row of entry.records) {
-      if (!Object.hasOwn(ids, row.table)) {
+      if (!Object.hasOwn(tables, row.table)) {
         check(() => { throw Error("Неизвестный справочник " + row.table); }, label);
         continue;
       }
@@ -9932,7 +10096,7 @@ register("import", "master", (s, p) => {
   Object.assign(s, plan.next);
 });
 
-const contentExamples = {"bookEquipment": {"format": "atlas-content", "schemaVersion": 1, "id": "core.book-equipment", "name": "Книжная экипировка", "description": "Стартовая подборка проверенной экипировки. Рыночная цена 0 означает, что мастер её ещё не назначил.", "version": "1.0.0", "author": "Атлас расколотого мира", "sources": [{"book": "phb2024", "printed_page": 215}, {"book": "phb2024", "printed_page": 219}, {"book": "wow", "printed_page": 108}, {"book": "wow", "printed_page": 109}, {"book": "dmg2024", "printed_page": 233}], "dependencies": [], "tables": {"originalEquipment": [{"id": "weapon.dnd.dagger", "name": "Кинжал", "category": "Оружие", "quality": "common", "value_gp": 2, "source": {"book": "phb2024", "printed_page": 215}, "rules": {"Урон": "1к4 колющего", "Свойства": "Фехтовальное, лёгкое, метательное (20/60 фт)", "Мастерство": "Быстрое", "Вес": "1 фнт", "Книжная цена": "2 зм"}, "stackable": false}, {"id": "weapon.dnd.longsword", "name": "Длинный меч", "category": "Оружие", "quality": "common", "value_gp": 15, "source": {"book": "phb2024", "printed_page": 215}, "rules": {"Урон": "1к8 рубящего", "Свойства": "Универсальное (1к10)", "Мастерство": "Ослабляющее", "Вес": "3 фнт", "Книжная цена": "15 зм"}, "stackable": false}, {"id": "weapon.dnd.warhammer", "name": "Боевой молот", "category": "Оружие", "quality": "common", "value_gp": 15, "source": {"book": "phb2024", "printed_page": 215}, "rules": {"Урон": "1к8 дробящего", "Свойства": "Универсальное (1к10)", "Мастерство": "Отталкивающее", "Вес": "5 фнт", "Книжная цена": "15 зм"}, "stackable": false}, {"id": "weapon.dnd.short_sword", "name": "Короткий меч", "category": "Оружие", "quality": "common", "value_gp": 10, "source": {"book": "phb2024", "printed_page": 215}, "rules": {"Урон": "1к6 колющего", "Свойства": "Фехтовальное, лёгкое", "Мастерство": "Отвлекающее", "Вес": "2 фнт", "Книжная цена": "10 зм"}, "stackable": false}, {"id": "weapon.dnd.greataxe", "name": "Секира", "category": "Оружие", "quality": "common", "value_gp": 30, "source": {"book": "phb2024", "printed_page": 215}, "rules": {"Урон": "1к12 рубящего", "Свойства": "Тяжёлое, двуручное", "Мастерство": "Рассекающее", "Вес": "7 фнт", "Книжная цена": "30 зм"}, "stackable": false}, {"id": "weapon.dnd.longbow", "name": "Длинный лук", "category": "Оружие", "quality": "common", "value_gp": 50, "source": {"book": "phb2024", "printed_page": 215}, "rules": {"Урон": "1к8 колющего", "Свойства": "Боеприпас (стрела, 150/600 фт), тяжёлое, двуручное", "Мастерство": "Замедляющее", "Вес": "2 фнт", "Книжная цена": "50 зм"}, "stackable": false}, {"id": "armor.dnd.leather", "name": "Кожаный доспех", "category": "Броня", "quality": "common", "value_gp": 10, "source": {"book": "phb2024", "printed_page": 219}, "rules": {"Класс Защиты": "11 + модификатор Ловкости", "Тип": "Лёгкий", "Требование Силы": "—", "Скрытность": "—", "Вес": "10 фнт", "Книжная цена": "10 зм"}, "stackable": false}, {"id": "armor.dnd.chain_mail", "name": "Кольчуга", "category": "Броня", "quality": "common", "value_gp": 75, "source": {"book": "phb2024", "printed_page": 219}, "rules": {"Класс Защиты": "16", "Тип": "Тяжёлый", "Требование Силы": "13", "Скрытность": "Помеха", "Вес": "55 фнт", "Книжная цена": "75 зм"}, "stackable": false}, {"id": "armor.dnd.shield", "name": "Щит", "category": "Броня", "quality": "common", "value_gp": 10, "source": {"book": "phb2024", "printed_page": 219}, "rules": {"Класс Защиты": "+2", "Тип": "Щит, надеть и снять действием Использование", "Требование Силы": "—", "Скрытность": "—", "Вес": "6 фнт", "Книжная цена": "10 зм"}, "stackable": false}, {"id": "armor.wow.defias_leather", "name": "Кожаный доспех Братства Справедливости", "category": "Броня", "quality": "rare", "value_gp": 0, "source": {"book": "wow", "printed_page": 108}, "rules": {"Основа": "Кожаный доспех", "Класс Защиты": "11 + модификатор Ловкости", "Настройка": "Не требуется", "Каменщицкий камуфляж": "При ношении преимущество на проверки Ловкости (Скрытность), чтобы укрыться за каменными предметами или постройками.", "Слияние с камнем": "Из доспеха можно сотворить Meld into Stone. Повторное применение доступно на следующем рассвете."}, "stackable": false}, {"id": "item.wow.experimental_goblin_jetpack", "name": "Экспериментальный гоблинский реактивный ранец", "category": "Магические предметы", "quality": "rare", "value_gp": 0, "source": {"book": "wow", "printed_page": 108}, "rules": {"Тип": "Чудесный предмет", "Настройка": "Требуется", "Включение": "Действие Магия, пока ранец надет.", "Эффект": "Скорость полёта 60 фт. Длительность 1 час. Можно закончить досрочно действием Магия. В воздухе при отключении персонаж падает.", "Восстановление": "1к12 ч. после отключения."}, "stackable": false}, {"id": "item.wow.flask_of_the_titans", "name": "Настой титанов", "category": "Припасы", "quality": "epic", "value_gp": 0, "source": {"book": "wow", "printed_page": 109}, "rules": {"Редкость книги": "Очень редкое", "Тип": "Зелье", "Эффект": "При выпивании текущие и максимальные Хиты увеличиваются на 30 на 1 час."}, "stackable": true}, {"id": "item.dnd.rope_of_climbing", "name": "Верёвка лазания", "category": "Магические предметы", "quality": "uncommon", "value_gp": 0, "stackable": false, "source": {"book": "dmg2024", "printed_page": 233}, "rules": {"Тип": "Чудесный предмет", "Настройка": "Не требуется", "Длина": "60 фт", "Нагрузка": "До 3000 фнт", "Управление": "Действием Магия, держа один конец. Другой конец перемещается к точке в пределах длины верёвки на 10 фт сразу и в начале каждого следующего хода до прибытия или команды остановиться. Верёвка может зацепиться, открепиться, завязать или развязать узлы или свернуться.", "Узлы": "С интервалом 1 фт. Длина уменьшается до 50 фт, проверки лазания по ней с преимуществом.", "Прочность": "КЗ 20, 20 хитов, иммунитет к психическому урону и яду. Восстанавливает 1 хит за 5 минут, пока имеет хотя бы 1 хит. При 0 хитов уничтожается."}}]}}, "tradeLoop": {"format": "atlas-content", "schemaVersion": 1, "id": "demo.trade-loop", "name": "Добыча, производство и рынок", "description": "Учебный пакет для проверки полного цикла. Цены, нормы и сроки настроены для демонстрации.", "version": "1.0.0", "author": "Атлас расколотого мира", "sources": [{"origin": "demo"}], "dependencies": [], "tables": {"regions": [{"id": "region.kalimdor.trade_example", "name": "Тестовые окрестности Перекрёстка", "continent": "Калимдор", "biome": "Степь", "dc": 10, "tier": 1, "source": {"origin": "demo"}}], "factions": [{"id": "faction.demo.caravan", "name": "Караван Перекрёстка (демо)", "repPoints": 3000, "source": {"origin": "demo"}}], "nodes": [{"id": "location.demo.trade_crossroads", "name": "Учебный рынок Перекрёстка", "x": 0.56, "y": 0.58, "type": "city", "regionId": "region.kalimdor.trade_example", "visibility": "known", "faction": "faction.demo.caravan", "source": {"origin": "demo"}}], "people": [{"id": "npc.demo.crossroads.blacksmith", "title": "Халдор · кузнец", "source": "Кузнец", "provenance": {"origin": "demo"}, "faction": "faction.demo.caravan", "location": "location.demo.trade_crossroads", "body": "Чинит подковы и принимает партии инструментов."}], "materials": [{"id": "material.demo.copper_ore", "name": "Медная руда (торговое занятие)", "category": "Материалы", "quality": "common", "value_gp": 1, "source": {"origin": "demo"}}, {"id": "material.demo.copper_bar", "name": "Медный слиток (торговое занятие)", "category": "Материалы", "quality": "common", "value_gp": 3, "source": {"origin": "demo"}}], "items": [{"id": "weapon.demo.copper_sword", "name": "Учебный медный меч", "category": "Оружие", "quality": "common", "value_gp": 12, "stackable": false, "source": {"origin": "demo"}, "desc": "Авторский тестовый предмет.", "rules": {"Урон": "1к6 рубящего", "Применение": "Авторский пример для кампании"}}], "tradeGoods": [{"id": "goods.demo.smithing.apprentice", "name": "Партия ремонтных инструментов", "category": "Торговые товары", "quality": "common", "value_gp": 24, "profession_id": "smithing", "stackable": true, "source": {"origin": "demo"}, "iconId": "misc:Wrench_01"}], "recipes": [{"id": "recipe.demo.smithing.copper_bar", "name": "Слиток торговой серии", "profession_id": "smithing", "item_id": "material.demo.copper_bar", "quantity": 1, "hours": 1, "rank": 2, "basic": true, "service": "Оружейная", "facility_rank": 1, "source": {"origin": "demo"}}, {"id": "recipe.demo.smithing.copper_sword", "name": "Выковать учебный меч", "profession_id": "smithing", "item_id": "weapon.demo.copper_sword", "quantity": 1, "hours": 4, "rank": 2, "basic": true, "service": "Оружейная", "facility_rank": 2, "source": {"origin": "demo"}}], "tradeRecipes": [{"id": "recipe.demo.smithing.trade_tools", "name": "Партия ремонтных инструментов", "profession_id": "smithing", "item_id": "goods.demo.smithing.apprentice", "quantity": 1, "hours": 3, "rank": 2, "basic": true, "service": "Оружейная", "facility_rank": 1, "source": {"origin": "demo"}}], "ingredients": [{"id": "recipe.demo.smithing.copper_bar:material.demo.copper_ore", "recipe_id": "recipe.demo.smithing.copper_bar", "item_id": "material.demo.copper_ore", "quantity": 1, "source": {"origin": "demo"}}, {"id": "recipe.demo.smithing.trade_tools:material.demo.copper_bar", "recipe_id": "recipe.demo.smithing.trade_tools", "item_id": "material.demo.copper_bar", "quantity": 2, "source": {"origin": "demo"}}, {"id": "recipe.demo.smithing.copper_sword:material.demo.copper_bar", "recipe_id": "recipe.demo.smithing.copper_sword", "item_id": "material.demo.copper_bar", "quantity": 1, "source": {"origin": "demo"}}], "loot": [{"id": "loot.demo.trade_copper", "region_id": "region.kalimdor.trade_example", "profession_id": "mining", "item_id": "material.demo.copper_ore", "weight": 1, "min_quantity": 7, "max_quantity": 7, "min_margin": -20, "hours": 2, "dc": 1, "stock": 21, "source": {"origin": "demo"}}], "markets": [{"id": "market.demo.tools", "node_id": "location.demo.trade_crossroads", "item_id": "goods.demo.smithing.apprentice", "faction_id": "faction.demo.caravan", "stock": 1, "demand": 5, "budget": 250, "buy_factor": 1.5, "sell_factor": 1, "source": {"origin": "demo"}}], "facilities": [{"id": "facility.demo.armory", "service": "Оружейная", "tier2_gp": 30, "tier3_gp": 75, "rent1_gp": 5, "rent2_gp": 15, "rent3_gp": 35, "source": {"origin": "demo"}}], "errands": [{"id": "quest.demo.crossroads.mine", "title": "Обычай медников", "desc": "Кузнец просит осмотреть жилу и записать наблюдения.", "hours": 1, "region_id": "region.kalimdor.trade_example", "location": "location.demo.trade_crossroads", "giver": "npc.demo.crossroads.blacksmith", "repeat": "once", "source": {"origin": "demo"}}], "solutions": [{"id": "solution.demo.copper_vein", "quest_id": "quest.demo.crossroads.mine", "name": "Осмотреть жилу", "skill": "Расследование", "dc": 10, "success": "Жила найдена.", "failure": "Добыча потребует дополнительного времени.", "source": {"origin": "demo"}}], "deliveries": [{"id": "quest.demo.tools_delivery", "title": "Инструменты для каравана", "desc": "На рынке ждут партию припасов.", "consignee": "Халдор", "location": "location.demo.trade_crossroads", "giver": "npc.demo.crossroads.blacksmith", "due_year": 27, "due_day": 1000, "stock_source": "personal", "reward_recipient": "hero", "goods": [{"item_id": "goods.demo.smithing.apprentice", "quantity": 1}], "rewards": [{"type": "gold", "amount": 7}], "source": {"origin": "demo"}}]}}};
+const contentExamples = {"bookEquipment": {"format": "atlas-content", "schemaVersion": 1, "id": "core.book-equipment", "name": "Книжная экипировка", "description": "Стартовая подборка проверенной экипировки. Рыночная цена 0 означает, что мастер её ещё не назначил.", "version": "1.0.0", "author": "Атлас расколотого мира", "sources": [{"book": "phb2024", "printed_page": 215}, {"book": "phb2024", "printed_page": 219}, {"book": "wow", "printed_page": 108}, {"book": "wow", "printed_page": 109}, {"book": "dmg2024", "printed_page": 233}], "dependencies": [], "tables": {"originalEquipment": [{"id": "weapon.dnd.dagger", "name": "Кинжал", "category": "Оружие", "quality": "common", "value_gp": 2, "source": {"book": "phb2024", "printed_page": 215}, "rules": {"Урон": "1к4 колющего", "Свойства": "Фехтовальное, лёгкое, метательное (20/60 фт)", "Мастерство": "Быстрое", "Вес": "1 фнт", "Книжная цена": "2 зм"}, "stackable": false}, {"id": "weapon.dnd.longsword", "name": "Длинный меч", "category": "Оружие", "quality": "common", "value_gp": 15, "source": {"book": "phb2024", "printed_page": 215}, "rules": {"Урон": "1к8 рубящего", "Свойства": "Универсальное (1к10)", "Мастерство": "Ослабляющее", "Вес": "3 фнт", "Книжная цена": "15 зм"}, "stackable": false}, {"id": "weapon.dnd.warhammer", "name": "Боевой молот", "category": "Оружие", "quality": "common", "value_gp": 15, "source": {"book": "phb2024", "printed_page": 215}, "rules": {"Урон": "1к8 дробящего", "Свойства": "Универсальное (1к10)", "Мастерство": "Отталкивающее", "Вес": "5 фнт", "Книжная цена": "15 зм"}, "stackable": false}, {"id": "weapon.dnd.short_sword", "name": "Короткий меч", "category": "Оружие", "quality": "common", "value_gp": 10, "source": {"book": "phb2024", "printed_page": 215}, "rules": {"Урон": "1к6 колющего", "Свойства": "Фехтовальное, лёгкое", "Мастерство": "Отвлекающее", "Вес": "2 фнт", "Книжная цена": "10 зм"}, "stackable": false}, {"id": "weapon.dnd.greataxe", "name": "Секира", "category": "Оружие", "quality": "common", "value_gp": 30, "source": {"book": "phb2024", "printed_page": 215}, "rules": {"Урон": "1к12 рубящего", "Свойства": "Тяжёлое, двуручное", "Мастерство": "Рассекающее", "Вес": "7 фнт", "Книжная цена": "30 зм"}, "stackable": false}, {"id": "weapon.dnd.longbow", "name": "Длинный лук", "category": "Оружие", "quality": "common", "value_gp": 50, "source": {"book": "phb2024", "printed_page": 215}, "rules": {"Урон": "1к8 колющего", "Свойства": "Боеприпас (стрела, 150/600 фт), тяжёлое, двуручное", "Мастерство": "Замедляющее", "Вес": "2 фнт", "Книжная цена": "50 зм"}, "stackable": false}, {"id": "armor.dnd.leather", "name": "Кожаный доспех", "category": "Броня", "quality": "common", "value_gp": 10, "source": {"book": "phb2024", "printed_page": 219}, "rules": {"Класс Защиты": "11 + модификатор Ловкости", "Тип": "Лёгкий", "Требование Силы": "—", "Скрытность": "—", "Вес": "10 фнт", "Книжная цена": "10 зм"}, "stackable": false}, {"id": "armor.dnd.chain_mail", "name": "Кольчуга", "category": "Броня", "quality": "common", "value_gp": 75, "source": {"book": "phb2024", "printed_page": 219}, "rules": {"Класс Защиты": "16", "Тип": "Тяжёлый", "Требование Силы": "13", "Скрытность": "Помеха", "Вес": "55 фнт", "Книжная цена": "75 зм"}, "stackable": false}, {"id": "armor.dnd.shield", "name": "Щит", "category": "Броня", "quality": "common", "value_gp": 10, "source": {"book": "phb2024", "printed_page": 219}, "rules": {"Класс Защиты": "+2", "Тип": "Щит, надеть и снять действием Использование", "Требование Силы": "—", "Скрытность": "—", "Вес": "6 фнт", "Книжная цена": "10 зм"}, "stackable": false}, {"id": "armor.wow.defias_leather", "name": "Кожаный доспех Братства Справедливости", "category": "Броня", "quality": "rare", "value_gp": 0, "source": {"book": "wow", "printed_page": 108}, "rules": {"Основа": "Кожаный доспех", "Класс Защиты": "11 + модификатор Ловкости", "Настройка": "Не требуется", "Каменщицкий камуфляж": "При ношении преимущество на проверки Ловкости (Скрытность), чтобы укрыться за каменными предметами или постройками.", "Слияние с камнем": "Из доспеха можно сотворить Meld into Stone. Повторное применение доступно на следующем рассвете."}, "stackable": false}, {"id": "item.wow.experimental_goblin_jetpack", "name": "Экспериментальный гоблинский реактивный ранец", "category": "Магические предметы", "quality": "rare", "value_gp": 0, "source": {"book": "wow", "printed_page": 108}, "rules": {"Тип": "Чудесный предмет", "Настройка": "Требуется", "Включение": "Действие Магия, пока ранец надет.", "Эффект": "Скорость полёта 60 фт. Длительность 1 час. Можно закончить досрочно действием Магия. В воздухе при отключении персонаж падает.", "Восстановление": "1к12 ч. после отключения."}, "stackable": false}, {"id": "item.wow.flask_of_the_titans", "name": "Настой титанов", "category": "Припасы", "quality": "epic", "value_gp": 0, "source": {"book": "wow", "printed_page": 109}, "rules": {"Редкость книги": "Очень редкое", "Тип": "Зелье", "Эффект": "При выпивании текущие и максимальные Хиты увеличиваются на 30 на 1 час."}, "stackable": true}, {"id": "item.dnd.rope_of_climbing", "name": "Верёвка лазания", "category": "Магические предметы", "quality": "uncommon", "value_gp": 0, "stackable": false, "source": {"book": "dmg2024", "printed_page": 233}, "rules": {"Тип": "Чудесный предмет", "Настройка": "Не требуется", "Длина": "60 фт", "Нагрузка": "До 3000 фнт", "Управление": "Действием Магия, держа один конец. Другой конец перемещается к точке в пределах длины верёвки на 10 фт сразу и в начале каждого следующего хода до прибытия или команды остановиться. Верёвка может зацепиться, открепиться, завязать или развязать узлы или свернуться.", "Узлы": "С интервалом 1 фт. Длина уменьшается до 50 фт, проверки лазания по ней с преимуществом.", "Прочность": "КЗ 20, 20 хитов, иммунитет к психическому урону и яду. Восстанавливает 1 хит за 5 минут, пока имеет хотя бы 1 хит. При 0 хитов уничтожается."}}]}}, "adventurePolish": {"format": "atlas-content", "schemaVersion": 1, "id": "demo.adventure-polish", "name": "Дозор у брода", "description": "Учебное приключение с проверкой, текстовым выбором, заявкой мастеру и местным поручением.", "version": "1.0.0", "author": "Атлас расколотого мира", "sources": [{"origin": "demo"}], "dependencies": [], "tables": {"regions": [{"id": "demo.ford.region", "name": "Учебная долина брода", "dc": 12, "tier": 1, "source": {"origin": "demo"}}], "nodes": [{"id": "demo.ford.place", "name": "Сторожевой брод", "x": 0.53, "y": 0.26, "type": "city", "visibility": "known", "regionId": "demo.ford.region", "source": {"origin": "demo"}}], "items": [{"id": "demo.ford.badge", "name": "Жетон дозора", "category": "Прочее", "quality": "common", "value_gp": 1, "source": {"origin": "demo"}}], "quests": [{"id": "demo.ford.watch", "title": "Пропавший дозор", "desc": "У брода заметили сигнальный огонь. Разберитесь, кто его зажёг.", "location": "demo.ford.place", "allow_proposal": true, "recipient": "company", "repeat": "once", "source": {"origin": "demo"}}, {"id": "demo.ford.notice", "title": "Смена часовых", "desc": "Объявление на доске у брода.", "location": "demo.ford.place", "source": {"origin": "demo"}}], "errands": [{"id": "demo.ford.lamps", "title": "Проверить фонари", "desc": "Дозор просит зажечь фонари перед наступлением темноты.", "hours": 1, "region_id": "demo.ford.region", "location": "demo.ford.place", "repeat": "stay", "source": {"origin": "demo"}}], "solutions": [{"id": "demo.ford.tracks", "quest_id": "demo.ford.watch", "name": "Проследить за огнём", "mode": "check", "stat": "wis", "skill": "Выживание", "dc": 12, "secret": true, "success": "Следы привели к дозорным.", "failure": "Цепочка следов потерялась у воды.", "source": {"origin": "demo"}}, {"id": "demo.ford.signal", "quest_id": "demo.ford.watch", "name": "Повторить условный сигнал", "mode": "certain", "success": "Дозор отвечает и возвращается к броду.", "source": {"origin": "demo"}}, {"id": "demo.ford.boat", "quest_id": "demo.ford.watch", "name": "Переправиться на лодке", "mode": "master", "success": "Дозор благополучно переправился.", "source": {"origin": "demo"}}, {"id": "demo.ford.light", "quest_id": "demo.ford.lamps", "name": "Зажечь фонари", "mode": "certain", "success": "На изгибе реки снова горят фонари.", "source": {"origin": "demo"}}], "rewards": [{"id": "demo.ford.tip", "solution_id": "demo.ford.light", "type": "gold", "when": "success", "recipient": "hero", "amount": 2, "source": {"origin": "demo"}}, {"id": "demo.ford.mark", "solution_id": "demo.ford.signal", "type": "item", "when": "success", "recipient": "company", "item_id": "demo.ford.badge", "quantity": 1, "source": {"origin": "demo"}}]}}, "tradeLoop": {"format": "atlas-content", "schemaVersion": 1, "id": "demo.trade-loop", "name": "Добыча, производство и рынок", "description": "Учебный пакет для проверки полного цикла. Цены, нормы и сроки настроены для демонстрации.", "version": "1.0.0", "author": "Атлас расколотого мира", "sources": [{"origin": "demo"}], "dependencies": [], "tables": {"regions": [{"id": "region.kalimdor.trade_example", "name": "Тестовые окрестности Перекрёстка", "continent": "Калимдор", "biome": "Степь", "dc": 10, "tier": 1, "source": {"origin": "demo"}}], "factions": [{"id": "faction.demo.caravan", "name": "Караван Перекрёстка (демо)", "repPoints": 3000, "source": {"origin": "demo"}}], "nodes": [{"id": "location.demo.trade_crossroads", "name": "Учебный рынок Перекрёстка", "x": 0.56, "y": 0.58, "type": "city", "regionId": "region.kalimdor.trade_example", "visibility": "known", "faction": "faction.demo.caravan", "source": {"origin": "demo"}}], "people": [{"id": "npc.demo.crossroads.blacksmith", "title": "Халдор · кузнец", "source": "Кузнец", "provenance": {"origin": "demo"}, "faction": "faction.demo.caravan", "location": "location.demo.trade_crossroads", "body": "Чинит подковы и принимает партии инструментов."}], "materials": [{"id": "material.demo.copper_ore", "name": "Медная руда (торговое занятие)", "category": "Материалы", "quality": "common", "value_gp": 1, "source": {"origin": "demo"}}, {"id": "material.demo.copper_bar", "name": "Медный слиток (торговое занятие)", "category": "Материалы", "quality": "common", "value_gp": 3, "source": {"origin": "demo"}}], "items": [{"id": "weapon.demo.copper_sword", "name": "Учебный медный меч", "category": "Оружие", "quality": "common", "value_gp": 12, "stackable": false, "source": {"origin": "demo"}, "desc": "Авторский тестовый предмет.", "rules": {"Урон": "1к6 рубящего", "Применение": "Авторский пример для кампании"}}], "tradeGoods": [{"id": "goods.demo.smithing.apprentice", "name": "Партия ремонтных инструментов", "category": "Торговые товары", "quality": "common", "value_gp": 24, "profession_id": "smithing", "stackable": true, "source": {"origin": "demo"}, "iconId": "misc:Wrench_01"}], "recipes": [{"id": "recipe.demo.smithing.copper_bar", "name": "Слиток торговой серии", "profession_id": "smithing", "item_id": "material.demo.copper_bar", "quantity": 1, "hours": 1, "rank": 2, "basic": true, "service": "Оружейная", "facility_rank": 1, "source": {"origin": "demo"}}, {"id": "recipe.demo.smithing.copper_sword", "name": "Выковать учебный меч", "profession_id": "smithing", "item_id": "weapon.demo.copper_sword", "quantity": 1, "hours": 4, "rank": 2, "basic": true, "service": "Оружейная", "facility_rank": 2, "source": {"origin": "demo"}}], "tradeRecipes": [{"id": "recipe.demo.smithing.trade_tools", "name": "Партия ремонтных инструментов", "profession_id": "smithing", "item_id": "goods.demo.smithing.apprentice", "quantity": 1, "hours": 3, "rank": 2, "basic": true, "service": "Оружейная", "facility_rank": 1, "source": {"origin": "demo"}}], "ingredients": [{"id": "recipe.demo.smithing.copper_bar:material.demo.copper_ore", "recipe_id": "recipe.demo.smithing.copper_bar", "item_id": "material.demo.copper_ore", "quantity": 1, "source": {"origin": "demo"}}, {"id": "recipe.demo.smithing.trade_tools:material.demo.copper_bar", "recipe_id": "recipe.demo.smithing.trade_tools", "item_id": "material.demo.copper_bar", "quantity": 2, "source": {"origin": "demo"}}, {"id": "recipe.demo.smithing.copper_sword:material.demo.copper_bar", "recipe_id": "recipe.demo.smithing.copper_sword", "item_id": "material.demo.copper_bar", "quantity": 1, "source": {"origin": "demo"}}], "loot": [{"id": "loot.demo.trade_copper", "region_id": "region.kalimdor.trade_example", "profession_id": "mining", "item_id": "material.demo.copper_ore", "weight": 1, "min_quantity": 7, "max_quantity": 7, "min_margin": -20, "hours": 2, "dc": 1, "stock": 21, "source": {"origin": "demo"}}], "markets": [{"id": "market.demo.tools", "node_id": "location.demo.trade_crossroads", "item_id": "goods.demo.smithing.apprentice", "faction_id": "faction.demo.caravan", "stock": 1, "demand": 5, "budget": 250, "buy_factor": 1.5, "sell_factor": 1, "source": {"origin": "demo"}}], "facilities": [{"id": "facility.demo.armory", "service": "Оружейная", "tier2_gp": 30, "tier3_gp": 75, "rent1_gp": 5, "rent2_gp": 15, "rent3_gp": 35, "source": {"origin": "demo"}}], "errands": [{"id": "quest.demo.crossroads.mine", "title": "Обычай медников", "desc": "Кузнец просит осмотреть жилу и записать наблюдения.", "hours": 1, "region_id": "region.kalimdor.trade_example", "location": "location.demo.trade_crossroads", "giver": "npc.demo.crossroads.blacksmith", "repeat": "once", "source": {"origin": "demo"}}], "solutions": [{"id": "solution.demo.copper_vein", "quest_id": "quest.demo.crossroads.mine", "name": "Осмотреть жилу", "skill": "Расследование", "dc": 10, "success": "Жила найдена.", "failure": "Добыча потребует дополнительного времени.", "source": {"origin": "demo"}}], "deliveries": [{"id": "quest.demo.tools_delivery", "title": "Инструменты для каравана", "desc": "На рынке ждут партию припасов.", "consignee": "Халдор", "location": "location.demo.trade_crossroads", "giver": "npc.demo.crossroads.blacksmith", "due_year": 27, "due_day": 1000, "stock_source": "personal", "reward_recipient": "hero", "goods": [{"item_id": "goods.demo.smithing.apprentice", "quantity": 1}], "rewards": [{"type": "gold", "amount": 7}], "source": {"origin": "demo"}}]}}};
 function downloadText(filename, body, type = "application/json") {
   const a = document.createElement("a"),
     url = URL.createObjectURL(new Blob([body], { type }));
@@ -10007,6 +10171,8 @@ function sampleRow(k) {
     return demoPack.loot.find((r) => subset(k, r));
   if (k === "originalEquipment") return contentExamples.bookEquipment.tables.originalEquipment[0];
   if (k === "magicItems") return contentExamples.bookEquipment.tables.originalEquipment.find((row) => row.category === "Магические предметы");
+  const adventureExample = contentExamples.adventurePolish.tables[k];
+  if (["quests","solutions","rewards","errands"].includes(k)) return adventureExample[0];
   const example = demoPack[k]?.[0] || sampleRows[k] || contentExamples.tradeLoop.tables[k]?.[0];
   if (k === "regions") {
     const { image, ...region } = example;
@@ -10052,7 +10218,10 @@ Object.assign(formatNotes, {
   enchantments: "Рецепт профессии enchanting со свойствами properties. Дополнительные эффекты хранятся отдельно от книжной характеристики.",
   magicItems: "Представление категории «Магические предметы» из общего каталога.",
   materials: "Представление категории «Материалы» из общего каталога.",
-  quests: "Обычные контракты. Поставки и индивидуальные поручения используют отдельные схемы.",
+  quests: "Обычные задания с вариантами или без них. allow_proposal разрешает заявку игрока мастеру. Местные поручения и поставки по-прежнему импортируются отдельно.",
+  solutions: "quest_id ссылается на quests или errands. mode: check, certain или master. Напишите отдельно success и failure. В формате conditions используйте quest и при необходимости option вместе.",
+  rewards: "Награды привязаны к solution_id и выдаются при исходе when. recipient=company направляет золото в казну, а предметы в общий банк. Для конкретного персонажа укажите hero_id.",
+
   archaeology: "Региональные таблицы с profession_id=archaeology.",
 });
 formatNotes.hunting = formatNotes.fishing = formatNotes.loot;
@@ -10062,6 +10231,8 @@ const formatEnums = {
   action: ["attack", "bonus", "reaction", "magic", "utilize", "passive", "other"],
   tempo_class: ["consumable", "equipment", "magic", "manual"],
   visibility: ["known", "rumor", "hidden"], when: ["success", "failure"],
+  recipient: ["hero","company"], roll_mode: ["normal","adv","dis"], outcome: ["success","failure"],
+  gathering_profile: ["bulk","single"],
   repeat: ["once", "stay", "day", "period"], time_policy: ["atlas-weekly"],
   state: ["alliance", "cooperation", "neutral", "truce", "tension", "hostility", "war"],
   kind: { maps: ["world","continent","region","local"], professions: ["gathering", "production"], news: ["news", "rumors"] },
@@ -10069,6 +10240,12 @@ const formatEnums = {
   mode: { solutions: ["check","certain","master"] },
 };
 const fieldPurposes = {
+  allow_proposal: "Разрешить собственное решение в виде заявки мастеру",
+  gathering_profile: "Распределённая добыча за одну проверку (bulk) или диапазон одной строки (single)",
+  check_stat: "Явное переопределение характеристики проверки добычи",
+  no_failure_loot: "Ничего не выдавать при провале в профиле bulk",
+  quest_id: "ID задания из quests или местного поручения из errands",
+  roll_mode: "Обычный бросок, преимущество или помеха", hero_id: "ID конкретного героя кампании",
   id: "Постоянный ключ записи", name: "Отображаемое имя", title: "Отображаемый заголовок",
   desc: "Описание в карточке", description: "Полное описание механики", summary: "Краткое описание для списка",
   body: "Текст записи", status: "Текущее состояние маршрута или задания", special: "Особые правила профессии", source: "Источник или издатель; для правил используйте объект происхождения",
@@ -10166,7 +10343,7 @@ function schemaDoc() {
     csvDelimiter: ";",
     csvBOM: true,
     contentPackage: {
-      template: blankContentPackage(), example: contentExamples.tradeLoop,
+      template: blankContentPackage(), example: contentExamples.tradeLoop, adventureExample: contentExamples.adventurePolish,
       dependency: { id: "core.book-equipment", minVersion: "1.0.0" },
       versions: "X.Y.Z; при обновлении увеличьте версию",
       install: "Таблицы одного пакета проверяются вместе. Чужая установленная запись требует зависимости, совпадающий ID чужой записи считается конфликтом.",
@@ -10461,6 +10638,7 @@ function validateBackup(raw) {
   for (const t of e.stays || []) {
     integer(t.hours, 1, 24);
     integer(t.days, 1, 3650);
+    requireThat(t.regionMode == null || ["auto","manual"].includes(t.regionMode), "Неизвестный режим определения региона");
     for (const v of Object.values(t.spent))
       requireThat(
         Number.isFinite(v) && v >= 0 && v <= t.hours * t.days,
@@ -10519,7 +10697,9 @@ function validateBackup(raw) {
 const normalizeEngine = normalize;
 normalize = function (raw) {
   validateBackup(raw);
-  return normalizeEngine(raw);
+  const state = normalizeEngine(raw);
+  refreshStayRegion(state);
+  return state;
 };
 
 function roundedHours(v) {
@@ -10876,6 +11056,7 @@ function finishOutput(s, j) {
   const r = j.recipe;
   if (r.experiment) {
     const check = ability(profile(s, j.hero), {
+      stat: r.experiment.stat || craftChecks[r.profession_id],
       skill: r.experiment.skill,
       tool: r.experiment.tool,
       dc: r.experiment.dc,
@@ -11405,19 +11586,7 @@ function rollHistory() {
       S.engine.rolls
         .filter((r) => r.hero === hero)
         .slice(0, 100)
-        .map(
-          (r) =>
-            "<p>" +
-            esc(r.label) +
-            " · [" +
-            esc(r.raw.join(", ")) +
-            "] + " +
-            esc(r.mod) +
-            " = " +
-            esc(r.total) +
-            (!player || r.showDC !== false ? " · Сл " + esc(r.dc) : "") +
-            "</p>",
-        )
+        .map((r) => rollCard(r))
         .join("") +
       "</div>",
   );
@@ -11709,34 +11878,15 @@ function activityDialog(hero, profession, stay, companion = null, terms = "") {
         },
         key,
       );
-      const result = currentStay(S).history.at(-1);
-      const roll = S.engine.rolls[0];
-      const item = S.engine.items.find((i) => i.id === result.item_id);
-      openModal(
-        profession.name,
-        "<p><strong>" +
-          esc(roll.success || item ? "Занятие удалось" : "Занятие не удалось") +
-          "</strong></p>" +
-          "<p>Бросок " +
-          esc(roll.raw.join(" / ")) +
-          " " +
-          esc(signed(roll.mod)) +
-          " = " +
-          esc(roll.total) +
-          (!player || stay.showDC !== false ? " · Сл " + esc(roll.dc) : "") +
-          "</p>" +
-          "<p>" +
-          (item
-            ? itemIcon(item) +
-              esc(item.name) +
-              " × " +
-              esc(result.qty) +
-              " в сумках."
-            : esc(result.result || "На этот раз добычи не оказалось.")) +
-          '</p><p class="muted">Потрачено ' +
-          timeLabel(result.hours) +
-          "</p>",
-      );
+      const result = currentStay(S).history.filter((row) => row.hero === hero && row.activity === profession.id).at(-1);
+      const roll = S.engine.rolls.find((row) => row.hero === hero && row.label === profession.name);
+      const loot = gatheredResources(result).map((row) => {
+        const item = S.engine.items.find((item) => item.id === row.item_id);
+        return item ? "<li>"+itemIcon(item)+esc(item.name)+" × "+esc(row.qty)+(row.rare ? " · Редкая находка" : "")+"</li>" : "";
+      }).join("");
+      openModal(profession.name,rollCard(roll,true) +
+        (loot ? "<ul>"+loot+"</ul>" : "<p>"+esc(result?.result || "Добычи не оказалось.")+"</p>")+
+        "<p>Потрачено "+timeLabel(result?.hours)+"</p>");
       $("modalBody").append(
         button("Открыть сумки", bagPage),
         button("К занятиям", closeModal),
@@ -11752,7 +11902,7 @@ function activityDialog(hero, profession, stay, companion = null, terms = "") {
     $("activityCheck").innerHTML =
       "<p>" +
       esc(
-        [info.modifiers.skill, info.modifiers.tool].filter(Boolean).join(" · "),
+        [stats[info.modifiers.stat],info.modifiers.skill, info.modifiers.tool].filter(Boolean).join(" · "),
       ) +
       " <strong>" +
       esc(signed(mod)) +
@@ -11852,8 +12002,7 @@ function kitActivityCard({
     esc(name) +
     "</h3></div>" +
     '<p class="muted">' +
-    esc(description) +
-    '</p>' +
+    esc(description) + '</p>' +
     (loot
       ? '<small class="kit-card-loot" title="' + esc(loot) + '">' + esc(loot) + '</small>'
       : '') +
@@ -11923,6 +12072,9 @@ function renderStay() {
     esc(stay.name || place || "Стоянка") +
     "</h2><p>" +
     esc(description) +
+    '</p><p class="muted">' +
+    esc(region ? region.name + (stay.regionMode === "auto" ? " · По карте" : " · Вручную") : "Регион не определён") +
+    (master && !region ? ' · Проверьте границы и положение места.' : '') +
     '</p><p class="kit-stay-dates">' +
     esc(`${stay.days} дн. · День ${stay.start}–${stay.start + stay.days}`) +
     "</p></div>" +
@@ -12038,7 +12190,11 @@ function kitStayHistory(hero, stay, place) {
                 (S.engine.professions.find((p) => p.id === row.activity)
                   ?.name || row.activity) +
                 " · " +
-                timeLabel(row.hours),
+                timeLabel(row.hours) +
+                gatheredResources(row).map((loot) => {
+                  const item = S.engine.items.find((row) => row.id === loot.item_id && (!player || !row.hidden));
+                  return item && " · " + item.name + " × " + loot.qty;
+                }).filter(Boolean).join(""),
             ) +
             "</small></p>",
         )
@@ -13526,6 +13682,7 @@ function contentMetadata(pack) {
   return Object.fromEntries(["format", "schemaVersion", "id", "name", "description", "version", "author", "sources", "dependencies"].map((key) => [key, pack[key]]));
 }
 function catalogIdentity(table, id) {
+  if (table === "contracts") return "contracts / " + id;
   requireThat(Object.hasOwn(tables, table), "Неизвестный справочник " + table);
   return tables[table][1] + " / " + id;
 }
@@ -13620,6 +13777,7 @@ function contentPlan(s, pack, options = {}) {
       if (!row || typeof row !== "object") continue;
       const fields = columns(table).filter((field) => field.type.startsWith("@"));
       const refs = fields.map((field) => [field.type.slice(1), row[field.name]]);
+      for (const [field,target] of conditionCatalogs) refs.push([target,row.conditions?.[field]]);
       for (const id of row.locations || []) refs.push(["nodes", id]);
       for (const id of row.craft_properties || []) refs.push(["craftProperties", id]);
       for (const line of Array.isArray(row.goods) ? row.goods : []) refs.push(["items", line.item_id]);
@@ -15727,26 +15885,30 @@ function questMainActions(q) {
   if (q.type === "delivery")
     return deliveryQuote(S, actor, chosen(), q).reasons.length ? "" :
       visualAction("Доставить товары", "confirmDelivery(" + id + ")", "primary");
-  if (q.type === "local") {
+  let action = "";
+  if (q.type === "local" || q.allow_proposal || S.engine.solutions.some((row) => row.quest_id === q.id && !row.archived)) {
     const hero = chosen();
-    return hero && owned(actor, hero) && questAvailable(S, q, hero)
-      ? visualAction("Выбрать решение", "localBoard(" + id + ")", "primary")
-      : "";
+    if (hero && owned(actor, hero)) {
+      if (questAvailable(S,q,hero)) action = visualAction("Выбрать решение", "localBoard(" + id + ")", "primary");
+      else if (pendingErrands(S,hero).some((row) => row.quest === q.id) ||
+          S.engine.completions.some((row) => row.hero === hero && row.quest === q.id))
+        action = visualAction("Итог задания","localBoard(" + id + ")");
+    }
   }
-  if (player) return "";
+  if (player || q.type === "local" || action) return action;
   if (q.status === "available")
-    return visualAction(
+    return action + visualAction(
       "Принять",
       "closeModal();questStatus(" + id + ",'active')",
       "primary",
     );
   if (q.status === "active")
-    return visualAction(
+    return action + visualAction(
       "Завершить",
       "rewardDialog(" + id + ",true)",
       "primary",
     );
-  return "";
+  return action;
 }
 function questMenu(q) {
   if (player) return "";
@@ -15759,6 +15921,7 @@ function questMenu(q) {
         ? "errandEditor(S.contracts.find(q=>q.id===" + id + "))"
         : q.type === "delivery" ? "editDelivery(" + id + ")" : "editContract(" + id + ")",
     ) +
+      (q.type !== "delivery" && q.type !== "local" ? visualAction("Настроить варианты", "errandEditor(S.contracts.find(q=>q.id===" + id + "))") : "") +
       visualAction("Выбрать иконку", "pickQuestIcon(" + id + ")") +
       (q.type !== "local" && q.type !== "delivery" && q.status !== "done" && !q.rewardReceipt
         ? visualAction("Настроить награды", "rewardDialog(" + id + ",false)")

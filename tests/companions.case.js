@@ -12,7 +12,7 @@
   s.engine.regions.push({ id: "valley", dc: 1 });
   s.engine.items.push({ id: "iron", name: "Руда", category: "Материалы", quality: "common" });
   s.engine.loot.push({ id: "iron-vein", region_id: "valley", profession_id: "mining", item_id: "iron", weight: 1,
-    min_quantity: 1, max_quantity: 1, min_margin: -20, hours: 1 });
+    min_quantity: 1, max_quantity: 1, gathering_profile:"single", min_margin: -20, hours: 1 });
   const actions = [
     { id: "talk", kind: "text", name: "Поговорить", states: ["traveling"], gold: 2, hours: 0.5 },
     { id: "ore", kind: "gather", name: "Показать залежи", states: ["traveling", "settled"],
@@ -39,7 +39,7 @@
   assert.equal(s.company.inventory[0].qty, 1);
   assert.throws(() => run(actor, "gather", { hero: "h", profession: "mining", companion: ore }, "gather-once"), /уже применена/);
   s.engine.loot[0].stock = 0;
-  assert.throws(() => run(actor, "gather", { hero: "h", profession: "mining", companion: ore }), /ресурса/);
+  assert.throws(() => run(actor, "gather", { hero: "h", profession: "mining", companion: ore }), /исчерпаны/);
   assert.equal(profile(s, "h").wallet, 7);
   assert.equal(remaining(s, "h"), 6.5);
   delete s.engine.loot[0].stock;

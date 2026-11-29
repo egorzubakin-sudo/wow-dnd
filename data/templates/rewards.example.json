@@ -1,11 +1,15 @@
 {
   "rewards": [
     {
-      "id": "gold-option-0",
-      "solution_id": "option-0",
+      "id": "demo.ford.tip",
+      "solution_id": "demo.ford.light",
       "type": "gold",
+      "when": "success",
+      "recipient": "hero",
       "amount": 2,
-      "when": "success"
+      "source": {
+        "origin": "demo"
+      }
     }
   ]
 }

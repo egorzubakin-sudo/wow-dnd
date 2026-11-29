@@ -2035,3 +2035,10 @@ body.atlas-kit-active { font-size: 16px; }
 .node-hit .map-hover-label { opacity: 0; }
 .node-hit:hover .map-hover-label, .node-hit:focus-within .map-hover-label, .node-hit.selected .map-hover-label { opacity: 1; }
 [data-bend] { cursor: grab; }
+
+.atlas-roll { padding: .75rem; margin-block: .5rem; }
+.atlas-roll h4 { color: var(--gold, #ddb46c); margin: 0; }
+.atlas-roll p { margin-block: .3rem 0; }
+.atlas-roll-values { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin-block: .4rem; }
+.atlas-die { padding: .25rem .55rem; border: 1px solid #b29051; border-radius: .4rem; }
+.atlas-die.muted { opacity: .58; }

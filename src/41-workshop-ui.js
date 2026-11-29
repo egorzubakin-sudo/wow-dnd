@@ -73,6 +73,8 @@ function sampleRow(k) {
     return demoPack.loot.find((r) => subset(k, r));
   if (k === "originalEquipment") return contentExamples.bookEquipment.tables.originalEquipment[0];
   if (k === "magicItems") return contentExamples.bookEquipment.tables.originalEquipment.find((row) => row.category === "Магические предметы");
+  const adventureExample = contentExamples.adventurePolish.tables[k];
+  if (["quests","solutions","rewards","errands"].includes(k)) return adventureExample[0];
   const example = demoPack[k]?.[0] || sampleRows[k] || contentExamples.tradeLoop.tables[k]?.[0];
   if (k === "regions") {
     const { image, ...region } = example;
@@ -118,7 +120,10 @@ Object.assign(formatNotes, {
   enchantments: "Рецепт профессии enchanting со свойствами properties. Дополнительные эффекты хранятся отдельно от книжной характеристики.",
   magicItems: "Представление категории «Магические предметы» из общего каталога.",
   materials: "Представление категории «Материалы» из общего каталога.",
-  quests: "Обычные контракты. Поставки и индивидуальные поручения используют отдельные схемы.",
+  quests: "Обычные задания с вариантами или без них. allow_proposal разрешает заявку игрока мастеру. Местные поручения и поставки по-прежнему импортируются отдельно.",
+  solutions: "quest_id ссылается на quests или errands. mode: check, certain или master. Напишите отдельно success и failure. В формате conditions используйте quest и при необходимости option вместе.",
+  rewards: "Награды привязаны к solution_id и выдаются при исходе when. recipient=company направляет золото в казну, а предметы в общий банк. Для конкретного персонажа укажите hero_id.",
+
   archaeology: "Региональные таблицы с profession_id=archaeology.",
 });
 formatNotes.hunting = formatNotes.fishing = formatNotes.loot;
@@ -128,6 +133,8 @@ const formatEnums = {
   action: ["attack", "bonus", "reaction", "magic", "utilize", "passive", "other"],
   tempo_class: ["consumable", "equipment", "magic", "manual"],
   visibility: ["known", "rumor", "hidden"], when: ["success", "failure"],
+  recipient: ["hero","company"], roll_mode: ["normal","adv","dis"], outcome: ["success","failure"],
+  gathering_profile: ["bulk","single"],
   repeat: ["once", "stay", "day", "period"], time_policy: ["atlas-weekly"],
   state: ["alliance", "cooperation", "neutral", "truce", "tension", "hostility", "war"],
   kind: { maps: ["world","continent","region","local"], professions: ["gathering", "production"], news: ["news", "rumors"] },
@@ -135,6 +142,12 @@ const formatEnums = {
   mode: { solutions: ["check","certain","master"] },
 };
 const fieldPurposes = {
+  allow_proposal: "Разрешить собственное решение в виде заявки мастеру",
+  gathering_profile: "Распределённая добыча за одну проверку (bulk) или диапазон одной строки (single)",
+  check_stat: "Явное переопределение характеристики проверки добычи",
+  no_failure_loot: "Ничего не выдавать при провале в профиле bulk",
+  quest_id: "ID задания из quests или местного поручения из errands",
+  roll_mode: "Обычный бросок, преимущество или помеха", hero_id: "ID конкретного героя кампании",
   id: "Постоянный ключ записи", name: "Отображаемое имя", title: "Отображаемый заголовок",
   desc: "Описание в карточке", description: "Полное описание механики", summary: "Краткое описание для списка",
   body: "Текст записи", status: "Текущее состояние маршрута или задания", special: "Особые правила профессии", source: "Источник или издатель; для правил используйте объект происхождения",
@@ -232,7 +245,7 @@ function schemaDoc() {
     csvDelimiter: ";",
     csvBOM: true,
     contentPackage: {
-      template: blankContentPackage(), example: contentExamples.tradeLoop,
+      template: blankContentPackage(), example: contentExamples.tradeLoop, adventureExample: contentExamples.adventurePolish,
       dependency: { id: "core.book-equipment", minVersion: "1.0.0" },
       versions: "X.Y.Z; при обновлении увеличьте версию",
       install: "Таблицы одного пакета проверяются вместе. Чужая установленная запись требует зависимости, совпадающий ID чужой записи считается конфликтом.",
