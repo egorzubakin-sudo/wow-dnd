@@ -153,11 +153,7 @@ function moveCampaignFileControls() {
     panel.append($(id));
   }
 }
-function kitUpdateNavigation() {
-  document.body.classList.add("atlas-kit-active");
-  const top = $("kitTop");
-  moveCampaignFileControls();
-  const operations = $("atlasOperations");
+function updateKitOperationMenu(operations) {
   operations.querySelector(".kit-operations-extra")?.remove();
   operations.querySelector(".visual-menu-panel").insertAdjacentHTML(
     "afterbegin",
@@ -176,6 +172,13 @@ function kitUpdateNavigation() {
         : "") +
       "</div>",
   );
+}
+function kitUpdateNavigation() {
+  document.body.classList.add("atlas-kit-active");
+  const top = $("kitTop");
+  moveCampaignFileControls();
+  const operations = $("atlasOperations");
+  updateKitOperationMenu(operations);
   operations.hidden = false;
   const hero = chosen(),
     member = hero ? heroOf(S, hero) : null;

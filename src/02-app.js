@@ -302,6 +302,7 @@ async function downloadCatalogBackup() {
 async function execute(name, payload, key = crypto.randomUUID()) {
   requireThat(!previewReadOnly, "Просмотр от лица героя");
   requireThat(!busy, "Сохранение выполняется");
+  const focused = document.activeElement;
   busy = true;
   document.body.inert = true;
   try {
@@ -315,11 +316,12 @@ async function execute(name, payload, key = crypto.randomUUID()) {
     const backup = needsCatalogBackup(name,payload);
     await dbPut(next, backup || name === "contentImport" ? S : null, backup ? catalogBackupKey : undefined);
     S = next;
-    commit();
+    commit(name);
     if (name === "finishContract" || name === "deliverGoods") toast("Задание завершено","quest");
   } finally {
     busy = false;
     document.body.inert = false;
+    if (focused?.isConnected && document.activeElement === document.body) focused.focus({preventScroll:true});
     if (sharedGame) sharedGame.changed(0);
   }
 }

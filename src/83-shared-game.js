@@ -87,7 +87,7 @@ manualRoll = function () {
 
 function createSharedGame(client, campaign, initial, openSettings) {
   let current = initial, pendingRevision = initial.revision, saveDraft = null, writing = null, reading = false;
-  let pendingRender = false, exited = false, recovery = null, previousPackage = null, mapUndo = null;
+  let pendingRender = false, pendingCommand = null, exited = false, recovery = null, previousPackage = null, mapUndo = null;
   const urls = new Map();
   const bucket = client.storage.from(atlasCloud.bucket);
   const handle = async (body) => {
@@ -98,14 +98,19 @@ function createSharedGame(client, campaign, initial, openSettings) {
     }
     return result.data;
   };
-  function redraw() {
-    if (!exited && !$("modalwrap").classList.contains("open")) render();
-    else pendingRender = true;
+  function redraw(command = null) {
+    if (exited) return;
+    if ($("modalwrap").classList.contains("open")) {
+      pendingCommand = pendingRender && command !== pendingCommand ? null : command;
+      pendingRender = true;
+      return;
+    }
+    if (!refreshCommandScreen(command)) render();
   }
-  function display(value, reset=false) {
+  function display(value, reset=false, command=null) {
     const { actor: nextActor, document, revision, prefix } = value;
     if (!document || !nextActor || revision < current.revision) return;
-    const previous = S, oldPrefix = current.prefix, oldRevision = current.revision;
+    const previous = S, oldPrefix = current.prefix, oldRevision = current.revision, previousActor = current.actor;
     if (!reset && revision === oldRevision && prefix === oldPrefix && value.shareMap === current.shareMap &&
         value.mapLayout === current.mapLayout && JSON.stringify(nextActor) === JSON.stringify(current.actor)) return;
     if (prefix !== current.prefix) {
@@ -137,7 +142,8 @@ function createSharedGame(client, campaign, initial, openSettings) {
     uxLast = uxSnapshot();
     if (tab === "workshop" && player) tab = "home";
     if (!reset && prefix === oldPrefix && revision > oldRevision && !previewReadOnly) uxNewAchievements(previous,S);
-    redraw();
+    redraw(prefix === oldPrefix && revision === oldRevision+1 &&
+      JSON.stringify(nextActor) === JSON.stringify(previousActor) ? command : null);
   }
   function documentBodyOpen() {
     $("gate").replaceChildren();
@@ -161,7 +167,9 @@ function createSharedGame(client, campaign, initial, openSettings) {
     if ($("modalwrap").classList.contains("open")) return;
     if (pendingRender) {
       pendingRender = false;
-      redraw();
+      const command = pendingCommand;
+      pendingCommand = null;
+      redraw(command);
     }
     void refresh();
   });
@@ -198,10 +206,12 @@ function createSharedGame(client, campaign, initial, openSettings) {
       payload = { document };
       request = key;
     }
-    const value = await handle({action:"command",request,revision,name,payload,key});
+    const result = await handle({action:"command",request,revision,name,payload,key,
+      ...(atlasDeltaCommands.has(name) ? {viewDelta:1} : {})});
     if (exited) return;
+    const value = result.delta ? applyAtlasViewDelta(current,result) || await handle({action:"state"}) : result;
     if (!value.conflict && previousMap && mapEdit && !backup) mapUndo = {document:previousMap,revision:value.revision};
-    display(value);
+    display(value,false,value.conflict ? null : name);
     if (value.conflict) throw Error("Другой участник уже изменил кампанию. Данные обновлены, повторите действие.");
     if (beforeImport) previousPackage = beforeImport;
     toast("Сохранено в общей кампании","success");

@@ -247,7 +247,7 @@ function editMember(id, focusSection) {
           (el) => el.value,
         );
       let image = $("mir")?.checked ? "" : member.image || "";
-      if ($("mi").files[0]) image = await readImage($("mi").files[0]);
+      if ($("mi").files[0]) image = await readImage($("mi").files[0],"portrait");
       if (fields !== $("engineForm")) return;
       await execute(
         "profile",
@@ -415,7 +415,7 @@ function stayForm(edit = null) {
       ),
     edit ? "editStay" : "stay",
     async () => ({
-      image: (await readImage($("stayImage").files[0])) || edit?.image || "",
+      image: (await readImage($("stayImage").files[0],"cover")) || edit?.image || "",
       startDay: edit?.start ?? num("startDay"),
       limits: val("limits"),
       showDC: $("showDC").checked,

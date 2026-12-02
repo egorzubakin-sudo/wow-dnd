@@ -1,4 +1,5 @@
 from pathlib import Path
+from shutil import which
 from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parents[1]
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -16,7 +17,7 @@ class Local(SimpleHTTPRequestHandler):
 server=ThreadingHTTPServer(('127.0.0.1',0),Local)
 Thread(target=server.serve_forever,daemon=True).start()
 with sync_playwright() as p:
-    browser=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+    browser=p.chromium.launch(executable_path=which('chromium'),args=['--no-sandbox'])
     context=browser.new_context()
     page=context.new_page()
     errors=[]

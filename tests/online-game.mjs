@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { gzipSync } from "node:zlib";
 import { readFileSync } from "node:fs";
-import { initializeGame, gameView, mutateGame } from "../supabase/functions/atlas-play/engine.mjs";
+import { initializeGame, gameView, mutateGame, applyAtlasViewDelta } from "../supabase/functions/atlas-play/engine.mjs";
 import { gameHandler } from "../supabase/functions/atlas-play/handler.mjs";
 
 const player="00000000-0000-0000-0000-000000000002";
@@ -70,7 +71,8 @@ const call=async (user,body) => {
     method:"POST",headers:{Authorization:"Bearer "+user},
     body:JSON.stringify({campaign,...body}),
   }));
-  return {status:response.status,data:await response.json()};
+  const bodyText = await response.text();
+  return {status:response.status,data:JSON.parse(bodyText),bodyText};
 };
 const command=(name,payload,expected,key=crypto.randomUUID())=>({
   action:"command",request:crypto.randomUUID(),revision:expected,key,name,payload,
@@ -304,4 +306,49 @@ assert.deepEqual([...new Uint8Array(await mediaResponse.arrayBuffer())],[7,8,9])
   const result = await call(master,command("catalogEdit",edit,revision));
   assert.equal(result.status,200,result.data.error);
   assert.equal(result.data.document.engine.items.find((row) => row.id === "ore").desc,"Руда из онлайн-редактора");
+}
+
+
+{
+  const large = structuredClone(fixture);
+  for (let i=0; i<2000; i++) {
+    large.engine.items.push({id:"benchmark-item-"+i,name:"Ресурс "+i,
+      desc:"Описание материала из походного каталога. ".repeat(6),category:"Материалы",quality:"common",value_gp:1});
+    if (i<1000) large.engine.recipes.push({id:"benchmark-recipe-"+i,name:"Рецепт "+i,
+      item_id:"benchmark-item-"+i,profession_id:"smithing",hours:2,quantity:1,rank:2});
+  }
+  large.engine.items.push({id:"private-large-item",name:"PRIVATE_CATALOG",hidden:true,value_gp:1});
+  large.company.inventory.push({id:"benchmark-stock",item_id:"ore",owner:"member:hero",name:"Руда",qty:4});
+  async function measure(name,payload,compact) {
+    document = structuredClone(large);
+    const base = (await call(player,{action:"state"})).data;
+    const start = performance.now();
+    const out = await call(player,{...command(name,payload,revision),...(compact ? {viewDelta:1} : {})});
+    const ms = performance.now()-start;
+    assert.equal(out.status,200,out.data.error);
+    if (compact) {
+      const current = (await call(player,{action:"state"})).data;
+      assert(out.data.delta);
+      assert(!out.bodyText.includes("PRIVATE_"));
+      assert.deepEqual(applyAtlasViewDelta(base,out.data).document,current.document);
+      assert.equal(applyAtlasViewDelta({...base,revision:base.revision-1},out.data),null);
+      const stale = await call(player,{...command(name,payload,base.revision),viewDelta:1});
+      assert(stale.data.conflict && stale.data.document && !stale.data.delta);
+    }
+    return {ms,bytes:Buffer.byteLength(out.bodyText),gzip:gzipSync(out.bodyText).length};
+  }
+  for (const [commandName,payload] of [["gather",{hero:"hero",profession:"mining"}],
+    ["craft",{hero:"hero",recipe:"smith",qty:1}],["tradeDonation",{hero:"hero",amount:1}]]) {
+    const samples = {full:[],delta:[]};
+    for (let i=0;i<(process.env.ATLAS_BENCHMARK ? 8 : 1);i++) {
+      samples.full.push(await measure(commandName,payload,false));
+      samples.delta.push(await measure(commandName,payload,true));
+    }
+    assert(samples.delta[0].bytes < samples.full[0].bytes*.7);
+    if (process.env.ATLAS_BENCHMARK) {
+      const summary = (rows) => ({ms:Math.round(rows.map((r)=>r.ms).sort((a,b)=>a-b)[Math.floor(rows.length/2)]),
+        bytes:rows[0].bytes,gzip:rows[0].gzip});
+      console.log(commandName, "full", summary(samples.full), "delta", summary(samples.delta));
+    }
+  }
 }

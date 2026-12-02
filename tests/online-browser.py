@@ -6,6 +6,7 @@ from hashlib import sha256
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
+from shutil import which
 from threading import Thread
 import time
 from urllib.parse import urlsplit
@@ -40,7 +41,10 @@ game_state = {'version':1, 'factions':[], 'routes':[], 'settings':{'achievementB
                          'inventory':[{'id':'amulet-stack','item_id':'amulet','name':'Амулет дозора',
                                        'qty':1,'owner':'member:h1','category':'Снаряжение','quality':'common'}],
                          'staff':[],'talents':{}}, 'contracts':[], 'journal':[], 'portal':{},
-              'engine':{'schemaVersion':1,'receipts':[],'rolls':[],'phase':'stay','stays':[{
+              'engine':{'schemaVersion':1,'receipts':[],'rolls':[],
+                        'profiles':{'h1':{'wallet':5,'level':1,'skills':{},'tools':[],'professions':[],'recipes':[],
+                                          'stats':dict.fromkeys(('str','dex','con','int','wis','cha'),10)}},
+                        'phase':'stay','stays':[{
                   'id':'stay','name':'Общая стоянка','location':'town','days':1,'hours':8,'start':1,
                   'history':[],'spent':{},'services':[]}],
                   'items':[{'id':'lantern','name':'Фонарь дозорного','category':'Снаряжение','quality':'common','value_gp':5},
@@ -111,8 +115,18 @@ def intercept(route):
             return route.fulfill(status=200,headers=headers,content_type='application/octet-stream',body=asset_bytes)
         if args['action']=='command':
             if active_user==player_id:
-                assert args['name']=='rest' and args['payload']['hero']=='h1'
+                assert args['payload']['hero']=='h1'
                 assert args['revision']==server_revision
+                if args['name']=='tradeDonation':
+                    assert args.get('viewDelta')==1 and args['payload']['amount']==1
+                    base=server_revision
+                    server_revision+=1
+                    game_state['company']['gold']+=1
+                    game_state['engine']['profiles']['h1']['wallet']-=1
+                    return respond({'revision':server_revision,'delta':{'base':base,'top':{'values':{},'removed':[]},
+                        'sections':{'company':{'values':{'gold':game_state['company']['gold']},'removed':[]},
+                                    'engine':{'values':{'profiles':game_state['engine']['profiles']},'removed':[]}}}})
+                assert args['name']=='rest'
                 spent=game_state['engine']['stays'][0]['spent']
                 spent['h1']=spent.get('h1',0)+args['payload']['hours']
             elif args['name']=='catalogRemove':
@@ -192,7 +206,7 @@ server = ThreadingHTTPServer(('127.0.0.1',0), partial(Local, directory=root))
 Thread(target=server.serve_forever, daemon=True).start()
 try:
     with sync_playwright() as p:
-        browser = p.chromium.launch(executable_path='/usr/bin/chromium', args=['--no-sandbox'])
+        browser = p.chromium.launch(executable_path=which('chromium'), args=['--no-sandbox'])
         context = browser.new_context()
         context.route('**/*', intercept)
         context.route_web_socket('**/*', realtime_socket)
@@ -340,6 +354,13 @@ try:
         wait_for_map(page)
         assert page.locator('[data-node="town"]').count()==1
         assert not page.locator('#mapAdd').count()
+
+        page.evaluate("switchTab('bags')")
+        page.wait_for_function("document.querySelector('#bagRows img')?.src.startsWith('blob:')")
+        page.evaluate("window.originalBag=$('bagRows')")
+        page.evaluate("execute('tradeDonation',{hero:'h1',amount:1})")
+        page.wait_for_function("S.company.gold===51 && profile(S,'h1').wallet===4")
+        assert page.evaluate("window.originalBag===$('bagRows')")
 
         game_state['engine']['items'].append({'id':'disposable','name':'Запись для удаления',
             'category':'Прочее','quality':'common','value_gp':1})

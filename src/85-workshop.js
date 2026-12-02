@@ -95,7 +95,8 @@ function workshopCatalogDetails(table,row) {
 function renderWorkshopCatalog(host, groups) {
   const state = workshopCatalogs.get(workshopSection) || {table:groups[0],id:"",query:"",filter:"",selected:new Set(),limit:50};
   workshopCatalogs.set(workshopSection,state);
-  const table = state.table, all = records(S,table);
+  const table = state.table;
+  let all = records(S,table);
   const isItem = tables[table][1] === "engine.items", isRecipe = tables[table][1] === "engine.recipes";
   host.innerHTML = (groups.length > 1 ? pick("Справочник","workshopTable",groups.map((key) => [key,tables[key][0]]),table) : "") +
     '<div class="workshop-split"><section class="kit-panel workshop-list"><div id="workshopCatalogActions" class="actions"></div>' +
@@ -142,14 +143,15 @@ function renderWorkshopCatalog(host, groups) {
       (catalogRowLabel(r)+" "+r.id).toLowerCase().includes(query));
     const visible = rows.slice(0,state.limit);
     shown = visible.map((row) => row.id);
-    list.replaceChildren();
     choose.disabled = !shown.length;
     choose.textContent = shown.length && shown.every((id) => state.selected.has(id)) ? "Снять выделение с показанных" : "Выбрать показанные";
     bulk.disabled = remove.disabled = !state.selected.size;
     bulk.textContent = "Изменить выбранные" + (state.selected.size ? " · "+state.selected.size : "");
+    const next = [];
     for (const row of visible) {
       const article = document.createElement("div"), check = document.createElement("input");
       article.className = "catalog-select-row";
+      article.dataset.rowKey = row.id;
       check.type = "checkbox";
       check.checked = state.selected.has(row.id);
       check.setAttribute("aria-label","Выбрать "+catalogRowLabel(row));
@@ -172,13 +174,24 @@ function renderWorkshopCatalog(host, groups) {
       open.setAttribute("aria-pressed",String(state.id === row.id));
       if (isItem || isRecipe) open.insertAdjacentHTML("afterbegin",isItem ? itemIcon(row) : recipeIcon(row));
       article.append(check,open);
-      list.append(article);
+      next.push(article);
     }
-    if (!rows.length) list.innerHTML = emptyScene("По этим фильтрам записей нет.");
-    if (rows.length > state.limit) list.append(button("Показать ещё",() => { state.limit += 50; drawList(); }));
+    if (!rows.length) { list.innerHTML = emptyScene("По этим фильтрам записей нет."); return; }
+    if (rows.length > state.limit) next.push(button("Показать ещё",() => { state.limit += 50; drawList(); }));
+    patchAtlasRows(list,next,(old,fresh) => {
+      old.firstElementChild.checked = fresh.firstElementChild.checked;
+      const flag = fresh.lastElementChild.getAttribute("aria-pressed");
+      if (old.lastElementChild.getAttribute("aria-pressed") !== flag) old.lastElementChild.setAttribute("aria-pressed",flag);
+      return old.isEqualNode(fresh);
+    });
   }
+  let shownEditorId, shownEditorRow;
+  const editorFingerprint = (row) => JSON.stringify([row,isRecipe && row &&
+    S.engine.ingredients.filter((line) => line.recipe_id === row.id)]);
   function drawEditor() {
     const row = active(), editor = $("workshopRecordEditor"), bar = $("workshopRecordActions");
+    shownEditorId = state.id;
+    shownEditorRow = editorFingerprint(row);
     bar.replaceChildren();
     $("workshopRecordDetails").innerHTML = workshopCatalogDetails(table,row);
     if (row) {
@@ -207,6 +220,24 @@ function renderWorkshopCatalog(host, groups) {
   if ($("workshopCategory")) $("workshopCategory").onchange = () => { state.category = val("workshopCategory"); drawList(); };
   drawList();
   drawEditor();
+  registerScreenUpdate(host,new Set([...atlasCatalogCommands,...atlasInventoryCommands]),(command) => {
+    if (state.table !== table || player) return false;
+    if (!atlasCatalogCommands.has(command)) return;
+    all = records(S,table);
+    const ids = new Set(all.map((row) => row.id));
+    for (const id of state.selected) if (!ids.has(id)) state.selected.delete(id);
+    const category = $("workshopCategory");
+    if (category) {
+      const names = [...new Set(all.map((row) => row.category).filter(Boolean))];
+      if (!names.includes(state.category)) state.category = "";
+      category.replaceChildren(new Option("Все категории",""),...names.map((name) => new Option(name,name)));
+      category.value = state.category || "";
+    }
+    drawList();
+    const row = active();
+    if (state.id !== shownEditorId || editorFingerprint(row) !== shownEditorRow) drawEditor();
+    else $("workshopRecordDetails").innerHTML = workshopCatalogDetails(table,row);
+  });
 }
 function workshopCopy(row) {
   const copy = {...contentDefinitionForCopy(row),id:crypto.randomUUID()};
@@ -238,7 +269,7 @@ function workshopBulkEdit(table,selected) {
       requireThat(Object.keys(patch).length,"Выберите свойство для изменения");
       await execute("catalogEdit",{table,mode:"update",rows:[...selected].map((id) => ({id,...patch}))});
       selected.clear();
-      render();
+      if (!refreshCommandScreen("catalogEdit")) render();
       toast("Изменения сохранены","success");
     });
 }

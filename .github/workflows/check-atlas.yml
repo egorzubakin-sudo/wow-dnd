@@ -1,0 +1,36 @@
+name: Check Atlas
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build and verify committed outputs
+        run: |
+          python scripts/build.py
+          node scripts/templates.cjs
+          git diff --exit-code -- index.html data/schema.json data/templates supabase/functions/atlas-play/engine.mjs
+      - name: Domain and Edge Function checks
+        run: |
+          node tests/core.cjs
+          node tests/online-game.mjs
+      - name: Install Chromium for Playwright
+        run: |
+          python -m pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+      - name: Browser scenarios
+        run: |
+          python tests/browser.py
+          python tests/online-browser.py

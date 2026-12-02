@@ -137,6 +137,31 @@ function renderBags() {
     (hero ? '<div class="kit-panel hero-bags">' + personalBagContent(hero) + '</div>' :
       emptyScene("Сумки доступны назначенному герою.")) + '</div>';
   bindKitHero();
+  const host = $("main").querySelector(".hero-bags");
+  if (host) registerScreenUpdate(host,atlasInventoryCommands,() => {
+    if (chosen() !== hero) return false;
+    const next = document.createElement("template"), grid = host.querySelector(".inventory-slots");
+    next.innerHTML = personalSlots(hero);
+    const proposed = next.content.firstElementChild;
+    const rows = host.querySelector(".personal-bags");
+    if (grid && proposed) patchAtlasRows(grid,[...proposed.children],(old,fresh) => {
+      if (old.getAttribute("style") !== fresh.getAttribute("style") ||
+          !old.firstElementChild.isEqualNode(fresh.firstElementChild)) return false;
+      for (const attr of ["aria-label","title"]) if (old.getAttribute(attr) !== fresh.getAttribute(attr))
+        old.setAttribute(attr,fresh.getAttribute(attr));
+      refreshAtlasText(old.lastElementChild,fresh.lastElementChild.textContent);
+      return true;
+    });
+    else if (proposed) rows.replaceChildren(proposed);
+    else if (grid) rows.innerHTML = emptyScene("Сумки пусты");
+    const wallet = host.querySelector("[data-atlas-meter]"), amount = profile(S,hero).wallet;
+    const previous = new Map([[wallet.dataset.atlasMeter,Number(wallet.dataset.value)]]);
+    if (Number(wallet.dataset.value) !== amount) {
+      wallet.dataset.value = amount;
+      if (atlasMotion()) animateAtlasMeter(wallet,previous);
+      else refreshAtlasText(wallet,goldText(amount));
+    }
+  });
 }
 function renderHeroAchievements() {
   const hero = chosen();

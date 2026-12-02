@@ -190,7 +190,7 @@ function openIconPicker({
       const save = key("saveIconChoice");
       save.disabled = true;
       try {
-        image = await readImage(file);
+        image = await readImage(file,"icon");
         preview();
       } catch (error) {
         key("iconPickerStatus").textContent = error.message;

@@ -3788,6 +3788,9 @@ button[aria-busy="true"]::after { content: " …"; margin-inline-start: .2rem; }
   .workshop-nav section div { display:flex; }
   .workshop-nav button { white-space:nowrap; }
 }
+
+.atlas-upload-preview { display:block; max-width:min(100%,20rem); max-height:12rem; margin-block:.4rem; object-fit:contain; border-radius:.4rem; }
+.atlas-upload-preview[hidden] { display:none; }
 </style></head><body class="locked"><section id="gate" class="card" aria-live="polite"></section>
 <header class="header"><div id="kitTop" hidden></div><div class="sigil" aria-hidden="true">✥</div><div class="brand"><div class="eyebrow">Хроники расколотого мира</div><h1>Warcraft: Век Авантюристов</h1></div><div id="uxTools" class="ux-tools"></div><div class="head-actions"><button id="modeBtn" onclick="toggleMode()">Профиль</button><details class="visual-menu" id="atlasOperations" data-context-menu><summary aria-label="Настройки Атласа" title="Настройки Атласа">⋯</summary><div class="visual-menu-panel"><button id="navIconBtn" onclick="editNavIcons()">Иконки меню</button><button id="exportBtn" onclick="exportData()">Экспорт JSON</button><button id="importBtn" onclick="document.getElementById('importFile').click()">Импорт</button></div></details><input id="importFile" type="file" accept=".json,application/json" hidden></div></header><div id="uxAchievementPopup" class="ux-ach-popup" hidden role="status"></div>
 <nav class="nav" id="nav"></nav><div class="status" id="status"></div><main id="main"></main><footer class="footer">Warcraft: Век Авантюристов · D&D 2024 / домашние правила Вольной компании</footer>
@@ -3841,7 +3844,7 @@ function toggleMode(){if(!player){uxPopupQueue=[];clearTimeout(uxPopupTimer);uxP
 function switchTab(t){if(t!=='craft')craftCompanionContext=null;if(t==='bank'&&player)bankOwner='';if(tab!==t)window.scrollTo(0,0);if(t==='rumors'){t='news';newsFilter='rumors'}else if(t==='news')newsFilter='all';tab=t;searchText='';tool='select';routeStart=null;render()}
 function render(){const menu=$('atlasOperations').querySelector('.visual-menu-panel');for(const id of ['exportBtn','importBtn'])menu.append($(id));portalData();$('nav').innerHTML=renderNavigation();$('nav').hidden=tab==='home'&&!getHomePrefs().nav;restoreNavScroll();$('modeBtn').textContent=player?'Режим мастера':'Режим игроков';$('navIconBtn').hidden=player;$('exportBtn').hidden=player;$('importBtn').hidden=player;$('status').innerHTML=`<span>${esc(dayLabel())}</span><span>Компания: <strong>${esc(S.company.name)}</strong></span><span>Казна: <strong>${esc(S.company.gold)} зм</strong></span><span>Стоянка: <strong>${esc(S.company.location&&(!player||node(S.company.location)?.visibility!=='hidden')?nameOf(S.company.location):'Не установлена')}</strong></span>${S.journey?'<span class="tag med">Путешествие в процессе</span>':''}<span class="save" id="saveState">${player?'Просмотр игроками':db?'Локальная кампания':'Локальное хранилище'}</span>`;if(PORTAL[tab])renderPortal(tab);else ({home:renderHome,worldbook:renderWorldBook,map:renderMap,factions:renderFactions,diplomacy:renderDiplomacy,company:renderCompany,hero:renderHero,bags:renderBags,personalAchievements:renderHeroAchievements,camp:renderCampV2,stay:renderStay,craft:renderCraft,workshop:renderWorkshop,bank:renderBank,contracts:renderContracts,journal:renderJournal,help:renderHelp})[tab]();}
 function openModal(title,body){$('modalTitle').textContent=title;$('modalBody').innerHTML=body;$('modalwrap').classList.add('open');$('modalBody').querySelector('input:not([type=hidden]),textarea,select')?.focus()}function closeModal(){$('modalwrap').classList.remove('open');$('modalBody').innerHTML=''}document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('modalwrap').classList.contains('open'))closeModal();else if(tab==='map')setTool('select')}});
-function field(label,id,value='',type='text',extra=''){return `<div class="field"><label for="${id}">${esc(label)}</label><input id="${id}" type="${type}" value="${esc(value)}" ${extra}></div>`}function area(label,id,value='',placeholder=''){return `<div class="field"><label for="${id}">${esc(label)}</label><textarea id="${id}" placeholder="${esc(placeholder)}">${esc(value)}</textarea></div>`}function selectField(label,id,opts,value){return `<div class="field"><label for="${id}">${esc(label)}</label><select id="${id}">${opts.map(([v,l])=>`<option value="${esc(v)}" ${String(v)===String(value)?'selected':''}>${esc(l)}</option>`).join('')}</select></div>`}function val(id){return $(id).value}function check(label,id,value){return `<label class="checkline"><input id="${id}" type="checkbox" ${value?'checked':''}> ${esc(label)}</label>`}function controls(label='Сохранить'){return `<div class="actions"><button type="button" class="ghost" onclick="closeModal()">Отмена</button><button class="primary" type="submit">${label}</button></div>`}function safeColor(c){return /^#[0-9a-f]{6}$/i.test(c||'')?c:'#a79668'}function jsid(id){return esc(JSON.stringify(String(id)))}function header(title,desc,action=''){return `<div class="pagehead"><div><div class="eyebrow">Вольная компания · Атлас</div><h2>${esc(title)}</h2><p>${esc(desc)}</p></div>${action}</div>`}
+function field(label,id,value='',type='text',extra=''){return `<div class="field"><label for="${esc(id)}">${esc(label)}</label><input id="${esc(id)}" type="${esc(type)}" value="${esc(value)}" ${extra}></div>`}function area(label,id,value='',placeholder=''){return `<div class="field"><label for="${id}">${esc(label)}</label><textarea id="${id}" placeholder="${esc(placeholder)}">${esc(value)}</textarea></div>`}function selectField(label,id,opts,value){return `<div class="field"><label for="${id}">${esc(label)}</label><select id="${id}">${opts.map(([v,l])=>`<option value="${esc(v)}" ${String(v)===String(value)?'selected':''}>${esc(l)}</option>`).join('')}</select></div>`}function val(id){return $(id).value}function check(label,id,value){return `<label class="checkline"><input id="${id}" type="checkbox" ${value?'checked':''}> ${esc(label)}</label>`}function controls(label='Сохранить'){return `<div class="actions"><button type="button" class="ghost" onclick="closeModal()">Отмена</button><button class="primary" type="submit">${label}</button></div>`}function safeColor(c){return /^#[0-9a-f]{6}$/i.test(c||'')?c:'#a79668'}function jsid(id){return esc(JSON.stringify(String(id)))}function header(title,desc,action=''){return `<div class="pagehead"><div><div class="eyebrow">Вольная компания · Атлас</div><h2>${esc(title)}</h2><p>${esc(desc)}</p></div>${action}</div>`}
 function dims(){const image=currentMapImage();return image?{w:1000,h:1000*image.h/image.w}:{w:1000,h:650}}function resetView(){const d=dims();view={x:0,y:0,w:d.w,h:d.h}}
 function toggleLabels(){S.settings.showLabels=!S.settings.showLabels;commit()}
 function worldPoint(e){const svg=$('mapsvg'),p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(svg.getScreenCTM().inverse())}
@@ -3921,11 +3924,11 @@ function seen(k,x){return !player||published(k,x)}
 function publicItems(k){return portalData()[k].filter(x=>published(k,x))}
 function locLabel(id){const a=node(id);return a&&visibleNode(a)?a.name:''}
 function portalDate(x){return 'День '+n(x.day,1)+' · '+n(x.year,S.company.year)+'-й год'}
-function readImage(file){return new Promise((ok,fail)=>{if(!file)return ok('');if(!/^image\/(png|jpeg|webp|gif|bmp|avif)$/i.test(file.type)||file.size>12*1024*1024)return fail(Error('Выберите PNG, JPEG, WebP, GIF, BMP или AVIF до 12 МБ.'));const r=new FileReader();r.onload=()=>ok(safeImage(r.result));r.onerror=()=>fail(Error('Не удалось прочитать изображение'));r.readAsDataURL(file)})}
+function readImage(file,kind="illustration"){return compactAtlasImage(file,kind)}
 function portalCard(k,x){const cfg=PORTAL[k],a=k==='achievements',img=safeImage(x.image),meta=[x.category,k==='people'?x.source:portalDate(x),locLabel(x.location),faction(x.faction)&&visibleFaction(faction(x.faction))?faction(x.faction).name:''].filter(Boolean).join(' · ');return `<article class="card portal-card ${a?'achievement '+(shownGrants(x).length?'earned':'locked'):''}">${img?`<img class="portal-image ${a?'achievement-image':k==='people'?'portrait':''}" src="${esc(img)}" alt="${esc(x.title)}" loading="lazy">`:a?'<div class="achievement-symbol">♜</div>':''}<div class="portal-content"><div class="eyebrow">${k==='rumors'?'<span class="tag">Слух</span> ':k==='news'?'<span class="tag">Новость</span> ':''}${esc(meta)}</div><h3>${esc(x.title)}</h3>${k==='people'?affiliationBadge(x)+personAchievements('npc',x.id):''}${a?achievementSummary(x):''}${k==='mail'&&!x.read?'<span class="tag med">Не прочитано</span>':''}<p class="excerpt">${esc((x.body||'').slice(0,200))}${(x.body||'').length>200?'…':''}</p>${!player?`<div class="row">${x.hidden?'<span class="tag high">Скрыто</span>':''}${n(x.day)>S.company.day&&['news','rumors','mail'].includes(k)?'<span class="tag">Запланировано</span>':''}${k==='rumors'?`<span class="tag">${esc(TRUTH.find(t=>t[0]===x.truth)?.[1]||'Не определено')}</span>`:''}${a&&x.secret?'<span class="tag">Секретное</span>':''}</div>`:''}<div class="actions"><button onclick="openPortalRecord('${k}',${jsid(x.id)})">Подробнее</button>${!player?`<button onclick="editPortal('${k}',${jsid(x.id)})">Изменить</button>${a?`<button class="primary" onclick="awardAchievement(${jsid(x.id)})">Вручить</button>`:''}`:''}</div></div></article>`}
 function renderPortalGeneric(k){const cfg=PORTAL[k];let items=portalData()[k].filter(x=>seen(k,x));const q=searchText.toLowerCase();if(q)items=items.filter(x=>[x.title,x.body,x.category,x.source,...(k==='people'?[affiliationText(x)]:[])].some(v=>String(v||'').toLowerCase().includes(q)));if(k==='achievements')items.sort((a,b)=>Number(!!b.earned)-Number(!!a.earned));else if(!['people','codex'].includes(k))items.sort((a,b)=>n(b.day)-n(a.day));const a=k==='achievements',unlocked=publicItems(k).filter(x=>x.earned);$('main').innerHTML=`<div class="screen">${header(cfg.title,cfg.desc,!player?`<button class="primary" onclick="editPortal('${k}')">＋ ${cfg.singular}</button>`:'')}${a?`<div class="home-stats achievement-stats"><div><small>Получено</small><strong>${unlocked.length} / ${publicItems(k).length}</strong></div><div><small>Очки достижений</small><strong>${unlocked.reduce((s,x)=>s+n(x.points),0)}</strong></div></div>${!player?'<div class="row" style="margin-bottom:12px"><button onclick="seedAchievements()">Добавить стартовые шаблоны</button><small>Автоматические и ручные условия. Шаблоны можно изменить.</small></div>':''}`:''}<div class="row" style="margin-bottom:15px"><input class="search" id="portalSearch" value="${esc(searchText)}" placeholder="Поиск по разделу"><small>${items.length} записей</small></div><div class="cards portal-cards ${a?'ach-grid':''}">${items.map(x=>portalCard(k,x)).join('')||'<div class="empty">Здесь пока нет записей.</div>'}</div></div>`;$('portalSearch').oninput=e=>{searchText=e.target.value;const pos=e.target.selectionStart;renderPortal(k);$('portalSearch').focus();$('portalSearch').setSelectionRange(pos,pos)}}
 function openPortalRecord(k,id){const x=portalData()[k].find(x=>x.id===id);if(!x||!seen(k,x))return;const cfg=PORTAL[k],img=safeImage(x.image);openModal(x.title,`<div class="stack"><div class="eyebrow">${esc(x.category||'')} · ${esc(portalDate(x))}</div>${img?`<img class="record-image" src="${esc(img)}" alt="${esc(x.title)}">`:''}${x.source?`<p class="muted">${esc(cfg.source)}: ${esc(x.source)}</p>`:''}${locLabel(x.location)?`<p>Место: <button onclick="closeModal();selected={type:'node',id:${jsid(x.location)}};switchTab('map')">${esc(locLabel(x.location))} →</button></p>`:''}${k==='people'?affiliationBadge(x):faction(x.faction)&&visibleFaction(faction(x.faction))?`<p>Фракция: ${esc(faction(x.faction).name)}</p>`:''}<div class="record-body">${esc(x.body||'')}</div>${k==='people'?personAchievements('npc',x.id):''}${k==='people'?`<p><strong>Отношение:</strong> ${esc(x.attitude||'Не определено')}</p><p class="record-body"><strong>Обещания:</strong> ${esc(x.promises||'—')}</p>`:''}${k==='achievements'?achievementDetail(x):''}${!player&&k==='rumors'?`<div class="notice">Истинность: ${esc(TRUTH.find(t=>t[0]===x.truth)?.[1]||'Не определено')}</div>`:''}${!player&&x.notes?`<div class="notice record-body">Мастер: ${esc(x.notes)}</div>`:''}<div class="actions">${k==='mail'&&!player&&!x.read?`<button onclick="markMail(${jsid(id)})">Отметить прочитанным</button>`:''}${!player?`<button onclick="editPortal('${k}',${jsid(id)})">Изменить</button>`:''}<button onclick="closeModal()">Закрыть</button></div></div>`)}
-function editPortal(k,id,seed={}){if(player)return;const cfg=PORTAL[k],x=id?portalData()[k].find(x=>x.id===id):{title:'',category:k==='achievements'?(achievementCategory||achievementCategories()[0]||''):cfg.cats[0],source:'',body:'',day:S.company.day,year:S.company.year,location:'',faction:'',hidden:false,notes:'',truth:'unknown',attitude:'',promises:'',image:'',points:10,auto:'',target:1,secret:false,earned:false,read:false,...seed};if(!x)return;const a=k==='achievements';openModal(cfg.singular,`<form id="portalForm">${field(k==='people'?'Имя':'Заголовок','pt',x.title,'text','required')}${selectField('Категория','pc',(k==='codex'?codexCategories():a?['',...achievementCategories()]:[...new Set([...cfg.cats,x.category].filter(Boolean))]).map(v=>[v,v||'Без категории']),x.category)}${field(cfg.source,'ps',x.source)}<div class="cols">${field('День кампании','pd',x.day,'number','min="1" required')}${field('Год','py',x.year,'number','min="1" required')}</div>${selectField('Связанное место','pl',[['','Не указано'],...S.nodes.map(v=>[v.id,v.name])],x.location)}${k==='people'?affiliationFields('pf','prank',x):selectField('Связанная фракция','pf',[['','Не указана'],...S.factions.map(v=>[v.id,v.name])],x.faction)}${area(a?'Условие получения':cfg.body,'pb',x.body)}${k==='people'?field('Отношение к компании','pa',x.attitude)+area('Обещания и обязательства','pp',x.promises):''}${k==='rumors'?selectField('Истинность (только мастер)','ptr',TRUTH,x.truth):''}${a?field('Очки','pap',x.points,'number','min="0" max="10000"')+selectField('Автоматическое условие','pau',AUTO_RULES,x.auto)+field('Количество для получения','pat',x.target,'number','min="1" max="100000"')+field('Подборка внутри категории','pagroup',x.group||'')+field('Титул за достижение','patitle',x.rewardTitle||'')+check('Уникальное для одного героя','paunique',x.unique)+check('Закрытое · игроки видят только название','paclosed',x.closed)+check('Скрыть до получения','pas',x.secret)+'<p class="muted">Автоматические условия действуют для отряда. Личные достижения выдаются вручную через кнопку «Вручить».</p>':''}${k==='mail'?check('Прочитано','pmr',x.read):''}<div class="field"><label>Изображение / портрет / готовая плашка WoW</label>${safeImage(x.image)?'<p class="muted">Изображение уже загружено.</p>':''}<input id="pi" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif">${safeImage(x.image)?check('Удалить текущее изображение','pir',false):''}</div>${area('Заметки мастера','pn',x.notes)}${check('Скрыть от игроков','ph',x.hidden)}${id?`<button type="button" class="danger ghost" onclick="deletePortal('${k}',${jsid(id)})">В архив</button>`:''}${controls()}</form>`);if(k==='people')bindAffiliation('pf','prank');$('portalForm').onsubmit=async e=>{e.preventDefault();const form=$('portalForm');try{let image=$('pir')?.checked?'':x.image||'';if($('pi').files[0])image=await readImage($('pi').files[0]);if($('portalForm')!==form)return;const o={...x,id:id||uid(),title:val('pt').trim(),category:val('pc'),source:val('ps'),body:val('pb'),day:int(val('pd'),1),year:int(val('py'),1),location:val('pl'),faction:val('pf'),image,notes:val('pn'),hidden:$('ph').checked};if(!o.title)return toast('Введите заголовок');if(k==='people'){Object.assign(o,readAffiliation('pf','prank'));o.attitude=val('pa');o.promises=val('pp')}if(k==='rumors')o.truth=val('ptr');if(k==='mail')o.read=$('pmr').checked;if(a){o.points=int(val('pap'),0,10000);o.auto=val('pau');o.target=int(val('pat'),1);o.secret=$('pas').checked;o.closed=$('paclosed').checked;o.unique=$('paunique').checked;o.group=val('pagroup').trim();o.rewardTitle=val('patitle').trim();if(o.unique&&(invalidUniqueGrants(x)||o.auto||x.engineEvent&&x.scope==='company'))return toast('Для уникального достижения оставьте одного героя и отключите выдачу отряду');linkAchievementHistory(x);o.grants=Array.isArray(x.grants)?x.grants:[]}if(id)Object.assign(x,o);else portalData()[k].push(o);closeModal();commit()}catch(err){toast(err.message)}}}
+function editPortal(k,id,seed={}){if(player)return;const cfg=PORTAL[k],x=id?portalData()[k].find(x=>x.id===id):{title:'',category:k==='achievements'?(achievementCategory||achievementCategories()[0]||''):cfg.cats[0],source:'',body:'',day:S.company.day,year:S.company.year,location:'',faction:'',hidden:false,notes:'',truth:'unknown',attitude:'',promises:'',image:'',points:10,auto:'',target:1,secret:false,earned:false,read:false,...seed};if(!x)return;const a=k==='achievements';openModal(cfg.singular,`<form id="portalForm">${field(k==='people'?'Имя':'Заголовок','pt',x.title,'text','required')}${selectField('Категория','pc',(k==='codex'?codexCategories():a?['',...achievementCategories()]:[...new Set([...cfg.cats,x.category].filter(Boolean))]).map(v=>[v,v||'Без категории']),x.category)}${field(cfg.source,'ps',x.source)}<div class="cols">${field('День кампании','pd',x.day,'number','min="1" required')}${field('Год','py',x.year,'number','min="1" required')}</div>${selectField('Связанное место','pl',[['','Не указано'],...S.nodes.map(v=>[v.id,v.name])],x.location)}${k==='people'?affiliationFields('pf','prank',x):selectField('Связанная фракция','pf',[['','Не указана'],...S.factions.map(v=>[v.id,v.name])],x.faction)}${area(a?'Условие получения':cfg.body,'pb',x.body)}${k==='people'?field('Отношение к компании','pa',x.attitude)+area('Обещания и обязательства','pp',x.promises):''}${k==='rumors'?selectField('Истинность (только мастер)','ptr',TRUTH,x.truth):''}${a?field('Очки','pap',x.points,'number','min="0" max="10000"')+selectField('Автоматическое условие','pau',AUTO_RULES,x.auto)+field('Количество для получения','pat',x.target,'number','min="1" max="100000"')+field('Подборка внутри категории','pagroup',x.group||'')+field('Титул за достижение','patitle',x.rewardTitle||'')+check('Уникальное для одного героя','paunique',x.unique)+check('Закрытое · игроки видят только название','paclosed',x.closed)+check('Скрыть до получения','pas',x.secret)+'<p class="muted">Автоматические условия действуют для отряда. Личные достижения выдаются вручную через кнопку «Вручить».</p>':''}${k==='mail'?check('Прочитано','pmr',x.read):''}<div class="field"><label>Изображение / портрет / готовая плашка WoW</label>${safeImage(x.image)?'<p class="muted">Изображение уже загружено.</p>':''}<input id="pi" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif">${safeImage(x.image)?check('Удалить текущее изображение','pir',false):''}</div>${area('Заметки мастера','pn',x.notes)}${check('Скрыть от игроков','ph',x.hidden)}${id?`<button type="button" class="danger ghost" onclick="deletePortal('${k}',${jsid(id)})">В архив</button>`:''}${controls()}</form>`);if(k==='people')bindAffiliation('pf','prank');$('portalForm').onsubmit=async e=>{e.preventDefault();const form=$('portalForm');try{let image=$('pir')?.checked?'':x.image||'';if($('pi').files[0])image=await readImage($('pi').files[0],k==='people'?'portrait':'illustration');if($('portalForm')!==form)return;const o={...x,id:id||uid(),title:val('pt').trim(),category:val('pc'),source:val('ps'),body:val('pb'),day:int(val('pd'),1),year:int(val('py'),1),location:val('pl'),faction:val('pf'),image,notes:val('pn'),hidden:$('ph').checked};if(!o.title)return toast('Введите заголовок');if(k==='people'){Object.assign(o,readAffiliation('pf','prank'));o.attitude=val('pa');o.promises=val('pp')}if(k==='rumors')o.truth=val('ptr');if(k==='mail')o.read=$('pmr').checked;if(a){o.points=int(val('pap'),0,10000);o.auto=val('pau');o.target=int(val('pat'),1);o.secret=$('pas').checked;o.closed=$('paclosed').checked;o.unique=$('paunique').checked;o.group=val('pagroup').trim();o.rewardTitle=val('patitle').trim();if(o.unique&&(invalidUniqueGrants(x)||o.auto||x.engineEvent&&x.scope==='company'))return toast('Для уникального достижения оставьте одного героя и отключите выдачу отряду');linkAchievementHistory(x);o.grants=Array.isArray(x.grants)?x.grants:[]}if(id)Object.assign(x,o);else portalData()[k].push(o);closeModal();commit()}catch(err){toast(err.message)}}}
 function deletePortal(k,id){if(player||!confirm('Удалить запись?'))return;S.portal[k]=S.portal[k].filter(x=>x.id!==id);closeModal();commit()}
 function markMail(id){if(player)return;const x=portalData().mail.find(x=>x.id===id);if(x)x.read=true;closeModal();commit()}
 function checkAchievements(){const counts={contract:S.contracts.filter(x=>x.status==='done').length,arrival:S.journal.filter(x=>x.kind==='travel'&&String(x.title).startsWith('Прибытие:')).length,staff:companySpecialists(S).length,charter:S.factions.filter(x=>x.charter).length,talent:Object.values(S.company.talents).filter(Boolean).length};for(const x of portalData().achievements){if(achievementGrantAllowed(x,'company')&&x.auto&&counts[x.auto]>=n(x.target,1)){grantAchievement(x,'company');toast('Достижение получено: '+x.title)}}}
@@ -3990,7 +3993,7 @@ function bankSearchChanged(el){const pos=el.selectionStart;bankQuery=el.value;re
 function setGold(){if(player)return;openModal('Остаток казны',`<form id="goldForm">${field('Итоговое количество золота','goldSet',S.company.gold,'number','min="0" step="0.01" required')}${field('Причина изменения','goldWhy','Корректировка казны','text','required')}${controls()}</form>`);$('goldForm').onsubmit=e=>{e.preventDefault();let old=S.company.gold;S.company.gold=Math.max(0,Math.round(n(val('goldSet'))*100)/100);log('gold',val('goldWhy'),`${old} → ${S.company.gold} зм.`);closeModal();commit()}}
 function itemQty(id,d){if(player)return;let x=S.company.inventory.find(i=>i.id===id);if(!x)return;const old=x.qty;x.qty=Math.max(0,int(old+d,0,1000000000));if(old!==x.qty)log('item','Хранилище: '+x.name,`${old} → ${x.qty} шт.`,!!x.hidden);commit()}
 function openItem(id){const x=S.company.inventory.find(i=>i.id===id);if(!x||!canSeeStack(x))return;let q=ITEM_QUAL.find(q=>q[0]===x.quality)||ITEM_QUAL[0];openModal(x.name,`<div class="row"><div class="item-slot" style="--quality:${q[2]}">${safeImage(x.image)?`<img src="${esc(x.image)}" alt="">`:`<span>${esc(x.icon||'◆')}</span>`}</div><div><h3 style="color:${q[2]}">${esc(x.name)}</h3><small>${q[1]} · ${esc(x.category)} · ${x.qty} шт.<br>${esc(ownerLabel(x.owner))}</small></div></div><p class="record-body">${esc(x.desc||'Описание отсутствует.')}</p>${!player?`<div class="actions"><button onclick="editItem(${jsid(id)})">Редактировать</button></div>`:''}`)}
-function editItem(id){if(player)return;const x=id?S.company.inventory.find(i=>i.id===id):{name:'',category:'Материалы',quality:'common',qty:1,icon:'◆',image:'',desc:'',hidden:false};if(!x)return;openModal(id?'Предмет хранилища':'Новый предмет',`<form id="itemForm">${field('Название','itemName',x.name,'text','required')}<div class="cols">${selectField('Категория','itemCat',[...ITEM_TYPES,...(S.engine?.categories||[])].map(t=>[t,t]),x.category)}${selectField('Качество','itemQuality',ITEM_QUAL.map(q=>[q[0],q[1]]),x.quality)}</div><div class="cols">${field('Количество','itemCount',x.qty,'number','min="0" step="1" required')}${field('Символ (если нет картинки)','itemIcon',x.icon,'text','maxlength="8"')}</div><div class="field"><label>Кастомная иконка</label>${safeImage(x.image)?'<small>Иконка загружена; можно заменить.</small>':''}<input id="itemImage" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif">${safeImage(x.image)?check('Удалить иконку','itemRemove',false):''}</div>${selectField('Владелец','itemOwner',ownerOptions(x.owner),x.owner||'')}${area('Описание / свойства / происхождение','itemDesc',x.desc)}${check('Скрыть от игроков','itemHidden',x.hidden)}${id?`<button type="button" class="ghost danger" onclick="deleteItem(${jsid(id)})">Удалить предмет</button>`:''}${controls()}</form>`);$('itemForm').onsubmit=async e=>{e.preventDefault();const form=$('itemForm');try{let image=$('itemRemove')?.checked?'':x.image||'';if($('itemImage').files[0])image=await readImage($('itemImage').files[0]);if(player||$('itemForm')!==form)return;const o={...x,id:id||uid(),name:val('itemName').trim(),category:val('itemCat'),quality:val('itemQuality'),qty:int(val('itemCount')),owner:val('itemOwner'),icon:val('itemIcon'),image,desc:val('itemDesc'),hidden:$('itemHidden').checked};if(!o.name)return;if(id)Object.assign(x,o);else S.company.inventory.push(o);log('item','Хранилище: '+o.name,`${id?'Обновлено':'Добавлено'} · ${o.qty} шт.`,o.hidden);closeModal();commit()}catch(err){toast(err.message)}}}
+function editItem(id){if(player)return;const x=id?S.company.inventory.find(i=>i.id===id):{name:'',category:'Материалы',quality:'common',qty:1,icon:'◆',image:'',desc:'',hidden:false};if(!x)return;openModal(id?'Предмет хранилища':'Новый предмет',`<form id="itemForm">${field('Название','itemName',x.name,'text','required')}<div class="cols">${selectField('Категория','itemCat',[...ITEM_TYPES,...(S.engine?.categories||[])].map(t=>[t,t]),x.category)}${selectField('Качество','itemQuality',ITEM_QUAL.map(q=>[q[0],q[1]]),x.quality)}</div><div class="cols">${field('Количество','itemCount',x.qty,'number','min="0" step="1" required')}${field('Символ (если нет картинки)','itemIcon',x.icon,'text','maxlength="8"')}</div><div class="field"><label>Кастомная иконка</label>${safeImage(x.image)?'<small>Иконка загружена; можно заменить.</small>':''}<input id="itemImage" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif">${safeImage(x.image)?check('Удалить иконку','itemRemove',false):''}</div>${selectField('Владелец','itemOwner',ownerOptions(x.owner),x.owner||'')}${area('Описание / свойства / происхождение','itemDesc',x.desc)}${check('Скрыть от игроков','itemHidden',x.hidden)}${id?`<button type="button" class="ghost danger" onclick="deleteItem(${jsid(id)})">Удалить предмет</button>`:''}${controls()}</form>`);$('itemForm').onsubmit=async e=>{e.preventDefault();const form=$('itemForm');try{let image=$('itemRemove')?.checked?'':x.image||'';if($('itemImage').files[0])image=await readImage($('itemImage').files[0],'icon');if(player||$('itemForm')!==form)return;const o={...x,id:id||uid(),name:val('itemName').trim(),category:val('itemCat'),quality:val('itemQuality'),qty:int(val('itemCount')),owner:val('itemOwner'),icon:val('itemIcon'),image,desc:val('itemDesc'),hidden:$('itemHidden').checked};if(!o.name)return;if(id)Object.assign(x,o);else S.company.inventory.push(o);log('item','Хранилище: '+o.name,`${id?'Обновлено':'Добавлено'} · ${o.qty} шт.`,o.hidden);closeModal();commit()}catch(err){toast(err.message)}}}
 function deleteItem(id){if(player||!confirm('Удалить предмет из хранилища?'))return;S.company.inventory=S.company.inventory.filter(x=>x.id!==id);closeModal();commit()}
 let questFilter='all',questFaction='';
 function questGiver(c){const p=portalData().people.find(x=>x.id===c.giver);return p&&(!player||seen('people',p))?p.title:c.employer||'Наниматель не указан'}
@@ -4070,7 +4073,7 @@ function editNavIcons(){if(player)return;openModal('Иконки верхнег�
 function chooseNavIcon(k){if(player)return;iconTarget=k;$('navIconFile').click()}
 function resetNavIcon(k){if(player)return;delete S.settings.navIcons[k];if(S.settings.navIconIds)delete S.settings.navIconIds[k];commit();editNavIcons()}
 function resetAllNavIcons(){if(player||!confirm('Вернуть стандартные иконки всех разделов?'))return;S.settings.navIcons={};S.settings.navIconIds={};commit();editNavIcons()}
-$('navIconFile').onchange=async e=>{const f=e.target.files[0],k=iconTarget;e.target.value='';if(!f||player||!iconBands.some(b=>b[1].some(t=>t[0]===k)))return;try{const url=await readImage(f);if(!url)throw Error('Неверный формат изображения');const img=new Image();await new Promise((ok,fail)=>{img.onload=ok;img.onerror=()=>fail(Error('Не удалось декодировать изображение'));img.src=url});if(player)return;const c=document.createElement('canvas');c.width=c.height=128;const size=Math.min(img.width,img.height);c.getContext('2d').drawImage(img,(img.width-size)/2,(img.height-size)/2,size,size,0,0,128,128);S.settings.navIcons[k]=c.toDataURL('image/png');commit();editNavIcons();toast('Иконка сохранена')}catch(err){toast(err.message)}};
+$('navIconFile').onchange=async e=>{const f=e.target.files[0],k=iconTarget;e.target.value='';if(!f||player||!iconBands.some(b=>b[1].some(t=>t[0]===k)))return;try{const url=await readImage(f,'icon');if(!url)throw Error('Неверный формат изображения');const img=new Image();await new Promise((ok,fail)=>{img.onload=ok;img.onerror=()=>fail(Error('Не удалось декодировать изображение'));img.src=url});if(player)return;const c=document.createElement('canvas');c.width=c.height=128;const size=Math.min(img.width,img.height);c.getContext('2d').drawImage(img,(img.width-size)/2,(img.height-size)/2,size,size,0,0,128,128);S.settings.navIcons[k]=c.toDataURL('image/png');commit();editNavIcons();toast('Иконка сохранена')}catch(err){toast(err.message)}};
 function visibleDiplomacy(r){const a=faction(r.a),b=faction(r.b);return !!a&&!!b&&visibleFaction(a)&&visibleFaction(b)&&(!player||!r.hidden)}
 function dipInfo(r){return DIP_STATES.find(x=>x[0]===r.state)||DIP_STATES[2]}
 function factionDiplomacy(f){const rows=S.diplomacy.filter(r=>(r.a===f.id||r.b===f.id)&&visibleDiplomacy(r));return `<details class="aff-roster"><summary>Дипломатия · ${rows.length}</summary><div class="dip-list">${rows.map(r=>{const other=faction(r.a===f.id?r.b:r.a),d=dipInfo(r);return `<div class="dip-mini"><button class="ghost" onclick="focusFaction(${jsid(other.id)})">${esc(other.name)}</button><button onclick="openDiplomacy(${jsid(r.id)})" style="color:${d[2]}">${d[1]}${!player&&r.hidden?' · скрыто':''}</button></div>`}).join('')||'<small>Отношения пока не определены.</small>'}</div><div class="actions"><button class="ghost" onclick="showFactionDiplomacy(${jsid(f.id)})">Все отношения →</button>${!player?`<button onclick="editDiplomacy(null,${jsid(f.id)})">＋ Связь</button>`:''}</div></details>`}
@@ -4126,7 +4129,7 @@ function uxLinkify(root){if(!root)return;const map=new Map();for(const r of uxRe
 function uxDuplicate(k,id){if(player)return;const r=uxFind(k,id);if(!r)return;const x=uxClone(r.x);x.id=uid();x.archived=false; x.title+=' (копия)';if(k==='people')delete x.participation;if(k==='contract'){x.status='available';x.rewardReceipt=null;x.rewardRevealed=false;S.contracts.push(x)}else if(PORTAL[k]){if(k==='achievements'){x.grants=[];x.earned=false;x.earnedDate='';x.auto=''}if(k==='mail')x.read=false;portalData()[k].push(x)}else return;closeModal();commit();if(k==='contract')editContract(x.id);else editPortal(k,x.id)}
 function uxArchive(k,id){if(player)return;const r=uxFind(k,id,true);if(!r||!['contract',...Object.keys(PORTAL)].includes(k))return;if(!r.x.archived&&!confirm('Перенести запись в архив? Связи и данные сохранятся.'))return;r.x.archived=!r.x.archived;closeModal();commit();toast(r.x.archived?'Запись в архиве':'Запись восстановлена')}
 function uxArchiveView(){if(player)return;const rows=uxRecords(true).filter(r=>r.x.archived);openModal('Архив',`<p class="muted">Архивные записи скрыты из активных разделов. Восстановление возвращает их с прежним ID.</p>${rows.map(r=>`<div class="ux-result"><div><small>${esc(UX_LABEL[r.k])}</small><strong>${esc(r.name)}</strong><p>${esc(r.desc.slice(0,180))}</p></div><button onclick="uxArchive(${jsid(r.k)},${jsid(r.id)});uxArchiveView()">Восстановить</button></div>`).join('')||'<p>Архив пуст.</p>'}`)}
-function uxCover(){if(player)return;openModal('Обложка главной страницы',`<p class="muted">Рекомендуется широкое изображение 16:9. Текст и кнопки останутся поверх затемнения.</p><input id="uxCoverFile" type="file" accept="image/*"><div class="actions"><button class="primary" id="uxCoverSave">Сохранить</button><button onclick="uxPrepare().cover='';closeModal();commit()">Убрать обложку</button></div>`);$('uxCoverSave').onclick=async()=>{const f=$('uxCoverFile').files[0];if(!f)return toast('Выберите изображение');try{const img=await readImage(f);if(!safeImage(img))throw Error('Неверное изображение');uxPrepare().cover=img;closeModal();commit()}catch(e){toast(e.message)}}}
+function uxCover(){if(player)return;openModal('Обложка главной страницы',`<p class="muted">Рекомендуется широкое изображение 16:9. Текст и кнопки останутся поверх затемнения.</p><input id="uxCoverFile" type="file" accept="image/*"><div class="actions"><button class="primary" id="uxCoverSave">Сохранить</button><button onclick="uxPrepare().cover='';closeModal();commit()">Убрать обложку</button></div>`);$('uxCoverSave').onclick=async()=>{const f=$('uxCoverFile').files[0];if(!f)return toast('Выберите изображение');try{const img=await readImage(f,'cover');if(!safeImage(img))throw Error('Неверное изображение');uxPrepare().cover=img;closeModal();commit()}catch(e){toast(e.message)}}}
 function uxNotifications(){return uxRecords().filter(r=>{const x=r.x;return ['news','rumors','mail'].includes(r.k)?published(r.k,x):r.k==='achievements'?published(r.k,x)&&visibleGrants(x).length:r.k==='contract'? !x.hidden&&x.status==='available':false}).map(r=>({...r,notification:r.key+(r.k==='achievements'?':'+visibleGrants(r.x).map(g=>g.recipient+'@'+g.date).sort().join(','):'')}))}
 function uxReadSet(){
   const prefix='atlas-ux-inbox-'+uxPrepare().id+'-';
@@ -4154,7 +4157,7 @@ function uxDismissPopup(){clearTimeout(uxPopupTimer);uxPopupTimer=null;$('uxAchi
 function uxToolbar(){const el=$('uxTools');if(!el)return;const count=uxNotifications().filter(r=>!uxReadSet()[1].has(r.notification)).length;el.innerHTML=`<button onclick="uxSearch()" title="Поиск по всему Атласу">⌕ Поиск</button><button onclick="uxFavorites()">☆ Избранное</button><button onclick="uxInbox()">♢ Уведомления${count?' <b class="ux-count">'+count+'</b>':''}</button>${!player?`<button onclick="uxArchiveView()">Архив</button><button onclick="uxHistory()">История</button><button title="Отменить последнее действие" ${uxUndo.length?'':'disabled'} onclick="uxRestore(false)">↶</button><button title="Повторить действие" ${uxRedo.length?'':'disabled'} onclick="uxRestore(true)">↷</button>`:''}`}
 function uxDecorate(){uxToolbar();const hero=document.querySelector('.home-hero');if(hero){const img=uxPrepare().cover;if(img){hero.style.backgroundImage=`linear-gradient(90deg,rgba(13,20,16,.94),rgba(13,20,16,.42)),url("${img}")`;hero.style.backgroundSize='cover';hero.style.backgroundPosition='center'}if(!player&&!hero.querySelector('.ux-cover')){const b=document.createElement('button');b.className='ghost ux-cover';b.textContent='▧ Обложка';b.onclick=uxCover;hero.append(b)}}uxLinkify($('main'))}
 const uxBaseRender=render;render=function(){uxPrepare();uxBaseRender();uxDecorate()};
-commit=function(){refreshStayRegion(S);portalData();checkAchievements();uxTrack();save();render()};
+commit=function(command){refreshStayRegion(S);portalData();checkAchievements();uxTrack();save();if(!refreshCommandScreen(command))render()};
 const uxBaseInit=init;init=async function(){await uxBaseInit();uxLast=uxSnapshot();uxToolbar()};
 const uxBasePortal=openPortalRecord;openPortalRecord=function(k,id){uxBasePortal(k,id);if(uxFind(k,id))uxDetailExtras(k,id)};
 const uxBaseQuest=openMapQuest;openMapQuest=function(id){uxBaseQuest(id);if(uxFind('contract',id))uxDetailExtras('contract',id)};
@@ -4638,6 +4641,7 @@ async function downloadCatalogBackup() {
 async function execute(name, payload, key = crypto.randomUUID()) {
   requireThat(!previewReadOnly, "Просмотр от лица героя");
   requireThat(!busy, "Сохранение выполняется");
+  const focused = document.activeElement;
   busy = true;
   document.body.inert = true;
   try {
@@ -4651,11 +4655,12 @@ async function execute(name, payload, key = crypto.randomUUID()) {
     const backup = needsCatalogBackup(name,payload);
     await dbPut(next, backup || name === "contentImport" ? S : null, backup ? catalogBackupKey : undefined);
     S = next;
-    commit();
+    commit(name);
     if (name === "finishContract" || name === "deliverGoods") toast("Задание завершено","quest");
   } finally {
     busy = false;
     document.body.inert = false;
+    if (focused?.isConnected && document.activeElement === document.body) focused.focus({preventScroll:true});
     if (sharedGame) sharedGame.changed(0);
   }
 }
@@ -4805,6 +4810,61 @@ function assignItemIcon(item, refresh = false) {
 register("matchMissingIcons","master",(s) => {
   for (const item of economy(s).items) assignItemIcon(item);
 });
+
+const atlasDeltaCommands = new Set(["gather","craft","project","work","gold","tradeDonation","tradeDeal"]);
+const atlasViewSections = ["company","engine","portal","settings"];
+const atlasViewKey = (key) => /^[A-Za-z][A-Za-z0-9_]*$/.test(key) && !["constructor","prototype"].includes(key);
+const atlasViewRecord = (value) => value && typeof value === "object" && !Array.isArray(value);
+const atlasViewEqual = (a,b) => a === b || JSON.stringify(a) === JSON.stringify(b);
+function differenceForAtlasView(before, after, ignored = []) {
+  const values = {}, removed = [];
+  for (const key of new Set([...Object.keys(before),...Object.keys(after)])) {
+    if (ignored.includes(key) || atlasViewEqual(before[key],after[key])) continue;
+    if (!atlasViewKey(key)) return null;
+    // Serialization omits undefined in the full response, so represent it as a removal.
+    if (!Object.hasOwn(after,key) || after[key] === undefined) removed.push(key);
+    else values[key] = after[key];
+  }
+  return {values,removed};
+}
+function atlasViewDelta(before, after) {
+  if (!before?.document || !after?.document || after.revision !== before.revision + 1 ||
+      before.prefix !== after.prefix || before.shareMap !== after.shareMap || before.mapLayout !== after.mapLayout ||
+      !atlasViewEqual(before.actor,after.actor)) return null;
+  const sections = {}, nested = atlasViewSections.filter((name) =>
+    atlasViewRecord(before.document[name]) && atlasViewRecord(after.document[name]));
+  const top = differenceForAtlasView(before.document,after.document,nested);
+  if (!top) return null;
+  for (const name of nested) {
+    const diff = differenceForAtlasView(before.document[name],after.document[name]);
+    if (!diff) return null;
+    if (Object.keys(diff.values).length || diff.removed.length) sections[name] = diff;
+  }
+  return {base:before.revision,top,sections};
+}
+function applyAtlasViewDelta(current, response) {
+  const {delta,revision} = response;
+  if (!delta || delta.base !== current.revision || revision !== delta.base + 1 || !current.document ||
+      !atlasViewRecord(delta.sections)) return null;
+  function merge(before, diff, excluded = []) {
+    if (!atlasViewRecord(diff?.values) || !Array.isArray(diff.removed)) return null;
+    const keys = [...Object.keys(diff.values),...diff.removed];
+    if (!keys.every((key) => typeof key === "string" && atlasViewKey(key) && !excluded.includes(key))) return null;
+    const result = {...before,...diff.values};
+    for (const key of diff.removed) delete result[key];
+    return result;
+  }
+  const names = Object.keys(delta.sections);
+  if (!names.every((name) => atlasViewSections.includes(name) && atlasViewRecord(current.document[name]))) return null;
+  const document = merge(current.document,delta.top,names);
+  if (!document) return null;
+  for (const name of names) {
+    document[name] = merge(document[name],delta.sections[name]);
+    if (!document[name]) return null;
+  }
+  // Delta responses carry the same authorisation metadata as the base.
+  return {...current,revision,document};
+}
 
 const stats = {
   str: "Сила",
@@ -5399,7 +5459,7 @@ function editMember(id, focusSection) {
           (el) => el.value,
         );
       let image = $("mir")?.checked ? "" : member.image || "";
-      if ($("mi").files[0]) image = await readImage($("mi").files[0]);
+      if ($("mi").files[0]) image = await readImage($("mi").files[0],"portrait");
       if (fields !== $("engineForm")) return;
       await execute(
         "profile",
@@ -5567,7 +5627,7 @@ function stayForm(edit = null) {
       ),
     edit ? "editStay" : "stay",
     async () => ({
-      image: (await readImage($("stayImage").files[0])) || edit?.image || "",
+      image: (await readImage($("stayImage").files[0],"cover")) || edit?.image || "",
       startDay: edit?.start ?? num("startDay"),
       limits: val("limits"),
       showDC: $("showDC").checked,
@@ -12704,9 +12764,9 @@ function renderCraft() {
         esc(`Уровень ${p.level} · Бонус владения +${bv(p)}`) +
         "</small></div></div>" +
         '<small class="kit-inline">' +
-        uiIcon("time") +
+        uiIcon("time") + '<span id="craftAvailableTime">' +
         esc(timeLabel(remaining(S, hero)) + " доступно") +
-        "</small>" +
+        "</span></small>" +
         kitLink("Личные сумки", "bagPage()", "bank", "kit-small")
       : '<span class="muted">Герой не назначен</span>') +
     (!player
@@ -12878,7 +12938,7 @@ function renderRecipeList(root, hero) {
       );
     return;
   }
-  const p = hero ? profile(S, hero) : null;
+  let p = hero ? profile(S, hero) : null;
   root.innerHTML =
     '<div class="kit-recipe-layout"><div class="kit-recipe-sidebar"><div class="eyebrow">Рецепты профессии</div>' +
     input(
@@ -12924,9 +12984,9 @@ function renderRecipeList(root, hero) {
       craftSort,
     ) +
     '</details><div id="recipeList" class="kit-recipe-list" aria-label="Рецепты"></div></div><article id="recipeDetail" class="kit-recipe-detail"></article></div>';
-  const items = new Map(S.engine.items.map((row) => [row.id,row]));
+  let items = new Map(S.engine.items.map((row) => [row.id,row]));
   const available = new Map();
-  let limit = 40;
+  let limit = 40, mountedRecipe, updateDetail;
   function quoteFor(r) {
     if (!available.has(r.id)) {
       let quote = null, reasons = ["Выберите героя"];
@@ -12942,7 +13002,7 @@ function renderRecipeList(root, hero) {
     }
     return available.get(r.id);
   }
-  function refresh() {
+  function refresh(preserveDetail = false) {
     craftQuery = val("recipeQuery");
     craftProfession = val("recipeProfession");
     craftQuality = val("recipeQuality");
@@ -12974,7 +13034,6 @@ function renderRecipeList(root, hero) {
     );
     const list = $("recipeList"),
       detail = $("recipeDetail");
-    list.replaceChildren();
     const selected = rows.find((x) => x.r.id === craftRecipe) || rows[0];
     detail.hidden = !selected;
     if (!selected) {
@@ -12984,6 +13043,7 @@ function renderRecipeList(root, hero) {
     craftRecipe = selected.r.id;
     const pageRows = rows.slice(0,limit);
     if (!pageRows.includes(selected)) pageRows.unshift(selected);
+    const visible = [];
     for (const row of pageRows) {
       const b = button(row.r.name, () => {
         craftRecipe = row.r.id;
@@ -12992,6 +13052,7 @@ function renderRecipeList(root, hero) {
           detail.scrollIntoView({ block: "start" });
       });
       b.className = "recipe-option kit-recipe";
+      b.dataset.rowKey = row.r.id;
       b.setAttribute("aria-pressed", String(row === selected));
       b.innerHTML =
         recipeIcon(row.r,row.item) +
@@ -13004,10 +13065,19 @@ function renderRecipeList(root, hero) {
         " · " +
         esc(professionRanks[(row.r.rank || 2) - 2] || recipeQuality(row.item)) +
         '</small></span><span aria-hidden="true">›</span>';
-      list.append(b);
+      visible.push(b);
     }
-    if (rows.length > limit) list.append(button("Показать ещё", () => { limit += 40; refresh(); }));
-    renderRecipeDetail(detail, hero, p, selected.r, selected.item);
+    if (rows.length > limit) visible.push(button("Показать ещё", () => { limit += 40; refresh(); }));
+    patchAtlasRows(list,visible,(old,fresh) => {
+      const pressed = fresh.getAttribute("aria-pressed");
+      if (old.getAttribute("aria-pressed") !== pressed) old.setAttribute("aria-pressed",pressed);
+      return old.isEqualNode(fresh);
+    });
+    if (preserveDetail && mountedRecipe === selected.r.id && updateDetail) updateDetail();
+    else {
+      mountedRecipe = selected.r.id;
+      updateDetail = renderRecipeDetail(detail, hero, selected.r, selected.item);
+    }
   }
   for (const id of [
     "recipeQuery",
@@ -13018,8 +13088,17 @@ function renderRecipeList(root, hero) {
   ])
     $(id).oninput = () => { limit = 40; refresh(); };
   refresh();
+  registerScreenUpdate(root,atlasInventoryCommands,() => {
+    if (chosen() !== hero || craftTab !== "recipes") return false;
+    p = hero ? profile(S,hero) : null;
+    items = new Map(S.engine.items.map((row) => [row.id,row]));
+    available.clear();
+    refreshAtlasText($("craftAvailableTime"),timeLabel(hero ? remaining(S,hero) : 0)+" доступно");
+    refresh(true);
+    renderProjects($("craftProjectRows"),hero);
+  });
 }
-function renderRecipeDetail(root, hero, p, r, item) {
+function renderRecipeDetail(root, hero, r, item) {
   const names = (ids) =>
     (ids || []).map(
       (id) => S.engine.items.find((i) => i.id === id)?.name || id,
@@ -13141,14 +13220,15 @@ function renderRecipeDetail(root, hero, p, r, item) {
     const box = $("craftCosts");
     try {
       const quote = projectQuote(S, payload());
-      const reasons = recipeAvailability(hero, p, r, quote);
-      if (sponsorship?.reason) reasons.push(sponsorship.reason);
-      if (sponsorship?.action) {
-        if (quote.wallet < quote.cost + sponsorship.action.gold) reasons.push("Не хватает золота на услугу и работу");
-        if (remaining(S, hero) <= sponsorship.action.hours) reasons.push("После услуги не остаётся времени на работу");
+      const currentSponsor = companion && companionActionState(S,actor,hero,companion);
+      const reasons = recipeAvailability(hero, profile(S,hero), r, quote);
+      if (currentSponsor?.reason) reasons.push(currentSponsor.reason);
+      if (currentSponsor?.action) {
+        if (quote.wallet < quote.cost + currentSponsor.action.gold) reasons.push("Не хватает золота на услугу и работу");
+        if (remaining(S, hero) <= currentSponsor.action.hours) reasons.push("После услуги не остаётся времени на работу");
       }
       create.disabled = !!reasons.length || !owned(actor, hero);
-      const needsProject = quote.work > remaining(S, hero) - (sponsorship?.action?.hours || 0) && !create.disabled;
+      const needsProject = quote.work > remaining(S, hero) - (currentSponsor?.action?.hours || 0) && !create.disabled;
       const label = needsProject ? "Начать проект" : "Создать";
       create.setAttribute("aria-label", label);
       create.innerHTML = uiIcon("craft") + esc(label + " ×" + payload().qty);
@@ -13210,6 +13290,7 @@ function renderRecipeDetail(root, hero, p, r, item) {
   for (const id of ["craftQty", "craftResource", "craftCredit"])
     if ($(id)) $(id).oninput = refresh;
   refresh();
+  return refresh;
 }
 function materialRecipeLinks(item, current) {
   const ways = S.engine.recipes.filter((row) => row.item_id === item && row.id !== current && !row.archived &&
@@ -15122,7 +15203,7 @@ function visualMenu(label, controls) {
 function visualAction(label, action, style = "") {
   return (
     '<button type="button" class="' +
-    style +
+    esc(style) +
     '" onclick="' +
     action +
     '">' +
@@ -15202,10 +15283,10 @@ function editVisualImages(title, fields, update) {
       .join(""),
     async () => {
       const values = await Promise.all(
-        fields.map(async ({ key, image }) => [
+        fields.map(async ({ key, image, kind }) => [
           key,
           $(key).files[0]
-            ? await readImage($(key).files[0])
+            ? await readImage($(key).files[0],kind || (key.toLowerCase().includes("cover") ? "cover" : "illustration"))
             : $(key + "Remove")?.checked
               ? ""
               : image || "",
@@ -15215,6 +15296,7 @@ function editVisualImages(title, fields, update) {
       commit();
     },
   );
+  for (const {key} of fields) bindAtlasImagePreview($(key));
 }
 function portalMenu(k, x) {
   if (player) return "";
@@ -16184,7 +16266,7 @@ function slotButton(x) {
   const image = stackIconSrc(x,catalog);
   const desc = x.desc || catalog?.desc, price = x.value_gp ?? catalog?.value_gp;
   return (
-    '<button class="item-slot inventory-slot" style="--quality:' +
+    '<button class="item-slot inventory-slot" data-row-key="' + esc(x.id) + '" style="--quality:' +
     quality[2] +
     '" onclick="openItem(' +
     jsid(x.id) +
@@ -17188,7 +17270,7 @@ function openIconPicker({
       const save = key("saveIconChoice");
       save.disabled = true;
       try {
-        image = await readImage(file);
+        image = await readImage(file,"icon");
         preview();
       } catch (error) {
         key("iconPickerStatus").textContent = error.message;
@@ -17523,11 +17605,7 @@ function moveCampaignFileControls() {
     panel.append($(id));
   }
 }
-function kitUpdateNavigation() {
-  document.body.classList.add("atlas-kit-active");
-  const top = $("kitTop");
-  moveCampaignFileControls();
-  const operations = $("atlasOperations");
+function updateKitOperationMenu(operations) {
   operations.querySelector(".kit-operations-extra")?.remove();
   operations.querySelector(".visual-menu-panel").insertAdjacentHTML(
     "afterbegin",
@@ -17546,6 +17624,13 @@ function kitUpdateNavigation() {
         : "") +
       "</div>",
   );
+}
+function kitUpdateNavigation() {
+  document.body.classList.add("atlas-kit-active");
+  const top = $("kitTop");
+  moveCampaignFileControls();
+  const operations = $("atlasOperations");
+  updateKitOperationMenu(operations);
   operations.hidden = false;
   const hero = chosen(),
     member = hero ? heroOf(S, hero) : null;
@@ -17948,6 +18033,31 @@ function renderBags() {
     (hero ? '<div class="kit-panel hero-bags">' + personalBagContent(hero) + '</div>' :
       emptyScene("Сумки доступны назначенному герою.")) + '</div>';
   bindKitHero();
+  const host = $("main").querySelector(".hero-bags");
+  if (host) registerScreenUpdate(host,atlasInventoryCommands,() => {
+    if (chosen() !== hero) return false;
+    const next = document.createElement("template"), grid = host.querySelector(".inventory-slots");
+    next.innerHTML = personalSlots(hero);
+    const proposed = next.content.firstElementChild;
+    const rows = host.querySelector(".personal-bags");
+    if (grid && proposed) patchAtlasRows(grid,[...proposed.children],(old,fresh) => {
+      if (old.getAttribute("style") !== fresh.getAttribute("style") ||
+          !old.firstElementChild.isEqualNode(fresh.firstElementChild)) return false;
+      for (const attr of ["aria-label","title"]) if (old.getAttribute(attr) !== fresh.getAttribute(attr))
+        old.setAttribute(attr,fresh.getAttribute(attr));
+      refreshAtlasText(old.lastElementChild,fresh.lastElementChild.textContent);
+      return true;
+    });
+    else if (proposed) rows.replaceChildren(proposed);
+    else if (grid) rows.innerHTML = emptyScene("Сумки пусты");
+    const wallet = host.querySelector("[data-atlas-meter]"), amount = profile(S,hero).wallet;
+    const previous = new Map([[wallet.dataset.atlasMeter,Number(wallet.dataset.value)]]);
+    if (Number(wallet.dataset.value) !== amount) {
+      wallet.dataset.value = amount;
+      if (atlasMotion()) animateAtlasMeter(wallet,previous);
+      else refreshAtlasText(wallet,goldText(amount));
+    }
+  });
 }
 function renderHeroAchievements() {
   const hero = chosen();
@@ -22286,7 +22396,7 @@ manualRoll = function () {
 
 function createSharedGame(client, campaign, initial, openSettings) {
   let current = initial, pendingRevision = initial.revision, saveDraft = null, writing = null, reading = false;
-  let pendingRender = false, exited = false, recovery = null, previousPackage = null, mapUndo = null;
+  let pendingRender = false, pendingCommand = null, exited = false, recovery = null, previousPackage = null, mapUndo = null;
   const urls = new Map();
   const bucket = client.storage.from(atlasCloud.bucket);
   const handle = async (body) => {
@@ -22297,14 +22407,19 @@ function createSharedGame(client, campaign, initial, openSettings) {
     }
     return result.data;
   };
-  function redraw() {
-    if (!exited && !$("modalwrap").classList.contains("open")) render();
-    else pendingRender = true;
+  function redraw(command = null) {
+    if (exited) return;
+    if ($("modalwrap").classList.contains("open")) {
+      pendingCommand = pendingRender && command !== pendingCommand ? null : command;
+      pendingRender = true;
+      return;
+    }
+    if (!refreshCommandScreen(command)) render();
   }
-  function display(value, reset=false) {
+  function display(value, reset=false, command=null) {
     const { actor: nextActor, document, revision, prefix } = value;
     if (!document || !nextActor || revision < current.revision) return;
-    const previous = S, oldPrefix = current.prefix, oldRevision = current.revision;
+    const previous = S, oldPrefix = current.prefix, oldRevision = current.revision, previousActor = current.actor;
     if (!reset && revision === oldRevision && prefix === oldPrefix && value.shareMap === current.shareMap &&
         value.mapLayout === current.mapLayout && JSON.stringify(nextActor) === JSON.stringify(current.actor)) return;
     if (prefix !== current.prefix) {
@@ -22336,7 +22451,8 @@ function createSharedGame(client, campaign, initial, openSettings) {
     uxLast = uxSnapshot();
     if (tab === "workshop" && player) tab = "home";
     if (!reset && prefix === oldPrefix && revision > oldRevision && !previewReadOnly) uxNewAchievements(previous,S);
-    redraw();
+    redraw(prefix === oldPrefix && revision === oldRevision+1 &&
+      JSON.stringify(nextActor) === JSON.stringify(previousActor) ? command : null);
   }
   function documentBodyOpen() {
     $("gate").replaceChildren();
@@ -22360,7 +22476,9 @@ function createSharedGame(client, campaign, initial, openSettings) {
     if ($("modalwrap").classList.contains("open")) return;
     if (pendingRender) {
       pendingRender = false;
-      redraw();
+      const command = pendingCommand;
+      pendingCommand = null;
+      redraw(command);
     }
     void refresh();
   });
@@ -22397,10 +22515,12 @@ function createSharedGame(client, campaign, initial, openSettings) {
       payload = { document };
       request = key;
     }
-    const value = await handle({action:"command",request,revision,name,payload,key});
+    const result = await handle({action:"command",request,revision,name,payload,key,
+      ...(atlasDeltaCommands.has(name) ? {viewDelta:1} : {})});
     if (exited) return;
+    const value = result.delta ? applyAtlasViewDelta(current,result) || await handle({action:"state"}) : result;
     if (!value.conflict && previousMap && mapEdit && !backup) mapUndo = {document:previousMap,revision:value.revision};
-    display(value);
+    display(value,false,value.conflict ? null : name);
     if (value.conflict) throw Error("Другой участник уже изменил кампанию. Данные обновлены, повторите действие.");
     if (beforeImport) previousPackage = beforeImport;
     toast("Сохранено в общей кампании","success");
@@ -22691,7 +22811,8 @@ function workshopCatalogDetails(table,row) {
 function renderWorkshopCatalog(host, groups) {
   const state = workshopCatalogs.get(workshopSection) || {table:groups[0],id:"",query:"",filter:"",selected:new Set(),limit:50};
   workshopCatalogs.set(workshopSection,state);
-  const table = state.table, all = records(S,table);
+  const table = state.table;
+  let all = records(S,table);
   const isItem = tables[table][1] === "engine.items", isRecipe = tables[table][1] === "engine.recipes";
   host.innerHTML = (groups.length > 1 ? pick("Справочник","workshopTable",groups.map((key) => [key,tables[key][0]]),table) : "") +
     '<div class="workshop-split"><section class="kit-panel workshop-list"><div id="workshopCatalogActions" class="actions"></div>' +
@@ -22738,14 +22859,15 @@ function renderWorkshopCatalog(host, groups) {
       (catalogRowLabel(r)+" "+r.id).toLowerCase().includes(query));
     const visible = rows.slice(0,state.limit);
     shown = visible.map((row) => row.id);
-    list.replaceChildren();
     choose.disabled = !shown.length;
     choose.textContent = shown.length && shown.every((id) => state.selected.has(id)) ? "Снять выделение с показанных" : "Выбрать показанные";
     bulk.disabled = remove.disabled = !state.selected.size;
     bulk.textContent = "Изменить выбранные" + (state.selected.size ? " · "+state.selected.size : "");
+    const next = [];
     for (const row of visible) {
       const article = document.createElement("div"), check = document.createElement("input");
       article.className = "catalog-select-row";
+      article.dataset.rowKey = row.id;
       check.type = "checkbox";
       check.checked = state.selected.has(row.id);
       check.setAttribute("aria-label","Выбрать "+catalogRowLabel(row));
@@ -22768,13 +22890,24 @@ function renderWorkshopCatalog(host, groups) {
       open.setAttribute("aria-pressed",String(state.id === row.id));
       if (isItem || isRecipe) open.insertAdjacentHTML("afterbegin",isItem ? itemIcon(row) : recipeIcon(row));
       article.append(check,open);
-      list.append(article);
+      next.push(article);
     }
-    if (!rows.length) list.innerHTML = emptyScene("По этим фильтрам записей нет.");
-    if (rows.length > state.limit) list.append(button("Показать ещё",() => { state.limit += 50; drawList(); }));
+    if (!rows.length) { list.innerHTML = emptyScene("По этим фильтрам записей нет."); return; }
+    if (rows.length > state.limit) next.push(button("Показать ещё",() => { state.limit += 50; drawList(); }));
+    patchAtlasRows(list,next,(old,fresh) => {
+      old.firstElementChild.checked = fresh.firstElementChild.checked;
+      const flag = fresh.lastElementChild.getAttribute("aria-pressed");
+      if (old.lastElementChild.getAttribute("aria-pressed") !== flag) old.lastElementChild.setAttribute("aria-pressed",flag);
+      return old.isEqualNode(fresh);
+    });
   }
+  let shownEditorId, shownEditorRow;
+  const editorFingerprint = (row) => JSON.stringify([row,isRecipe && row &&
+    S.engine.ingredients.filter((line) => line.recipe_id === row.id)]);
   function drawEditor() {
     const row = active(), editor = $("workshopRecordEditor"), bar = $("workshopRecordActions");
+    shownEditorId = state.id;
+    shownEditorRow = editorFingerprint(row);
     bar.replaceChildren();
     $("workshopRecordDetails").innerHTML = workshopCatalogDetails(table,row);
     if (row) {
@@ -22803,6 +22936,24 @@ function renderWorkshopCatalog(host, groups) {
   if ($("workshopCategory")) $("workshopCategory").onchange = () => { state.category = val("workshopCategory"); drawList(); };
   drawList();
   drawEditor();
+  registerScreenUpdate(host,new Set([...atlasCatalogCommands,...atlasInventoryCommands]),(command) => {
+    if (state.table !== table || player) return false;
+    if (!atlasCatalogCommands.has(command)) return;
+    all = records(S,table);
+    const ids = new Set(all.map((row) => row.id));
+    for (const id of state.selected) if (!ids.has(id)) state.selected.delete(id);
+    const category = $("workshopCategory");
+    if (category) {
+      const names = [...new Set(all.map((row) => row.category).filter(Boolean))];
+      if (!names.includes(state.category)) state.category = "";
+      category.replaceChildren(new Option("Все категории",""),...names.map((name) => new Option(name,name)));
+      category.value = state.category || "";
+    }
+    drawList();
+    const row = active();
+    if (state.id !== shownEditorId || editorFingerprint(row) !== shownEditorRow) drawEditor();
+    else $("workshopRecordDetails").innerHTML = workshopCatalogDetails(table,row);
+  });
 }
 function workshopCopy(row) {
   const copy = {...contentDefinitionForCopy(row),id:crypto.randomUUID()};
@@ -22834,9 +22985,114 @@ function workshopBulkEdit(table,selected) {
       requireThat(Object.keys(patch).length,"Выберите свойство для изменения");
       await execute("catalogEdit",{table,mode:"update",rows:[...selected].map((id) => ({id,...patch}))});
       selected.clear();
-      render();
+      if (!refreshCommandScreen("catalogEdit")) render();
       toast("Изменения сохранены","success");
     });
+}
+
+// Reuse mounted controls and rows for confirmed updates on the three busiest screens.
+let atlasScreenUpdate;
+const atlasInventoryCommands = new Set(["gather","craft","project","work","staffWork","cancelProject",
+  "gold","tradeDonation","tradeDeal","transfer","withdraw","merge","grantCatalogItem","learnBlueprint","rest"]);
+const atlasCatalogCommands = new Set(["catalogEdit","catalogRemove","import","contentImport","tradeRecipeEdit","matchMissingIcons"]);
+function registerScreenUpdate(host, commands, update) {
+  atlasScreenUpdate = {host,tab,commands,update};
+}
+function refreshCommandScreen(command) {
+  const view = atlasScreenUpdate;
+  if (!view?.host.isConnected || view.tab !== tab || !view.commands.has(command)) return false;
+  if (view.update(command) === false) return false;
+  updateKitOperationMenu($("atlasOperations"));
+  $("kitNotifications")?.classList.toggle("kit-unread",uxNotifications().some((row) =>
+    !uxReadSet()[1].has(row.notification)));
+  return true;
+}
+function patchAtlasRows(list, rows, patch = (old,row) => old.isEqualNode(row)) {
+  const old = new Map([...list.children].filter((el) => el.dataset.rowKey).map((el) => [el.dataset.rowKey,el]));
+  let cursor = list.firstChild;
+  for (const candidate of rows) {
+    const key = candidate.dataset.rowKey;
+    const existing = key && old.get(key);
+    const element = existing && patch(existing,candidate) ? existing : candidate;
+    if (element === cursor) cursor = cursor.nextSibling;
+    else list.insertBefore(element,cursor);
+  }
+  while (cursor) {
+    const next = cursor.nextSibling;
+    cursor.remove();
+    cursor = next;
+  }
+}
+function refreshAtlasText(element, value) {
+  if (element && element.textContent !== value) element.textContent = value;
+}
+
+const atlasImageLimits = {icon:256, portrait:720, illustration:1280, cover:1600};
+function atlasImageData(blob) {
+  return new Promise((resolve,reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(Error("Не удалось прочитать изображение"));
+    reader.readAsDataURL(blob);
+  });
+}
+async function atlasAnimatedImage(file) {
+  if (file.type === "image/gif" || file.type === "image/avif") return true;
+  if (!["image/png","image/webp"].includes(file.type)) return false;
+  const bytes = new DataView(await file.arrayBuffer());
+  const png = file.type === "image/png";
+  for (let offset = png ? 8 : 12; offset+8 <= bytes.byteLength;) {
+    const type = bytes.getUint32(offset+(png ? 4 : 0));
+    if (type === (png ? 0x6163544c : 0x414e494d)) return true; // acTL / ANIM
+    if (type === (png ? 0x49444154 : 0x56503820)) return false; // first pixel data
+    const size = bytes.getUint32(offset+(png ? 0 : 4),!png);
+    offset += size+(png ? 12 : 8+(size&1));
+  }
+  return false;
+}
+async function compactAtlasImage(file, kind) {
+  if (!file) return "";
+  requireThat(/^image\/(png|jpeg|webp|gif|bmp|avif)$/i.test(file.type) && file.size <= 12*1024*1024,
+    "Выберите PNG, JPEG, WebP, GIF, BMP или AVIF до 12 МБ.");
+  let result = file, bitmap;
+  try {
+    if (kind && !(await atlasAnimatedImage(file))) {
+      bitmap = await createImageBitmap(file);
+      const ratio = Math.min(1,atlasImageLimits[kind] / Math.max(bitmap.width,bitmap.height));
+      if (ratio < 1 || file.size > 200*1024) {
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1,Math.round(bitmap.width*ratio));
+        canvas.height = Math.max(1,Math.round(bitmap.height*ratio));
+        canvas.getContext("2d").drawImage(bitmap,0,0,canvas.width,canvas.height);
+        const smaller = await new Promise((resolve) => canvas.toBlob(resolve,"image/webp",.86));
+        if (smaller && (ratio < 1 || smaller.size < file.size)) result = smaller;
+      }
+    }
+  } catch {
+    // Older browsers keep the original file if decoding or conversion is unavailable.
+  } finally { bitmap?.close(); }
+  return safeImage(await atlasImageData(result));
+}
+function bindAtlasImagePreview(input) {
+  if (!input) return;
+  const preview = document.createElement("img");
+  preview.className = "atlas-upload-preview";
+  preview.alt = "Предпросмотр изображения";
+  preview.hidden = true;
+  input.insertAdjacentElement("afterend",preview);
+  let reading = 0;
+  input.addEventListener("change",async () => {
+    const request = ++reading, file = input.files[0];
+    preview.hidden = true;
+    if (!file?.type.startsWith("image/") || file.size > 12*1024*1024) return;
+    try {
+      const source = await atlasImageData(file);
+      if (preview.isConnected && request === reading && safeImage(source)) {
+        preview.src = source;
+        preview.hidden = false;
+      }
+    } catch {}
+  });
 }
 
 if (atlasOnlineMode()) bootOnline();

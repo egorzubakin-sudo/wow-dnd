@@ -2112,3 +2112,6 @@ button[aria-busy="true"]::after { content: " …"; margin-inline-start: .2rem; }
   .workshop-nav section div { display:flex; }
   .workshop-nav button { white-space:nowrap; }
 }
+
+.atlas-upload-preview { display:block; max-width:min(100%,20rem); max-height:12rem; margin-block:.4rem; object-fit:contain; border-radius:.4rem; }
+.atlas-upload-preview[hidden] { display:none; }

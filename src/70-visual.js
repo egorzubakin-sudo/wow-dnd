@@ -13,7 +13,7 @@ function visualMenu(label, controls) {
 function visualAction(label, action, style = "") {
   return (
     '<button type="button" class="' +
-    style +
+    esc(style) +
     '" onclick="' +
     action +
     '">' +
@@ -93,10 +93,10 @@ function editVisualImages(title, fields, update) {
       .join(""),
     async () => {
       const values = await Promise.all(
-        fields.map(async ({ key, image }) => [
+        fields.map(async ({ key, image, kind }) => [
           key,
           $(key).files[0]
-            ? await readImage($(key).files[0])
+            ? await readImage($(key).files[0],kind || (key.toLowerCase().includes("cover") ? "cover" : "illustration"))
             : $(key + "Remove")?.checked
               ? ""
               : image || "",
@@ -106,6 +106,7 @@ function editVisualImages(title, fields, update) {
       commit();
     },
   );
+  for (const {key} of fields) bindAtlasImagePreview($(key));
 }
 function portalMenu(k, x) {
   if (player) return "";

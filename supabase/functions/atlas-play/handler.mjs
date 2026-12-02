@@ -1,4 +1,4 @@
-import { initializeGame, gameView, mutateGame, splitOnlineBackup, mapBackupValues, atlasStorageReference, atlasMediaName, visibleCatalogImage, validateBackup } from "./engine.mjs";
+import { initializeGame, gameView, mutateGame, splitOnlineBackup, mapBackupValues, atlasStorageReference, atlasMediaName, visibleCatalogImage, validateBackup, atlasDeltaCommands, atlasViewDelta } from "./engine.mjs";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const cors = {
@@ -93,7 +93,16 @@ export function gameHandler(config, transport=fetch) {
         ...identity,p_expected:access.revision,p_actor:access.actor,p_command:body.request,p_document:packed.document,
       });
       const latest=await rpc("atlas_game_read",identity);
-      return response({conflict:saved.status==="conflict",...view(latest)});
+      const full = {conflict:saved.status==="conflict",...view(latest)};
+      if (body.viewDelta === 1 && saved.status === "saved" && atlasDeltaCommands.has(body.name) &&
+          full.revision === access.revision+1) {
+        const delta = atlasViewDelta(view(access),full);
+        if (delta) {
+          const compact = {revision:full.revision,delta};
+          if (JSON.stringify(compact).length < JSON.stringify(full).length * .7) return response(compact);
+        }
+      }
+      return response(full);
     } catch(error) {
       if (error.message==="Доступ к кампании закрыт") return response({error:error.message},403);
       return response({error:"Кампания не обновлена. Обновите страницу и повторите действие."},400);

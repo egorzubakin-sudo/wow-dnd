@@ -143,9 +143,9 @@ function renderCraft() {
         esc(`Уровень ${p.level} · Бонус владения +${bv(p)}`) +
         "</small></div></div>" +
         '<small class="kit-inline">' +
-        uiIcon("time") +
+        uiIcon("time") + '<span id="craftAvailableTime">' +
         esc(timeLabel(remaining(S, hero)) + " доступно") +
-        "</small>" +
+        "</span></small>" +
         kitLink("Личные сумки", "bagPage()", "bank", "kit-small")
       : '<span class="muted">Герой не назначен</span>') +
     (!player
@@ -317,7 +317,7 @@ function renderRecipeList(root, hero) {
       );
     return;
   }
-  const p = hero ? profile(S, hero) : null;
+  let p = hero ? profile(S, hero) : null;
   root.innerHTML =
     '<div class="kit-recipe-layout"><div class="kit-recipe-sidebar"><div class="eyebrow">Рецепты профессии</div>' +
     input(
@@ -363,9 +363,9 @@ function renderRecipeList(root, hero) {
       craftSort,
     ) +
     '</details><div id="recipeList" class="kit-recipe-list" aria-label="Рецепты"></div></div><article id="recipeDetail" class="kit-recipe-detail"></article></div>';
-  const items = new Map(S.engine.items.map((row) => [row.id,row]));
+  let items = new Map(S.engine.items.map((row) => [row.id,row]));
   const available = new Map();
-  let limit = 40;
+  let limit = 40, mountedRecipe, updateDetail;
   function quoteFor(r) {
     if (!available.has(r.id)) {
       let quote = null, reasons = ["Выберите героя"];
@@ -381,7 +381,7 @@ function renderRecipeList(root, hero) {
     }
     return available.get(r.id);
   }
-  function refresh() {
+  function refresh(preserveDetail = false) {
     craftQuery = val("recipeQuery");
     craftProfession = val("recipeProfession");
     craftQuality = val("recipeQuality");
@@ -413,7 +413,6 @@ function renderRecipeList(root, hero) {
     );
     const list = $("recipeList"),
       detail = $("recipeDetail");
-    list.replaceChildren();
     const selected = rows.find((x) => x.r.id === craftRecipe) || rows[0];
     detail.hidden = !selected;
     if (!selected) {
@@ -423,6 +422,7 @@ function renderRecipeList(root, hero) {
     craftRecipe = selected.r.id;
     const pageRows = rows.slice(0,limit);
     if (!pageRows.includes(selected)) pageRows.unshift(selected);
+    const visible = [];
     for (const row of pageRows) {
       const b = button(row.r.name, () => {
         craftRecipe = row.r.id;
@@ -431,6 +431,7 @@ function renderRecipeList(root, hero) {
           detail.scrollIntoView({ block: "start" });
       });
       b.className = "recipe-option kit-recipe";
+      b.dataset.rowKey = row.r.id;
       b.setAttribute("aria-pressed", String(row === selected));
       b.innerHTML =
         recipeIcon(row.r,row.item) +
@@ -443,10 +444,19 @@ function renderRecipeList(root, hero) {
         " · " +
         esc(professionRanks[(row.r.rank || 2) - 2] || recipeQuality(row.item)) +
         '</small></span><span aria-hidden="true">›</span>';
-      list.append(b);
+      visible.push(b);
     }
-    if (rows.length > limit) list.append(button("Показать ещё", () => { limit += 40; refresh(); }));
-    renderRecipeDetail(detail, hero, p, selected.r, selected.item);
+    if (rows.length > limit) visible.push(button("Показать ещё", () => { limit += 40; refresh(); }));
+    patchAtlasRows(list,visible,(old,fresh) => {
+      const pressed = fresh.getAttribute("aria-pressed");
+      if (old.getAttribute("aria-pressed") !== pressed) old.setAttribute("aria-pressed",pressed);
+      return old.isEqualNode(fresh);
+    });
+    if (preserveDetail && mountedRecipe === selected.r.id && updateDetail) updateDetail();
+    else {
+      mountedRecipe = selected.r.id;
+      updateDetail = renderRecipeDetail(detail, hero, selected.r, selected.item);
+    }
   }
   for (const id of [
     "recipeQuery",
@@ -457,8 +467,17 @@ function renderRecipeList(root, hero) {
   ])
     $(id).oninput = () => { limit = 40; refresh(); };
   refresh();
+  registerScreenUpdate(root,atlasInventoryCommands,() => {
+    if (chosen() !== hero || craftTab !== "recipes") return false;
+    p = hero ? profile(S,hero) : null;
+    items = new Map(S.engine.items.map((row) => [row.id,row]));
+    available.clear();
+    refreshAtlasText($("craftAvailableTime"),timeLabel(hero ? remaining(S,hero) : 0)+" доступно");
+    refresh(true);
+    renderProjects($("craftProjectRows"),hero);
+  });
 }
-function renderRecipeDetail(root, hero, p, r, item) {
+function renderRecipeDetail(root, hero, r, item) {
   const names = (ids) =>
     (ids || []).map(
       (id) => S.engine.items.find((i) => i.id === id)?.name || id,
@@ -580,14 +599,15 @@ function renderRecipeDetail(root, hero, p, r, item) {
     const box = $("craftCosts");
     try {
       const quote = projectQuote(S, payload());
-      const reasons = recipeAvailability(hero, p, r, quote);
-      if (sponsorship?.reason) reasons.push(sponsorship.reason);
-      if (sponsorship?.action) {
-        if (quote.wallet < quote.cost + sponsorship.action.gold) reasons.push("Не хватает золота на услугу и работу");
-        if (remaining(S, hero) <= sponsorship.action.hours) reasons.push("После услуги не остаётся времени на работу");
+      const currentSponsor = companion && companionActionState(S,actor,hero,companion);
+      const reasons = recipeAvailability(hero, profile(S,hero), r, quote);
+      if (currentSponsor?.reason) reasons.push(currentSponsor.reason);
+      if (currentSponsor?.action) {
+        if (quote.wallet < quote.cost + currentSponsor.action.gold) reasons.push("Не хватает золота на услугу и работу");
+        if (remaining(S, hero) <= currentSponsor.action.hours) reasons.push("После услуги не остаётся времени на работу");
       }
       create.disabled = !!reasons.length || !owned(actor, hero);
-      const needsProject = quote.work > remaining(S, hero) - (sponsorship?.action?.hours || 0) && !create.disabled;
+      const needsProject = quote.work > remaining(S, hero) - (currentSponsor?.action?.hours || 0) && !create.disabled;
       const label = needsProject ? "Начать проект" : "Создать";
       create.setAttribute("aria-label", label);
       create.innerHTML = uiIcon("craft") + esc(label + " ×" + payload().qty);
@@ -649,6 +669,7 @@ function renderRecipeDetail(root, hero, p, r, item) {
   for (const id of ["craftQty", "craftResource", "craftCredit"])
     if ($(id)) $(id).oninput = refresh;
   refresh();
+  return refresh;
 }
 function materialRecipeLinks(item, current) {
   const ways = S.engine.recipes.filter((row) => row.item_id === item && row.id !== current && !row.archived &&

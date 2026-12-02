@@ -257,7 +257,7 @@ function slotButton(x) {
   const image = stackIconSrc(x,catalog);
   const desc = x.desc || catalog?.desc, price = x.value_gp ?? catalog?.value_gp;
   return (
-    '<button class="item-slot inventory-slot" style="--quality:' +
+    '<button class="item-slot inventory-slot" data-row-key="' + esc(x.id) + '" style="--quality:' +
     quality[2] +
     '" onclick="openItem(' +
     jsid(x.id) +
