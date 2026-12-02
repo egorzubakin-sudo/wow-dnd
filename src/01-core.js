@@ -33,7 +33,9 @@ function applyCommand(source, actor, name, payload, key) {
   requireThat(
     actor.role === "master" ||
       (cmd.access === "hero" && owned(actor, payload.hero)) ||
-      (cmd.access === "party" && actor.role === "captain" && actor.travel),
+      (cmd.access === "party" && actor.role === "captain" && actor.travel) ||
+      (cmd.access === "company" && actor.role === "captain") ||
+      (cmd.access === "memberOrCompany" && (payload.hero ? owned(actor,payload.hero) : actor.role === "captain")),
     "Недостаточно прав",
   );
   requireThat(
@@ -44,6 +46,7 @@ function applyCommand(source, actor, name, payload, key) {
   refreshStayRegion(next);
   if (payload.companion) applyCompanionContext(next, actor, name, payload);
   cmd.run(next, payload, actor);
+  updateCompanyEffects(source,next);
   refreshStayRegion(next);
   let event = name,
     recipient = payload.hero;
@@ -98,6 +101,16 @@ function applyCommand(source, actor, name, payload, key) {
       "closeStay",
       "adjustStayTime",
       "transfer",
+      "inventoryBatch",
+      "inventoryInstall",
+      "claimInventory",
+      "studyProfession",
+      "campStart",
+      "campMaterials",
+      "campFund",
+      "campWork",
+      "campStatus",
+      "useCompanyItem",
       "grantCatalogItem",
       "merge",
       "withdraw",
@@ -121,8 +134,13 @@ function applyCommand(source, actor, name, payload, key) {
     receipt.items = [];
     for (const id of new Set([...previous.keys(), ...current.keys()])) {
       const a = previous.get(id),
-        b = current.get(id),
-        change = (b?.qty || 0) - (a?.qty || 0);
+        b = current.get(id);
+      if (a && b && (a.owner || "") !== (b.owner || "")) {
+        receipt.items.push({id,item_id:a.item_id,owner:a.owner,hidden:!!a.hidden,change:-a.qty},
+          {id,item_id:b.item_id,owner:b.owner,hidden:!!b.hidden,change:b.qty});
+        continue;
+      }
+      const change = (b?.qty || 0) - (a?.qty || 0);
       if (change)
         receipt.items.push({
           id,
@@ -153,7 +171,7 @@ function applyCommand(source, actor, name, payload, key) {
   if (name === "tradeDeal") {
     const row = localMarket(source, actor).find((market) => market.item_id === payload.item);
     receipt.market = { node: row.node_id, item: row.item_id, side: payload.side,
-      quantity: payload.qty, unit: tradePrices(source, row)[payload.side] };
+      quantity: payload.qty, unit: tradePrices(source, row,payload.hero)[payload.side] };
   }
   if (name === "facilityTier" || name === "facilityRental")
     receipt.facility = { service: payload.service, tier: payload.tier };

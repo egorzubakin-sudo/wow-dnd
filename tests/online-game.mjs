@@ -352,3 +352,44 @@ assert.deepEqual([...new Uint8Array(await mediaResponse.arrayBuffer())],[7,8,9])
     }
   }
 }
+
+{
+  document = structuredClone(fixture);
+  document.company.gold = 300;
+  document.company.members.push({id:"worker",name:"Строитель",active:true});
+  document.engine.items.push({id:"test-bag",name:"Тестовая сумка",category:"Снаряжение",
+    quality:"common",value_gp:1,install_kind:"bag",capacity:6,stackable:false,effects:[
+      {kind:"check",value:2,description:"PRIVATE_WARDROBE",hidden:true},
+    ]});
+  document.engine.campUpgrades = [{id:"test-site",service:"test-site",branch:"Производство",
+    name:"Открытая артель",tier:1,hours:2,gold:1,materials:[]}];
+  const cmd = async (user,name,payload) => call(user,command(name,payload,revision));
+  const migrated = await cmd(master,"progressionMigrate",{jewelry:{}});
+  assert.equal(migrated.status,200,migrated.data.error);
+  assert.equal(migrated.data.document.engine.progression.version,1);
+  assert.equal((await cmd(player,"campStart",{target:"test-site"})).status,422);
+  actors[player].role = "captain";
+  assert.equal((await cmd(player,"campStart",{target:"test-site",hero:"worker"})).status,422);
+  const started = await cmd(player,"campStart",{target:"test-site"});
+  assert.equal(started.status,200,started.data.error);
+  const project = started.data.document.engine.companyProjects[0].id;
+  assert.equal((await cmd(player,"campWork",{project,hero:"worker",hours:1})).status,422);
+  const complete = await cmd(player,"campWork",{project,hero:"hero",hours:2});
+  assert.equal(complete.status,200,complete.data.error);
+  assert.equal(complete.data.document.engine.companyProjects[0].status,"done");
+  assert(complete.data.document.company.talents["test-site"]);
+  assert.equal((await cmd(player,"campWork",{project,hero:"hero",hours:1})).status,422);
+  assert.equal((await cmd(master,"grantCatalogItem",{hero:"hero",item:"test-bag",qty:1})).status,200);
+  const bag = document.company.inventory.find((row) => row.item_id === "test-bag");
+  assert.equal((await cmd(player,"inventoryInstall",{hero:"worker",stack:bag.id})).status,422);
+  const installed = await cmd(player,"inventoryInstall",{hero:"hero",stack:bag.id});
+  assert.equal(installed.status,200,installed.data.error);
+  assert.equal(installed.data.document.company.inventory.find((row) => row.id === bag.id).installed.kind,"bag");
+  assert(!installed.bodyText.includes("PRIVATE_WARDROBE"));
+  assert.equal((await cmd(player,"transfer",{hero:"hero",stack:bag.id,qty:1})).status,422);
+  const obsolete = structuredClone(document);
+  delete obsolete.engine.progression;
+  assert.equal((await cmd(master,"masterSave",{document:obsolete})).status,422);
+  actors[player].role = "player";
+  console.log("Company progression and captain permissions passed");
+}

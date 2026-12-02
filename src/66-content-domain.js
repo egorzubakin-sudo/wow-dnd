@@ -119,7 +119,10 @@ function contentPlan(s, pack, options = {}) {
   for (const [table, rows] of Object.entries(data)) {
     requireThat(Object.hasOwn(tables, table) && Array.isArray(rows), "Неизвестный справочник " + table);
     const exists = new Set(records(lookup, table).map((row) => row.id));
-    data[table] = rows.map((row) => row && typeof row === "object" ? contentDefinition(table, row) : row);
+    const report = {changes:[],jewelry:[]};
+    data[table] = normalizeProgressionRows(s,table,rows,report).map((row) =>
+      row && typeof row === "object" ? contentDefinition(table,row) : row);
+    for (const row of report.jewelry) issues.push(row.id + " · укажите новую профессию в пакете");
     for (const row of data[table]) {
       if (!validId(row?.id)) {
         issues.push(table + " · нужен постоянный ID");
@@ -144,7 +147,7 @@ function contentPlan(s, pack, options = {}) {
     for (const row of rows) {
       if (!row || typeof row !== "object") continue;
       const fields = columns(table).filter((field) => field.type.startsWith("@"));
-      const refs = fields.map((field) => [field.type.slice(1), row[field.name]]);
+      const refs = [...fields.map((field) => [field.type.slice(1), row[field.name]]),...progressionCatalogLinks(table,row)];
       for (const [field,target] of conditionCatalogs) refs.push([target,row.conditions?.[field]]);
       for (const id of row.locations || []) refs.push(["nodes", id]);
       for (const id of row.craft_properties || []) refs.push(["craftProperties", id]);

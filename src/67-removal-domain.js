@@ -109,6 +109,13 @@ function checkRemovalLinks(s, removed, check) {
     link("contracts",row.quest,"Поручение на рассмотрении");
     link("solutions",row.option,"Вариант на рассмотрении");
   }
+  for (const project of companyProjects(s).filter(activeConstruction)) {
+    for (const line of [...project.materials,...project.reserve]) link("items",line.item_id,"Резерв строительства · "+project.name);
+    link("achievements",project.achievement,"Награда за строительство · "+project.name);
+  }
+  for (const row of e.companyEffects || []) if (!row.ended) link("items",row.item_id,"Эффект компании · "+row.name);
+  for (const table of ["items","craftProperties","campUpgrades","facilities"]) for (const row of records(s,table))
+    for (const [target,id] of progressionCatalogLinks(table,row)) link(target,id,row.name || row.id);
   for (const row of e.projects) if (row.status === "active") link("recipes",row.recipe.id,"Активный проект · " + row.name);
   for (const [key,row] of removed) {
     let reason;

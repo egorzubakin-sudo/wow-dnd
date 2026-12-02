@@ -42,7 +42,10 @@ const sampleRows = {
     day: 1,
     year: 27,
   },
-  campUpgrades: { id: "upgrade.armory", service: "Оружейная", speed: 10, source: { origin: "demo" } },
+  campUpgrades: { id: "upgrade.armory", service: "Оружейная", hours:32, gold:300,
+    materials:[{item_id:"bar",quantity:2}], requires:["Арсенал"],
+    effects:[{kind:"craft_time",value:25,conditions:{profession:"smithing"},description:"Ускоряет работу кузнеца"}],
+    source: { origin: "demo" } },
   services: { id: "service.crossroads.mentor", node_id: "crossroads", service: "Наставник", profession_id: "smithing", fee: 6, hours: 8, source: { origin: "demo" } },
   quests: { id: "quest.crossroads.notice", title: "Дорожное объявление", location: "crossroads", source: { origin: "demo" } },
   craftProperties: {
@@ -76,6 +79,7 @@ function sampleRow(k) {
   const adventureExample = contentExamples.adventurePolish.tables[k];
   if (["quests","solutions","rewards","errands"].includes(k)) return adventureExample[0];
   const example = demoPack[k]?.[0] || sampleRows[k] || contentExamples.tradeLoop.tables[k]?.[0];
+  if (k === "items") return {...example,max_stack:20,inventory_group:"resources"};
   if (k === "regions") {
     const { image, ...region } = example;
     return region;

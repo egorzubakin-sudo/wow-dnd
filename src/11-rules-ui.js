@@ -83,7 +83,7 @@ function editMember(id, focusSection) {
   const byName = (a, b) => a[1].localeCompare(b[1], "ru");
   const unlisted = (rows, selected) =>
     selected.filter((value) => !rows.some(([key]) => key === value));
-  const professions = pairs(catalog.professions).sort(byName);
+  const professions = pairs(catalog.professions.filter((row) => !row.archived)).sort(byName);
   const tools = [
     ...new Set([
       ...heroToolChoices,
@@ -301,7 +301,11 @@ function editMember(id, focusSection) {
   ];
   const sync = () => {
     const count = checks.filter((el) => el.checked).length;
-    for (const el of checks) el.disabled = !el.checked && count >= 2;
+    const locked = progressionEnabled(S) && p.professionSetup;
+    for (const el of checks) {
+      const disabled = locked ? !master : !el.checked && count >= 2;
+      el.disabled = disabled;
+    }
     $("heroProfessionCount").textContent =
       count > 2
         ? "Ранее изучено " +

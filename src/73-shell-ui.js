@@ -126,6 +126,7 @@ function campVisuals() {
     '<h2>Свой уголок в мире</h2><p>Улучшения и специалисты открывают возможности в дороге и на стоянке.</p></div></section>',
   );
   const tree = body.querySelector(".camp-grid");
+  if (!tree) return;
   tree.insertAdjacentHTML("beforebegin", kitSubhead("Дерево улучшений", S.company.gold.toLocaleString("ru-RU") + " зм"));
   const stay = currentStay(S);
   if (!player && stay && node(stay.location)?.type === "city")

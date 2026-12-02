@@ -112,15 +112,24 @@ function transferPersonalGold() {
     () => ({ hero, amount: num("amt") }));
 }
 function personalSlots(hero) {
-  const rows = S.company.inventory.filter((x) => x.owner === "member:" + hero && canSeeStack(x));
+  let rows = S.company.inventory.filter((x) => x.owner === "member:" + hero && canSeeStack(x) && inventoryAvailable(x));
+  if (progressionEnabled(S)) {
+    const query = personalInventoryQuery.trim().toLocaleLowerCase("ru");
+    rows = rows.filter((x) => (!personalInventoryGroup || inventoryGroup(inventoryDefinition(S,x)) === personalInventoryGroup) &&
+      (!query || [x.name,x.category,x.desc].some((value) => String(value || "").toLocaleLowerCase("ru").includes(query))));
+    rows.sort((a,b) => (personalInventoryOrder === "qty" ? b.qty-a.qty : personalInventoryOrder === "quality" ?
+      ITEM_QUAL.findIndex(([id]) => id === b.quality)-ITEM_QUAL.findIndex(([id]) => id === a.quality) : 0) ||
+      a.name.localeCompare(b.name,"ru"));
+  }
   return rows.length ? slotGrid(rows) : "";
 }
 function personalBagContent(hero) {
   return '<div class="hero-wallet"><div><small>Личный кошелёк</small><strong>' +
     atlasMeter(hero,profile(S, hero).wallet,"gold") + '</strong></div>' + heroWalletActions(hero) +
-    '</div><section id="bagRows" class="personal-bags">' +
+    '</div>' + (progressionEnabled(S) ? '<div id="bagCapacity">' + inventoryCapacitySummary("member:"+hero) +
+      '</div>' + progressionInventoryControls(hero) : "") + '<section id="bagRows" class="personal-bags">' +
     (personalSlots(hero) ||
-      emptyScene("Сумки пусты")) + '</section>';
+      emptyScene("Сумки пусты")) + '</section>' + (progressionEnabled(S) ? '<div id="bagAttachments">' + inventoryAttachments("member:"+hero) + "</div>" : "");
 }
 function bagPage() {
   const hero = chosen();
@@ -128,6 +137,7 @@ function bagPage() {
   openModal("Сумки · " + memberName(heroOf(S, hero)), personalBagContent(hero) +
     '<div class="actions">' + kitLink("Открыть личные сумки", "closeModal();switchTab('bags')", "bank") +
     itemCatalogLink(hero, "Добавить из каталога") + '</div>');
+  bindProgressionInventory(hero);
 }
 function renderBags() {
   const hero = chosen();
@@ -137,6 +147,7 @@ function renderBags() {
     (hero ? '<div class="kit-panel hero-bags">' + personalBagContent(hero) + '</div>' :
       emptyScene("Сумки доступны назначенному герою.")) + '</div>';
   bindKitHero();
+  bindProgressionInventory(hero);
   const host = $("main").querySelector(".hero-bags");
   if (host) registerScreenUpdate(host,atlasInventoryCommands,() => {
     if (chosen() !== hero) return false;
@@ -154,6 +165,14 @@ function renderBags() {
     });
     else if (proposed) rows.replaceChildren(proposed);
     else if (grid) rows.innerHTML = emptyScene("Сумки пусты");
+    if (progressionEnabled(S)) {
+      $("bagCapacity").innerHTML = inventoryCapacitySummary("member:"+hero);
+      const details = inventoryAttachments("member:"+hero);
+      if ($("bagAttachments").dataset.rendered !== details) {
+        $("bagAttachments").innerHTML = details;
+        $("bagAttachments").dataset.rendered = details;
+      }
+    }
     const wallet = host.querySelector("[data-atlas-meter]"), amount = profile(S,hero).wallet;
     const previous = new Map([[wallet.dataset.atlasMeter,Number(wallet.dataset.value)]]);
     if (Number(wallet.dataset.value) !== amount) {

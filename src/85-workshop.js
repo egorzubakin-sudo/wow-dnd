@@ -51,7 +51,8 @@ function renderWorkshopWorkspace() {
     overview: '<div class="kit-panel"><h3>'+esc(S.company.name)+'</h3><p>'+
       esc(dayLabel())+'</p></div>' +
       workshopActions([["Мастерская данных","workshop()"],["Каталог предметов","catalogRecords('items')"],
-        ["Создать пользователя","createUserDialog()"]]),
+        ["Создать пользователя","createUserDialog()"],
+        ...(progressionEnabled(S) ? [["Источники материалов","resourceReportDialog()"]] : [])]),
     calendar: workshopActions([["Фазы и стоянка","stayAdmin()"],...(!S.journey ? [["Пропустить дни","advanceTime()"]] : []),
       ["Последствия сессии","sessionEditor()"],["Журнал событий","switchTab('journal')"]]),
     stays: workshopActions([["Управление стоянкой","stayAdmin()"],["Экран стоянки","switchTab('stay')"]]),
@@ -67,7 +68,8 @@ function renderWorkshopWorkspace() {
     backups: workshopActions([
       ["Скачать резерв перед удалением","downloadCatalogBackup()"],["Резерв импорта пакета","contentWorkshop()"]]),
     history: workshopActions([["Журнал операций","journalPanel()"],["История изменений","uxHistory()"],["Архив","uxArchiveView()"]]),
-    tools: workshopActions([["Скачать демонстрационный пакет","downloadText('atlas-demo.json',JSON.stringify(demoPack,null,2))"],
+    tools: workshopActions([["Скачать демо развития компании","downloadText('atlas-company-progression.json',JSON.stringify(contentExamples.companyProgression,null,2))"],
+      ["Скачать демонстрационный пакет","downloadText('atlas-demo.json',JSON.stringify(demoPack,null,2))"],
       ...(!S.engine.demo ? [["Добавить демонстрационный набор","commandForm('Добавить демонстрационный набор','<p>Добавить тестовые записи?</p>','demo',()=>({}),'Добавить')"]] : []),
       ["Подобрать отсутствующие иконки","workshop('items')"]]),
   };
@@ -125,10 +127,12 @@ function renderWorkshopCatalog(host, groups) {
   actions.append(button("Новая запись",() => { state.id = ""; state.copy = null; state.creating = true; drawEditor(); }),choose,bulk,remove,
     button("CSV / JSON",() => workshop(table)));
   const contextual = {
-    professions:[["Описания профессий","professionEditor()"]],
+    professions:[["Описания профессий","professionEditor()"],
+      ...(!progressionEnabled(S) ? [["Включить развитие компании","progressionDialog()"]] : [])],
     quests:[["Доска заданий","switchTab('contracts')"]],
     npc:[["Спутники и специалисты","chooseCompanyNpc()"]],
-    camp:[["Эффекты лагеря","campControl()"],["Экран лагеря","switchTab('camp')"]],
+    camp:[["Эффекты лагеря","campControl()"],["Экран лагеря","switchTab('camp')"],
+      ...(progressionEnabled(S) ? [["Вместимость хранилищ","inventorySettingsDialog()"]] : [])],
     economy:[["Параметры экономики","economyForm()"],["Казна","treasury()"],["Обучение","trainingModeForm()"]],
     maps:[["Открыть карту","switchTab('map')"]],
     factions:[["Экран фракций","switchTab('factions')"]],

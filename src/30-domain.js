@@ -1,5 +1,5 @@
 const conditionCatalogs = [["profession","professions"],["item","items"],["recipe","recipes"],
-  ["faction","factions"],["npc","people"],["achievement","achievements"],["quest","contracts"],["option","solutions"]];
+  ["equipment","items"],["collective_item","items"],["faction","factions"],["npc","people"],["achievement","achievements"],["quest","contracts"],["option","solutions"]];
 function meetsConditions(s, hero, c = {}) {
   const h = profile(s, hero),
     m = heroOf(s, hero),
@@ -17,13 +17,14 @@ function meetsConditions(s, hero, c = {}) {
     (c.profession && !eligibleProfession(s, h, c.profession))
   )
     return false;
-  if (
-    c.item &&
-    !s.company.inventory.some(
-      (i) => i.owner === "member:" + hero && i.item_id === c.item && i.qty > 0 && !i.hidden,
-    )
-  )
-    return false;
+  if (c.item && s.company.inventory.filter((i) => (i.owner || "") === (c.company_item ? "" : "member:"+hero) &&
+    i.item_id === c.item && !i.hidden && inventoryAvailable(i)).reduce((total,row) => total+row.qty,0) < (c.item_quantity || 1)) return false;
+  if (c.tool && !h.tools.includes(c.tool) ||
+    c.profession_rank && (!c.profession || recipeRank(s,h,c.profession) < c.profession_rank) ||
+    c.equipment && !s.company.inventory.some((row) => row.owner === "member:"+hero && row.installed?.kind === "gear" && row.item_id === c.equipment && !row.hidden) ||
+    c.camp_upgrade && !s.company.talents?.[c.camp_upgrade] ||
+    c.effect && !(s.engine.companyEffects || []).some((row) => !row.ended && row.effects.some((e) => e.kind === c.effect)) ||
+    c.collective_item && !(s.engine.companyEffects || []).some((row) => !row.ended && row.item_id === c.collective_item)) return false;
   if (
     c.faction &&
     (s.factions.find((f) => f.id === c.faction)?.repPoints ?? -Infinity) <
@@ -86,6 +87,11 @@ function questAvailable(s, q, hero) {
 }
 function grant(s, r, hero) {
   const h = hero ? profile(s, hero) : null;
+  if (r.type === "profession") {
+    requireThat(hero, "Укажите героя для обучения");
+    grantProfession(s,hero,r.profession_id);
+    return;
+  }
   if (r.type === "recipe") {
     requireThat(hero, "Укажите героя, которому достанется рецепт");
     learnRecipe(s, hero, r.recipe_id);
@@ -98,7 +104,7 @@ function grant(s, r, hero) {
       r.item_id,
       hero ? "member:" + hero : "",
       integer(r.quantity, 1),
-      { hidden: !!(r.secret || item.hidden) },
+      { hidden: !!(r.secret || item.hidden) },true,
     );
     return;
   }
@@ -111,7 +117,10 @@ function grant(s, r, hero) {
   if (r.type === "rep") {
     const f = byId(s.factions, r.faction);
     integer(r.amount, -100000);
-    f.repPoints = Math.max(-6000, Math.min(42999, (f.repPoints || 0) + r.amount));
+    const effects = r.amount > 0 ? activeProgressionEffects(s,{hero,activity:"reward",faction:r.faction},["reputation"]) : [];
+    const amount = Math.round(r.amount*(100 + effectPercent(effects,"reputation"))/100);
+    f.repPoints = Math.max(-6000,Math.min(42999,(f.repPoints || 0)+amount));
+    consumeProgressionEffects(effects);
     return;
   }
   if (r.type === "contact") {
@@ -160,7 +169,7 @@ function errandCost(s, q, hero, option = {}) {
   const reasons = [];
   if (remaining(s, hero) < cost.hours) reasons.push("Недостаточно времени");
   if (profile(s, hero).wallet < cost.gold) reasons.push("Недостаточно золота");
-  if (cost.item && s.company.inventory.filter((row) => row.owner === "member:" + hero &&
+  if (cost.item && s.company.inventory.filter((row) => row.owner === "member:" + hero && inventoryAvailable(row) &&
       row.item_id === cost.item && !row.properties && !row.hidden).reduce((sum, row) => sum + row.qty, 0) < cost.qty)
     reasons.push("Не хватает предметов");
   return { ...cost, reasons };
@@ -172,11 +181,12 @@ const errandRewardTargets = {
   discover: ["node", (s) => s.nodes],
   achievement: ["achievement", (s) => s.portal.achievements],
   recipe: ["recipe_id", (s) => s.engine.recipes],
+  profession: ["profession_id", (s) => s.engine.professions],
 };
 function validateErrandReward(s, reward) {
   requireThat(["success", "failure"].includes(reward.when), "Укажите исход для награды");
   if (reward.hero_id) heroOf(s,reward.hero_id);
-  if (reward.recipient === "company") requireThat(!["recipe","contact"].includes(reward.type), "Для этой награды нужен герой");
+  if (reward.recipient === "company") requireThat(!["recipe","contact","profession"].includes(reward.type), "Для этой награды нужен герой");
   if (reward.type === "gold") integer(reward.amount, 0);
   else {
     requireThat(Object.hasOwn(errandRewardTargets, reward.type), "Неизвестная награда");
@@ -276,6 +286,7 @@ register("quest", "hero", (s, p) => {
   const proposed = !p.option && q.allow_proposal && typeof p.message === "string" && p.message.trim() && p.message.length <= 4000;
   const o = proposed ? {quest_id:q.id,name:p.message.trim(),mode:"master",hours:0,cost_gold:0,cost_item_id:""} : byId(e.solutions,p.option);
   requireThat(q.type !== "delivery" && q.id === o.quest_id && !o.hidden && !o.archived && !o.conditionsUnavailable &&
+    (!o.requires_unlock || hasProgressionUnlock(s,{hero:p.hero,activity:"quest",faction:q.faction,event:o.event_tag},"unlock_option",o.id)) &&
     (q.type !== "local" || s.engine.phase === "stay") && questAvailable(s, q, p.hero) && meetsConditions(s,p.hero,o.conditions), "Поручение недоступно");
   const cost = errandCost(s, q, p.hero, o);
   integer(cost.hours,0);
@@ -288,7 +299,7 @@ register("quest", "hero", (s, p) => {
   }
   if (cost.item) take(s, cost.item, "member:" + p.hero, cost.qty, (row) => !row.hidden);
   const entry = { hero:p.hero, quest:q.id, option:o.id, stay:currentStay(s)?.id, day:s.company.day, year:s.company.year, title:q.title };
-  const defaults = (q.rewards || []).filter((row) => ["gold","item","rep","recipe","contact","discover","achievement"].includes(row.type) &&
+  const defaults = (q.rewards || []).filter((row) => ["gold","item","rep","recipe","profession","contact","discover","achievement"].includes(row.type) &&
     (row.type !== "item" || row.item_id))
     .map((row) => ({...row,when:row.when || "success",quantity:row.quantity || row.qty,
       recipient:row.recipient || (["gold","item"].includes(row.type) ? q.recipient : undefined),
@@ -304,7 +315,11 @@ register("quest", "hero", (s, p) => {
   }
   let success = o.outcome !== "failure";
   if (mode === "check") {
-    const roll = ability(profile(s, p.hero), { skill:o.skill, tool:o.tool, stat:o.stat || craftChecks[o.profession_id], dc:o.dc, mode:o.roll_mode });
+    const stat = o.stat || craftChecks[o.profession_id], bonuses = activeProgressionEffects(s,{hero:p.hero,activity:"quest",
+      faction:q.faction,event:o.event_tag || q.event_tag,profession:o.profession_id,skill:o.skill,stat},["check","advantage","disadvantage"]);
+    const modified = progressionCheck(profile(s,p.hero),{skill:o.skill,tool:o.tool,stat,dc:o.dc,mode:o.roll_mode},bonuses);
+    const roll = {...ability(modified.actor,modified.modifiers),effectSources:effectLabels(bonuses)};
+    consumeProgressionEffects(bonuses);
     e.rolls.unshift({ ...roll, hero:p.hero, label:q.title, showDC:!o.secret && currentStay(s)?.showDC !== false });
     success = roll.success;
   }

@@ -39,7 +39,7 @@ function adjustStayTimeDialog() {
   if (player || !hero || !stay) return;
   commandForm("Оставшееся время · " + memberName(heroOf(S,hero)),
     input("Минут до конца стоянки","stayMinutes","number",Math.round(remaining(S,hero)*60),
-      'min="0" max="' + (stay.days*stay.hours*60) + '" step="1" required'),
+      'min="0" max="' + (stayBudget(stay,hero)*60) + '" step="1" required'),
     "adjustStayTime", () => ({hero,minutes:num("stayMinutes")}));
 }
 function stayAdmin() {
@@ -115,7 +115,7 @@ function activityState(hero, profession, stay) {
     if (!carcasses.length) return { reason: "Нет подходящей туши" };
     const eligible = carcasses.filter(
       (c) =>
-        bv(profile(S, hero)) >=
+        (progressionEnabled(S) ? recipeRank(S,profile(S,hero),"hunt") : bv(profile(S, hero))) >=
         (c.kind === "dragon" ? 5 : c.kind === "fiend" ? 3 : 2),
     );
     if (!eligible.length)
@@ -124,11 +124,6 @@ function activityState(hero, profession, stay) {
     payload.carcasses = eligible;
   }
   try {
-    const heroProfile = profile(S, hero);
-    if (!learnedProfession(heroProfile, profession.id))
-      return { reason: "Профессия не изучена" };
-    if (!eligibleProfession(S, heroProfile, profession.id))
-      return { reason: professionRequirements(profession) };
     const details = gatheringDetails(S, payload);
     return { payload, details };
   } catch (error) {
@@ -143,9 +138,7 @@ function activityLoot(rows) {
 function activityDialog(hero, profession, stay, companion = null, terms = "") {
   const state = activityState(hero, profession, stay);
   const { payload, details, reason } = state;
-  const ids = S.engine.loot.filter(
-    (r) => r.region_id === stay.region && r.profession_id === profession.id,
-  );
+  const ids = gatheringRows(S,stay.region,profession.id);
   const loot = activityLoot(ids)
     .map((item) => itemIcon(item) + " " + esc(item.name))
     .join(" · ");
@@ -254,7 +247,7 @@ function kitStayHero(hero, stay) {
   if (!hero) return emptyScene("Ваш герой не назначен.");
   const member = heroOf(S, hero),
     hours = remaining(S, hero),
-    total = stay.hours * stay.days;
+    total = stayBudget(stay,hero);
   const p = profile(S, hero);
   const known = S.engine.professions
     .filter((profession) => p.professions.includes(profession.id))
@@ -409,12 +402,14 @@ function renderStay() {
   if (hero && owned(actor, hero)) {
     const professions = S.engine.professions.filter(
       (p) =>
-        p.kind === "gathering" ||
-        S.engine.loot.some(
-          (row) => row.region_id === stay.region && row.profession_id === p.id,
-        ),
+        !p.archived && (p.kind === "gathering" || gatheringRows(S,stay.region,p.id).length),
     );
+    if (progressionEnabled(S)) {
+      professions.unshift(forageActivity);
+      if ((stay.carcasses || []).some((row) => !row.used)) professions.push(byId(rulebook.professions,"skinning"));
+    }
     const order = [
+      "forage",
       "mining",
       "herbalism",
       "hunt",
@@ -424,17 +419,15 @@ function renderStay() {
     ];
     const rank = (id) =>
       order.includes(id) ? order.indexOf(id) : order.length;
-    professions.sort((a, b) => rank(a.id) - rank(b.id));
-    for (const profession of professions) {
+    const activities = professions.map((profession) => [profession,activityState(hero,profession,stay)]);
+    activities.sort(([a,sa],[b,sb]) => Number(!!sa.reason)-Number(!!sb.reason) || rank(a.id)-rank(b.id));
+    for (const [profession,state] of activities) {
       if (
         profession.id === "skinning" &&
         !(stay.carcasses || []).some((c) => !c.used)
       )
         continue;
-      const state = activityState(hero, profession, stay);
-      const rows = S.engine.loot.filter(
-        (r) => r.region_id === stay.region && r.profession_id === profession.id,
-      );
+      const rows = gatheringRows(S,stay.region,profession.id);
       list.append(
         kitActivityCard({
           name: profession.name,
@@ -443,7 +436,7 @@ function renderStay() {
           description: profession.summary || "Региональное занятие",
           loot: activityLoot(rows).map((item) => item.name).join(", "),
           stamp: rows.length
-            ? timeLabel(profession.id === "skinning" ? 1 / 6 : rows[0].hours || 1)
+            ? timeLabel(profession.id === "skinning" ? 1 / 6 : rows[0].hours || (profession.id === "forage" ? 2 : 1))
             : "",
           status: "Доступно",
           reason: state.reason,
@@ -465,6 +458,19 @@ function renderStay() {
   }
   if (!list.children.length)
     list.innerHTML = emptyScene("Выберите героя, чтобы увидеть занятия.");
+  if (progressionEnabled(S)) {
+    if (hero && owned(actor,hero)) {
+      list.prepend(kitActivityCard({name:"Отдых",picture:kitArtUrl("camp"),icon:uiIcon("rest"),
+        description:"Проведите время у костра.",status:"Доступно",reason:remaining(S,hero) > 0 ? "" : "Время исчерпано",
+        action:() => commandForm("Отдохнуть",input("Часы","progressionRest","number",1),"rest",
+          () => ({hero,hours:num("progressionRest")}))}));
+      list.append(kitActivityCard({name:"Обустройство лагеря",picture:kitArtUrl("forge"),icon:uiIcon("camp"),
+        description:"Вложите часы героя в общий проект.",status:"Доступно",
+        reason:remaining(S,hero) > 0 && companyProjects(S).some((row) => row.status === "active" && row.left > 0) ? "" :
+          "Нужны активный проект и свободное время",action:() => companyWorkDialog(hero)}));
+    }
+    $("stayServices").parentElement.insertAdjacentHTML("beforeend",companyEffectPanel());
+  }
   drawKitStayTasks(hero, stay, master);
   drawStayActive(hero,stay);
 }

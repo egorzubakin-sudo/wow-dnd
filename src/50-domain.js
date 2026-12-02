@@ -93,7 +93,7 @@ register("merge", "hero", (s, p) => {
   const row = byId(s.company.inventory, p.stack),
     owner = "member:" + p.hero;
   requireThat(
-    row.owner === owner &&
+    row.owner === owner && inventoryAvailable(row) &&
       !row.properties &&
       byId(s.engine.items, row.item_id).stackable !== false,
     "Нельзя объединить",
@@ -103,8 +103,8 @@ register("merge", "hero", (s, p) => {
       x.id !== row.id &&
       x.item_id === row.item_id &&
       x.owner === owner &&
-      !x.properties &&
-      !!x.hidden === !!row.hidden,
+      !x.properties && inventoryAvailable(x) &&
+      !!x.hidden === !!row.hidden && (!progressionEnabled(s) || compatibleInventoryStacks(x,row)),
   );
   requireThat(others.length, "Нет совместимой стопки");
   row.qty = integer(row.qty + others.reduce((n, x) => n + x.qty, 0));
@@ -141,7 +141,7 @@ register("disenchant", "hero", (s, p) => {
       r[0] <= bv(h) &&
       eligibleProfession(s, h, "enchanting") &&
       x.owner === "member:" + p.hero &&
-      x.category === "Магические предметы" &&
+      inventoryAvailable(x) && x.category === "Магические предметы" &&
       !x.properties?.otherAttuned,
     "Распыление недоступно",
   );
@@ -158,14 +158,14 @@ register("disenchant", "hero", (s, p) => {
       value_gp: r[1],
       source: { book: "wow", printed_page: 101 },
     });
-  deposit(s, id, "member:" + p.hero, 1);
+  deposit(s, id, "member:" + p.hero, 1,{},true);
 });
 register("enchant", "hero", (s, p) => {
   const h = profile(s, p.hero),
     x = byId(s.company.inventory, p.stack),
     r = byId(s.engine.recipes, p.recipe);
   requireThat(
-    x.owner === "member:" + p.hero &&
+    x.owner === "member:" + p.hero && inventoryAvailable(x) &&
       r.profession_id === "enchanting" &&
       r.properties &&
       canCraft(s, p.hero, r),
@@ -185,6 +185,7 @@ register("enchant", "hero", (s, p) => {
   h.wallet -= r.gold || 0;
   x.qty--;
   s.company.inventory = s.company.inventory.filter((v) => v.qty > 0);
+  if (progressionEnabled(s)) return storeInventoryStack(s,{...old,properties:{...old.properties,enchantment:r.properties}},1,x.owner,{allowPending:true});
   s.company.inventory.push({
     ...old,
     id: crypto.randomUUID(),
@@ -238,7 +239,7 @@ register("assemble", "hero", (s, p) => {
         e.gathering[Math.min(3, Math.floor((h.level - 1) / 5))].common_gp,
       source: { book: "wow", printed_page: 96 },
     });
-  deposit(s, id, owner, 1);
+  deposit(s, id, owner, 1,{},true);
 });
 register("trainingMode", "master", (s, p) => {
   economy(s).requireTrainer = !!p.on;
@@ -283,7 +284,7 @@ function settleContract(s, q, rows, reveal, delivery = null) {
         });
       deposit(s, id, r.owner || "", r.qty || r.quantity, {
         hidden: !!q.hidden,
-      });
+      },true);
     } else throw Error("Неизвестный тип награды");
     applied.push(r);
   }
@@ -341,6 +342,7 @@ register("withdraw", "hero", (s, p, actor) => {
     "Недоступная стопка",
   );
   integer(p.qty, 1, row.qty);
+  if (progressionEnabled(s)) return moveInventoryStack(s,row,p.qty,"member:"+p.hero);
   deposit(s, row.item_id, "member:" + p.hero, p.qty, {
     properties: row.properties,
     hidden: row.hidden,
@@ -351,12 +353,12 @@ register("withdraw", "hero", (s, p, actor) => {
 function finishOutput(s, j) {
   const r = j.recipe;
   if (r.experiment) {
-    const check = ability(profile(s, j.hero), {
+    const check = rollProgressionCheck(s,j.hero,{
       stat: r.experiment.stat || craftChecks[r.profession_id],
       skill: r.experiment.skill,
       tool: r.experiment.tool,
       dc: r.experiment.dc,
-    });
+    },{activity:"craft_check",profession:r.profession_id});
     s.engine.rolls.unshift({ ...check, hero: j.hero, label: r.name });
     if (!check.success) {
       j.status = "failed";
@@ -368,7 +370,7 @@ function finishOutput(s, j) {
     r.item_id,
     "member:" + j.hero,
     j.qty * r.quantity,
-    r.properties ? { properties: r.properties } : {},
+    r.properties ? { properties: r.properties } : {},true,
   );
   j.status = "done";
 }

@@ -56,7 +56,7 @@ function eligibleProfession(s, h, id) {
     (!p.tools?.length || p.tools.some((t) => h.tools.includes(t)))
   );
 }
-function deposit(s, item_id, owner, qty, extra = {}) {
+function deposit(s, item_id, owner, qty, extra = {}, allowPending = false) {
   integer(qty, 1);
   const item = byId(economy(s).items, item_id),
     bag = s.company.inventory;
@@ -69,7 +69,7 @@ function deposit(s, item_id, owner, qty, extra = {}) {
       !extra.properties &&
       !!x.hidden === !!(extra.hidden ?? item.hidden),
   );
-  if (existing && item.stackable !== false) {
+  if (!progressionEnabled(s) && existing && item.stackable !== false) {
     existing.qty = integer(existing.qty + qty);
     return;
   }
@@ -78,6 +78,7 @@ function deposit(s, item_id, owner, qty, extra = {}) {
     rules: structuredClone(base.rules),
     craftedTraits: (item.craft_properties || []).map((id) => structuredClone(byId(s.engine.craftProperties, id))),
   } : {};
+  if (progressionEnabled(s)) return storeInventoryStack(s,{...item,...snapshot,...extra,item_id},qty,owner,{allowPending});
   if (item.stackable === false || extra.properties) {
     requireThat(
       qty <= 1000,
@@ -106,7 +107,7 @@ function deposit(s, item_id, owner, qty, extra = {}) {
 function take(s, item, owner, amount, visible = () => true) {
   integer(amount, 1);
   const rows = s.company.inventory.filter(
-    (x) => x.item_id === item && x.owner === owner && !x.properties && visible(x),
+    (x) => x.item_id === item && x.owner === owner && inventoryAvailable(x) && !x.properties && visible(x),
   );
   requireThat(
     rows.reduce((n, x) => n + x.qty, 0) >= amount,
@@ -123,7 +124,7 @@ function grantCatalogItem(s, { item, hero, qty }) {
   requireThat(typeof hero === "string", "Выберите получателя");
   const entry = byId(economy(s).items, item);
   const recipient = hero ? heroOf(s, hero) : null;
-  deposit(s, entry.id, recipient ? "member:" + recipient.id : "", qty);
+  deposit(s, entry.id, recipient ? "member:" + recipient.id : "", qty,{},true);
   (s.journal ??= []).unshift({
     id: crypto.randomUUID(), kind: "item", title: "Выдача: " + entry.name,
     text: (recipient ? recipient.name || recipient.role || "Герой" : "Банк компании") + " · " + qty + " шт.",
@@ -138,6 +139,7 @@ register("transfer", "hero", (s, p) => {
   integer(p.qty, 1, row.qty);
   if (p.to) heroOf(s, p.to);
   const owner = p.to ? "member:" + p.to : "";
+  if (progressionEnabled(s)) return moveInventoryStack(s,row,p.qty,owner);
   if (owner === from) {
     requireThat(p.qty < row.qty, "Для разделения укажите часть стопки");
     s.company.inventory.push({ ...row, id: crypto.randomUUID(), qty: p.qty });
@@ -169,6 +171,7 @@ const gatherChecks = {
   mining:{stat:"str",skill:"Атлетика"}, herbalism:{stat:"wis",skill:"Выживание"},
   fishing:{stat:"dex",skill:"Выживание"}, hunt:{stat:"dex",skill:"Выживание"},
   skinning:{stat:"dex",skill:"Выживание"}, archaeology:{stat:"int",skill:"История"},
+  forage:{stat:"wis",skill:"Выживание"},
 };
 const craftChecks = {
   smithing:"str", leather:"dex", tailor:"dex", jewelry:"dex", engineering:"int",
@@ -177,6 +180,7 @@ const craftChecks = {
 const herbAndOreHarvest = [[1,2],[4,6],[6,8,1],[8,12,2]];
 const harvestRanges = {
   mining: herbAndOreHarvest,
+  forage: herbAndOreHarvest,
   herbalism: herbAndOreHarvest,
   fishing: [[0,1],[2,4],[4,6,1],[6,8]],
   hunt: [[0,2],[3,5],[5,8,1],[8,12,2]],
@@ -201,16 +205,17 @@ function takeLoot(row, quantity, rare = false) {
   if (row.stock != null) row.stock -= qty;
   return {item_id:row.item_id,qty,rare};
 }
-function bulkGather(rows, rule, check, dc, die, items = [], profession = rule.profession_id || "mining", specialHide = false) {
+function bulkGather(rows, rule, check, dc, die, items = [], profession = rule.profession_id || "mining", specialHide = false, ranges = harvestRanges[profession], effects = [], isRare = (row) => row.min_margin > 0) {
   const margin = check.total-dc, tier = harvestTier(check,dc);
-  const [min,max,extra = 0] = harvestRanges[profession][tier];
-  const regular = rows.filter((row) => row.min_margin <= 0 &&
+  const [min,max,extra = 0] = ranges[tier];
+  const regular = rows.filter((row) => !isRare(row) &&
     (tier > 0 || row.min_margin === 0 || margin >= row.min_margin));
   const unique = new Set(items.filter((row) => row.stackable === false).map((row) => row.id));
-  const rareCount = specialHide && tier > 0 ? 1 : extra;
+  const rareCount = Math.max(0,(specialHide && tier > 0 ? 1 : extra) + (tier >= 2 ? Math.min(20,effectValue(effects,"rare_quantity")) : 0));
   const rareMargin = tier === 3 || specialHide ? Math.max(margin,5) : margin;
-  const rare = rareCount ? rows.filter((row) => row.min_margin > 0 &&
-    row.min_margin <= rareMargin && (row.rare_chance == null || die(100) <= row.rare_chance)) : [];
+  const chance = effectValue(effects,"rare_chance");
+  const rare = rareCount ? rows.filter((row) => isRare(row) && row.min_margin <= rareMargin &&
+    (row.rare_chance == null && !chance || die(100) <= Math.max(0,Math.min(100,(row.rare_chance ?? 100)+chance)))) : [];
   const harvest = new Map();
   function pickUnits(pool, count, rare) {
     for (let i=0; i<count; i++) {
@@ -228,7 +233,7 @@ function bulkGather(rows, rule, check, dc, die, items = [], profession = rule.pr
       } else harvest.set(row.item_id,line);
     }
   }
-  if (tier > 0 || !rule.no_failure_loot) pickUnits(regular,lootQuantity(min,max,die),false);
+  if (tier > 0 || !rule.no_failure_loot) pickUnits(regular,Math.max(0,lootQuantity(min,max,die)+Math.min(100,effectValue(effects,"loot"))),false);
   pickUnits(rare,rareCount,true);
   return [...harvest.values()];
 }
@@ -246,7 +251,7 @@ function individualGather(rows, rule, check, dc, die, specialHide, profession) {
   const row = weightedLoot(candidates.filter((row) => row.min_margin === best),die);
   return [takeLoot(row,lootQuantity(row.min_quantity,row.max_quantity,die),row.min_margin>0)];
 }
-function archaeologyLoot(e, rows, rule, region, check, dc, bulk, die) {
+function archaeologyLoot(e, rows, rule, region, check, dc, bulk, die, effects = []) {
   const tier = harvestTier(check,dc);
   if (!tier) return [];
   const ordinary = rows.filter((row) => row.min_margin <= 0);
@@ -255,13 +260,13 @@ function archaeologyLoot(e, rows, rule, region, check, dc, bulk, die) {
   if (!fragments.length) return [];
   const row = weightedLoot(fragments,die);
   const [min,max] = bulk ? harvestRanges.archaeology[tier] : [row.min_quantity,row.max_quantity];
-  const fragment = takeLoot(row,lootQuantity(min,max,die));
+  const fragment = takeLoot(row,Math.max(0,lootQuantity(min,max,die)+Math.min(100,effectValue(effects,"loot"))));
   const origin = row.origin || rule.origin || region.name;
   const base = byId(e.items,fragment.item_id);
   fragment.item_id = base.id + "-" + region.id;
   if (!e.items.some((item) => item.id === fragment.item_id))
     e.items.push({...base,id:fragment.item_id,fragmentOrigin:origin});
-  const loot = [fragment];
+  const loot = fragment.qty ? [fragment] : [];
   if (tier >= 2) {
     const magic = tier === 3, id = (magic ? "magic-fragment-" : "ancient-relic-") + region.id;
     if (!e.items.some((item) => item.id === id))
@@ -276,6 +281,34 @@ function archaeologyLoot(e, rows, rule, region, check, dc, bulk, die) {
   }
   return loot;
 }
+const forageActivity = {id:"forage",name:"Собирательство",summary:"Древесина, волокна и другие доступные материалы."};
+function gatheringRows(s, region, id) {
+  return s.engine.loot.filter((row) => row.region_id === region && !row.archived && !row.hidden &&
+    (progressionEnabled(s) ? id === "forage" ? row.activity === "forage" :
+      id === "skinning" ? row.activity === "carcass" || row.profession_id === "skinning" :
+        !row.activity && row.profession_id === id : row.profession_id === id));
+}
+function huntingHarvest(rows,rule,check,dc,die,items,effects) {
+  const itemById = new Map(items.map((item) => [item.id,item]));
+  const kind = (row) => row.harvest_kind || itemById.get(row.item_id)?.harvest_kind || (row.min_margin > 0 ? "trophy" : "part");
+  const regular = [
+    ["meat",[[0,1],[2,3],[3,5],[5,7]]],
+    ["hide",[[0,0],[1,2],[2,3],[3,5]]],
+    ["part",[[0,0],[1,1],[1,2],[1,2]]],
+  ];
+  const primary = regular.find(([group]) => rows.some((row) => kind(row) === group && row.min_margin <= 0))?.[0];
+  const tier = harvestTier(check,dc);
+  const catchAll = regular.flatMap(([group,ranges]) => {
+    const pool = rows.filter((row) => kind(row) === group && row.min_margin <= 0);
+    if (!pool.length || !tier && group !== "meat") return [];
+    if (rule.gathering_profile === "single" || pool.some((row) => row.gathering_profile !== "bulk" &&
+      (row.min_quantity !== 1 || row.max_quantity !== 1)))
+      return individualGather(pool,rule,check,dc,die,false,"hunt");
+    return bulkGather(pool,rule,check,dc,die,items,"hunt",false,ranges,group === primary ? effects.filter((e) => e.kind === "loot") : []);
+  });
+  return [...catchAll,...bulkGather(rows.filter((row) => kind(row) === "trophy" || row.min_margin > 0),rule,
+    check,dc,die,items,"hunt",false,[[0,0],[0,0],[0,0,1],[0,0,2]],effects.filter((e) => e.kind !== "loot"),() => true)];
+}
 function gatheringDetails(s, p) {
   const h = profile(s, p.hero),
     t = currentStay(s),
@@ -283,30 +316,38 @@ function gatheringDetails(s, p) {
     id = p.profession;
   requireThat(t && s.engine.phase === "stay", "Нужна активная стоянка");
   requireThat(t.region, "Регион стоянки не определён");
-  requireThat(learnedProfession(h,id), "Профессия не изучена");
-  requireThat(eligibleProfession(s,h,id), "Нужны подходящие владения");
-  const table = e.loot.filter((row) => row.region_id === t.region && row.profession_id === id &&
-    (!row.hidden && !row.archived));
-  requireThat(table.length, "В регионе нет таблицы добычи этой профессии");
-  const prof = byId(e.professions,id), region = byId(e.regions,t.region);
-  const supported = table.filter((row) => !row.required_tool_id || s.company.inventory.some((item) =>
-    item.item_id === row.required_tool_id && item.owner === "member:"+p.hero && item.qty > 0 && !item.hidden));
+  const effectsOn = progressionEnabled(s);
+  const carcassAction = effectsOn && id === "skinning", forage = effectsOn && id === "forage";
+  const prof = forage ? forageActivity : carcassAction ? e.professions.find((row) => row.id === id) ||
+    byId(rulebook.professions,id) : byId(e.professions,id);
+  if (!forage) {
+    requireThat(learnedProfession(h,carcassAction ? "hunt" : id), "Профессия не изучена");
+    requireThat(carcassAction ? (prof.tools || []).some((tool) => h.tools.includes(tool)) :
+      eligibleProfession(s,h,id), "Нужны подходящие владения");
+  }
+  const table = gatheringRows(s,t.region,id), region = byId(e.regions,t.region);
+  requireThat(!table.length || !table.every((row) => row.requires_unlock) ||
+    hasProgressionUnlock(s,{hero:p.hero,activity:id,profession:id},"unlock_activity",id),"Занятие ещё не открыто");
+  requireThat(table.length, "В регионе нет таблицы этого занятия");
+  const unlocked = !table.some((row) => row.requires_unlock) || hasProgressionUnlock(s,{hero:p.hero,activity:id,profession:id},"unlock_activity",id);
+  const supported = table.filter((row) => (!row.requires_unlock || unlocked) && (!row.required_tool_id || s.company.inventory.some((item) =>
+    item.item_id === row.required_tool_id && item.owner === "member:"+p.hero && item.qty > 0 && !item.hidden && !item.pending && (!item.installed || item.installed.kind === "gear"))));
   requireThat(supported.length, "Нужно оборудование");
   const rule = supported[0], rows = supported.filter((row) => row.stock == null || row.stock > 0);
   requireThat(rows.length, "Запасы ресурсов исчерпаны");
   const count = t.history.filter(
     (x) => x.hero === p.hero && x.activity === id,
   ).length;
-  if (rule.attempts != null)
-    requireThat(count < rule.attempts, "Попытки исчерпаны");
-  let hours = rule.hours || 1,
+  const attempts = rule.attempts ?? (forage ? 2 : null);
+  if (attempts != null) requireThat(count < attempts, "Попытки исчерпаны");
+  let hours = rule.hours || (forage ? 2 : 1),
     dc = rule.dc ?? region.dc;
   let carcass;
   if (id === "skinning") {
     carcass = byId(t.carcasses || [], p.carcass);
     requireThat(
       !carcass.used &&
-        bv(h) >=
+        (carcassAction ? recipeRank(s,h,"hunt") : bv(h)) >=
           (carcass.kind === "dragon" ? 5 : carcass.kind === "fiend" ? 3 : 2),
       "Туша недоступна или недостаточный ранг",
     );
@@ -342,8 +383,11 @@ function gatheringDetails(s, p) {
     dc,
     mode: effects.some((effect) => effect.advantage) ? "adv" : "normal",
   };
+  const bonuses = activeProgressionEffects(s,{hero:p.hero,activity:id,profession:carcassAction ? "hunt" : id,
+    stat:modifiers.stat,skill:modifiers.skill},["check","advantage","disadvantage","loot","rare_chance","rare_quantity"]);
+  const adjusted = progressionCheck(heroProfile,modifiers,bonuses);
   return {
-    t,
+    bonuses, t,
     e,
     rows,
     supported,
@@ -353,14 +397,14 @@ function gatheringDetails(s, p) {
     hours,
     dc,
     carcass,
-    modifiers,
-    heroProfile,
+    modifiers:adjusted.modifiers,
+    heroProfile:adjusted.actor,
   };
 }
 function gather(s, p, die = dice) {
   const id = p.profession;
   const {
-    t,
+    bonuses, t,
     e,
     rows,
     supported,
@@ -381,6 +425,7 @@ function gather(s, p, die = dice) {
     hero: p.hero,
     label: prof.name,
     showDC: t.showDC !== false,
+    effectSources:effectLabels(bonuses),
   });
   const tier = harvestTier(check,dc);
   const bulk = Object.hasOwn(harvestRanges,id) && (rule.gathering_profile === "bulk" ||
@@ -390,8 +435,9 @@ function gather(s, p, die = dice) {
   const treasureRows = id === "fishing" && tier === 3 ? rows.filter((row) => row.treasure_id &&
     e.items.some((item) => item.id === row.treasure_id && !item.archived)) : [];
   const treasure = treasureRows.length ? weightedLoot(treasureRows,die).treasure_id : "";
-  const loot = id === "archaeology" ? archaeologyLoot(e,rows,rule,region,check,dc,bulk,die) :
-    bulk ? bulkGather(rows,rule,check,dc,die,e.items,id,specialHide) :
+  const loot = id === "archaeology" ? archaeologyLoot(e,rows,rule,region,check,dc,bulk,die,bonuses) :
+    id === "hunt" && progressionEnabled(s) ? huntingHarvest(rows,rule,check,dc,die,e.items,bonuses) :
+    bulk ? bulkGather(rows,rule,check,dc,die,e.items,id,specialHide,undefined,bonuses) :
       individualGather(rows,rule,check,dc,die,specialHide,id);
   if (treasure && !loot.some((row) => row.item_id === treasure)) {
     // A separate table row for the treasure can limit its availability.
@@ -400,7 +446,8 @@ function gather(s, p, die = dice) {
     if (available.length) loot.push(takeLoot(weightedLoot(available,die),1,true));
     else if (!dedicated.length) loot.push({item_id:treasure,qty:1,rare:true});
   }
-  for (const row of loot) deposit(s,row.item_id,"member:"+p.hero,row.qty);
+  for (const row of loot) deposit(s,row.item_id,"member:"+p.hero,row.qty,{},true);
+  consumeProgressionEffects(bonuses);
   Object.assign(t.history.at(-1),{loot,...(!loot.length && rule.fail_text ? {result:rule.fail_text} : {})});
 }
 register("gather", "hero", (s, p) => gather(s, p));
@@ -430,7 +477,7 @@ register("recipeKnowledge", "master", (s, p) => {
 });
 register("learnBlueprint", "hero", (s, p) => {
   const stack = byId(s.company.inventory, p.stack);
-  requireThat(stack.owner === "member:" + p.hero && stack.qty > 0 && !stack.hidden, "Чертёж должен быть в личных сумках");
+  requireThat(stack.owner === "member:" + p.hero && stack.qty > 0 && !stack.hidden && inventoryAvailable(stack), "Чертёж должен быть в личных сумках");
   const item = byId(economy(s).items, stack.item_id);
   requireThat(item.blueprint_recipe_id && !item.archived && !item.hidden, "Чертёж недоступен");
   const recipe = byId(s.engine.recipes, item.blueprint_recipe_id);
@@ -446,7 +493,8 @@ function canCraft(s, hero, r) {
   if (
     !(r.equipment || []).every((id) =>
       s.company.inventory.some(
-        (x) => x.owner === "member:" + hero && x.item_id === id && x.qty > 0,
+        (x) => x.owner === "member:" + hero && x.item_id === id && x.qty > 0 && !x.pending &&
+          (!x.installed || x.installed.kind === "gear"),
       ),
     )
   )
@@ -454,7 +502,7 @@ function canCraft(s, hero, r) {
   return (
     recipeRank(s, h, r.profession_id) >= (r.rank || 2) &&
     eligibleProfession(s, h, r.profession_id) &&
-    recipeKnown(s, h, r) &&
+    (recipeKnown(s, h, r) || recipeAccessEffect(s,hero,r)) &&
     (r.tools || []).every((t) => h.tools.includes(t)) &&
     facilities(s, r)
   );
@@ -465,14 +513,15 @@ function projectQuote(s, p) {
     r = byId(e.recipes, p.recipe),
     owner = "member:" + p.hero;
   integer(p.qty, 1, 1000);
+  const bonuses = activeProgressionEffects(s,{hero:p.hero,activity:"craft",profession:r.profession_id},["craft_time","craft_gold"]);
   const effect = campEffect(s, r),
     cost = Math.ceil(
-      ((r.gold || 0) * p.qty * (100 - (effect.discount || 0))) / 100,
+      ((r.gold || 0) * p.qty * (100 - (effect.discount || 0)) * (100 - effectPercent(bonuses,"craft_gold"))) / 10000,
     ),
     work = Math.max(
       1,
       Math.ceil(
-        (integer(r.hours * p.qty, 1) * (100 - (effect.speed || 0))) / 100,
+        (integer(r.hours * p.qty, 1) * (100 - (effect.speed || 0)) * (100 - effectPercent(bonuses,"craft_time"))) / 10000,
       ),
     );
   const credit = p.credit || 0;
@@ -501,13 +550,18 @@ function projectQuote(s, p) {
     item,
     qty,
     have: s.company.inventory
-      .filter((x) => x.owner === owner && x.item_id === item && !x.properties)
+      .filter((x) => x.owner === owner && x.item_id === item && inventoryAvailable(x) && !x.properties)
       .reduce((sum, x) => sum + x.qty, 0),
   }));
-  return { r, cost: cost - credit, work, reserve, materials, wallet: h.wallet };
+  return { r, cost: cost - credit, work, reserve, materials, wallet: h.wallet, bonuses };
+}
+function qualifiedProjectWorker(s,hero,project) {
+  const h = profile(s,hero);
+  return eligibleProfession(s,h,project.recipe.profession_id) ||
+    !!(project.legacyWorkerProfession && eligibleProfession(s,h,project.legacyWorkerProfession));
 }
 function startProject(s, p) {
-  const { r, cost, work, reserve, materials, wallet } = projectQuote(s, p);
+  const { r, cost, work, reserve, materials, wallet, bonuses } = projectQuote(s, p);
   requireThat(
     canCraft(s, p.hero, r),
     "Проверьте рецепт, ранг, владения и инфраструктуру",
@@ -522,12 +576,14 @@ function startProject(s, p) {
   );
   for (const line of reserve) take(s, line.item, "member:" + p.hero, line.qty);
   profile(s, p.hero).wallet -= cost;
+  consumeProgressionEffects(bonuses);
   const project = {
     id: crypto.randomUUID(),
     hero: p.hero,
     name: r.name,
     recipe: structuredClone(r),
     cost,
+    effectSources:effectLabels(bonuses),
     reserve,
     left: work,
     work,
@@ -552,7 +608,7 @@ register("work", "hero", (s, p) => {
   requireThat(
     j.status === "active" &&
       facilities(s, j.recipe) &&
-      eligibleProfession(s, profile(s, p.hero), j.recipe.profession_id),
+      qualifiedProjectWorker(s,p.hero,j),
     "Работа недоступна",
   );
   integer(p.hours, 1, j.left);
@@ -567,7 +623,7 @@ register("cancelProject", "hero", (s, p) => {
   const rate = s.engine.refund ?? 1;
   for (const l of j.reserve) {
     const qty = Math.floor(l.qty * rate);
-    if (qty) deposit(s, l.item, "member:" + j.hero, qty);
+    if (qty) deposit(s, l.item, "member:" + j.hero, qty,{},true);
   }
   profile(s, j.hero).wallet += Math.floor(j.cost * rate);
   j.status = "cancelled";
@@ -582,7 +638,7 @@ register("demo", "master", (s) => {
         : k === "achievements"
           ? ((s.portal ??= {}).achievements ??= [])
           : e[k];
-    for (const row of rows) {
+    for (const row of normalizeProgressionRows(s,k,rows)) {
       requireThat(
         !target.some((x) => x.id === row.id),
         "Конфликт ID " + row.id,

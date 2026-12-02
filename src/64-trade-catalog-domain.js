@@ -81,7 +81,7 @@ function validateTradeRow(k, row) {
       requireThat(row.rules && typeof row.rules === "object" && !Array.isArray(row.rules) && Object.keys(row.rules).length,
         "Нужны исходные книжные характеристики");
       requireThat(!row.trade_product && !row.base_item_id && !row.craft_properties?.length &&
-        !row.craft_slots && !row.magic_slots && !row.properties?.enchantment, "Книжному предмету нельзя добавить авторскую модификацию");
+        !row.craft_slots && !row.magic_slots && !row.properties?.enchantment && !row.effects?.length && !row.collective_use, "Книжному предмету нельзя добавить авторскую модификацию");
     }
     if (row.trade_product)
       requireThat(row.category === TRADE_CATEGORY && row.value_gp > 0 && row.stackable !== false && !row.hidden &&
@@ -111,7 +111,7 @@ function validateTradeRow(k, row) {
 
 function tradeStock(s, item, owner) {
   return s.company.inventory.filter((stack) =>
-    stack.item_id === item && (stack.owner || "") === owner && !stack.hidden && !stack.properties);
+    stack.item_id === item && (stack.owner || "") === owner && inventoryAvailable(stack) && !stack.hidden && !stack.properties);
 }
 function useTradeStock(s, item, owner, amount) {
   const rows = tradeStock(s, item, owner);

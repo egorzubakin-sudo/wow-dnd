@@ -290,7 +290,7 @@ render = function () {
 };
 const catalogBackupKey = "pre-catalog-change";
 function needsCatalogBackup(name, payload) {
-  return name === "catalogRemove" || name === "import" && payload.mode === "replace";
+  return name === "progressionMigrate" || name === "catalogRemove" || name === "import" && payload.mode === "replace";
 }
 async function downloadCatalogBackup() {
   if (actor?.role !== "master" || previewReadOnly) return;

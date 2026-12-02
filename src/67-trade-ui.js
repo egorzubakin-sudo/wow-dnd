@@ -7,6 +7,7 @@ function openTradeRecipe(id, companion = null) {
   if (!r) return;
   craftProfession = r.profession_id;
   craftRecipe = id;
+  selectRecipeBookEntry(r);
   craftQuery = craftQuality = craftFilter = "";
   openCraftTab("recipes", "", companion && { ...companion, recipe: id, hero: chosen() });
 }
@@ -18,7 +19,7 @@ function tradeView(root, hero) {
     const item = S.engine.items.find((x) => x.id === row.item_id), factionRecord = faction(row.faction_id);
     if (!item || (player && item.hidden)) return "";
     let prices, reason;
-    try { prices = tradePrices(S, row); } catch (error) { reason = error.message; }
+    try { prices = tradePrices(S, row, hero); } catch (error) { reason = error.message; }
     const have = hero ? tradeStock(S, item.id, "member:" + hero).reduce((sum, x) => sum + x.qty, 0) : 0;
     const controls = prices && canAct
       ? availableTradeButton("Купить", "buy", item.id, row.stock && wallet >= prices.buy) +
@@ -30,7 +31,8 @@ function tradeView(root, hero) {
       '<div class="trade-stats"><span>В продаже <b>' + esc(row.stock) + '</b></span><span>Спрос <b>' + esc(row.demand) +
       '</b></span><span>В сумках <b>' + esc(have) + '</b></span><span>Бюджет скупки <b>' + esc(goldText(row.budget)) + '</b></span></div>' +
       (prices ? '<p class="muted">' + esc("Цена покупки " + goldText(prices.buy) + " · скупка " + goldText(prices.sell) +
-        (prices.bonus ? " · поправка за репутацию " + Math.round(prices.bonus * 100) + "%" : "")) + '</p>' :
+        (prices.bonus ? " · поправка за репутацию " + Math.round(prices.bonus * 100) + "%" : "") +
+        (prices.effects.length ? " · " + effectLabels(prices.effects).join(" · ") : "")) + '</p>' :
         '<p class="muted">' + esc(reason) + '</p>') +
       '<div class="actions">' + controls + '</div></article>';
   }).join("");
@@ -61,7 +63,7 @@ function availableTradeButton(label, side, id, available) {
 function tradeDealForm(id, side, companion = null, terms = "") {
   const hero = chosen(), row = localMarket(S, actor).find((x) => x.item_id === id);
   if (!row || !hero || !owned(actor, hero)) return;
-  const item = byId(S.engine.items, id), unit = tradePrices(S, row)[side];
+  const item = byId(S.engine.items, id), unit = tradePrices(S, row, hero)[side];
   const buy = side === "buy", have = tradeStock(S, id, "member:" + hero).reduce((sum, x) => sum + x.qty, 0);
   const fee = companion ? companionActionState(S, actor, hero, companion).action?.gold || 0 : 0;
   const balance = buy ? profile(S, hero).wallet - fee : row.budget;
@@ -82,7 +84,7 @@ function companionTradeOffer(id, ref, line) {
   const row = localMarket(S, actor).find((entry) => entry.item_id === id);
   if (!row) return toast("Товар пока недоступен на местном рынке");
   let prices;
-  try { prices = tradePrices(S, row); } catch (error) { return toast(error.message); }
+  try { prices = tradePrices(S, row, chosen()); } catch (error) { return toast(error.message); }
   openModal("Торговая услуга", line + '<p>Покупка · ' + esc(goldText(prices.buy)) +
     ' · скупка · ' + esc(goldText(prices.sell)) + '</p><div class="actions" id="npcTradeChoices"></div>');
   $("npcTradeChoices").append(button("Купить", () => tradeDealForm(id, "buy", ref, line)),
@@ -99,6 +101,12 @@ function donateTradeGold() {
 function facilityUpgradeForm(service) {
   if (player) return;
   const tier = campTier(S, service) + 1;
+  if (progressionEnabled(S)) {
+    const prices = facilityPrices(S,service);
+    return companyStartDialog(chosen(),{name:service+" · ступень "+tier,facility:service,tier,
+      gold:prices["tier"+tier+"_gp"],hours:prices["tier"+tier+"_hours"] || [0,0,32,64][tier],
+      materials:prices["tier"+tier+"_materials"]});
+  }
   commandForm(service + " · ступень " + tier,
     '<p>Казна · ' + esc(goldText(S.company.gold)) + '</p>' +
     input("Стоимость, зм", "upgradeCost", "number", facilityPrices(S, service)["tier" + tier + "_gp"], 'required min="0" step="0.01"'),

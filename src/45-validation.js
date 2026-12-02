@@ -78,6 +78,8 @@ function validateBackup(raw) {
     "campUpgrades",
     "localServices",
     "contentPackages",
+    "companyProjects",
+    "companyEffects",
     "companionRequests",
   ])
     unique(e[k], k);
@@ -112,11 +114,27 @@ function validateBackup(raw) {
     integer(t.hours, 1, 24);
     integer(t.days, 1, 3650);
     requireThat(t.regionMode == null || ["auto","manual"].includes(t.regionMode), "Неизвестный режим определения региона");
-    for (const v of Object.values(t.spent))
+    for (const hours of Object.values(t.extraHours || {})) integer(hours,0,10000);
+    for (const [hero,v] of Object.entries(t.spent))
       requireThat(
-        Number.isFinite(v) && v >= 0 && v <= t.hours * t.days,
+        Number.isFinite(v) && v >= 0 && v <= stayBudget(t,hero),
         "Превышен бюджет стоянки",
       );
+  }
+  if (e.progression) requireThat(progressionEnabled(raw),"Неизвестная версия развития компании");
+  validateInventoryProgression(raw);
+  validateCompanyProjects(raw);
+  for (const item of e.items || []) {
+    validateInventoryItem(item);
+    validateEffects(item.effects);
+    validateCollectiveUse(item.collective_use);
+  }
+  for (const prop of e.craftProperties || []) validateEffects(prop.mechanics);
+  for (const upgrade of e.campUpgrades || []) validateCompanyUpgrade(upgrade);
+  for (const row of e.companyEffects || []) {
+    validateCollectiveUse({until:row.until,uses:row.ended && row.uses === 0 ? 1 : row.uses});
+    if (!row.ended) byId(e.items,row.item_id);
+    validateEffects(row.effects);
   }
   validateTradeCatalog(raw);
   for (const [service, tier] of Object.entries(e.facilityTiers || {})) {

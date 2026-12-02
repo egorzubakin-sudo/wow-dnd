@@ -1,7 +1,7 @@
 // Reuse mounted controls and rows for confirmed updates on the three busiest screens.
 let atlasScreenUpdate;
 const atlasInventoryCommands = new Set(["gather","craft","project","work","staffWork","cancelProject",
-  "gold","tradeDonation","tradeDeal","transfer","withdraw","merge","grantCatalogItem","learnBlueprint","rest"]);
+  "inventoryInstall","inventoryBatch","claimInventory","gold","tradeDonation","tradeDeal","transfer","withdraw","merge","grantCatalogItem","learnBlueprint","rest"]);
 const atlasCatalogCommands = new Set(["catalogEdit","catalogRemove","import","contentImport","tradeRecipeEdit","matchMissingIcons"]);
 function registerScreenUpdate(host, commands, update) {
   atlasScreenUpdate = {host,tab,commands,update};

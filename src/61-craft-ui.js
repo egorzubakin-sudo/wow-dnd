@@ -31,6 +31,7 @@ function openRecipeEntry(id) {
   if (!recipe) return;
   craftProfession = recipe.profession_id;
   craftRecipe = id;
+  selectRecipeBookEntry(recipe);
   craftFilter = craftQuery = craftQuality = "";
   openCraftTab("recipes");
 }
@@ -69,7 +70,7 @@ function knownRecipe(p, r) {
 function recipeAvailability(hero, p, r, quote) {
   const reasons = [];
   const profession = S.engine.professions.find((v) => v.id === r.profession_id);
-  if (!knownRecipe(p, r)) reasons.push("Рецепт не изучен");
+  if (!knownRecipe(p,r) && !recipeAccessEffect(S,hero,r)) reasons.push("Рецепт не изучен");
   if (!profession) reasons.push("Профессия отсутствует в справочнике");
   else if (!learnedProfession(p, profession.id))
     reasons.push("Профессия не изучена");
@@ -88,7 +89,8 @@ function recipeAvailability(hero, p, r, quote) {
     r.equipment?.some(
       (id) =>
         !S.company.inventory.some(
-          (x) => x.owner === "member:" + hero && x.item_id === id && x.qty > 0,
+          (x) => x.owner === "member:" + hero && x.item_id === id && x.qty > 0 && !x.pending &&
+            (!x.installed || x.installed.kind === "gear"),
         ),
     )
   )
@@ -242,7 +244,7 @@ function renderProfessionCards(root, hero) {
       ),
     );
   for (const profession of S.engine.professions) {
-    if ((profession.kind || "production") !== professionGroup) continue;
+    if (profession.archived || (profession.kind || "production") !== professionGroup) continue;
     const eligible = p && eligibleProfession(S, p, profession.id);
     const rank = eligible ? professionRank(p, profession.id) : 0;
     const known = S.engine.recipes.filter(
@@ -299,13 +301,25 @@ function renderProfessionCards(root, hero) {
         button("Рецепты", () => openCraftTab("recipes", profession.id)),
       );
     const training = eligible && S.engine.requireTrainer && bv(p) > rank ? trainingOffer(S, profession.id, bv(p)) : null;
-    if (training) controls.append(button("Обучиться", () => trainingDialog(hero, profession.id)));
+    if (training) controls.append(button(progressionEnabled(S) ? "Повысить ранг" : "Обучиться", () => trainingDialog(hero, profession.id)));
+    if (progressionEnabled(S) && p && owned(actor,hero) && !learnedProfession(p,profession.id)) {
+      if (trainingOffer(S,profession.id,2)) controls.append(button("Изучить профессию",() => trainingDialog(hero,profession.id,null,"",true)));
+      if (!player) controls.append(button("Выдать профессию",() => commandForm("Выдать профессию",
+        "<p>"+esc(profession.name)+"</p>","grantProfession",() => ({hero,profession:profession.id}))));
+    }
     card.append(controls);
     grid.append(card);
   }
   if (!grid.children.length)
     grid.textContent = "В этой группе пока нет профессий.";
 }
+let recipeKnowledgeGroup = "known";
+function selectRecipeBookEntry(recipe) {
+  const hero = chosen();
+  if (progressionEnabled(S)) recipeKnowledgeGroup = hero &&
+    (knownRecipe(profile(S,hero),recipe) || recipeAccessEffect(S,hero,recipe)) ? "known" : "unlearned";
+}
+function selectRecipeKnowledgeGroup(group) { recipeKnowledgeGroup = group; renderCraft(); }
 function renderRecipeList(root, hero) {
   root.className = "";
   if (!S.engine.recipes.length) {
@@ -318,8 +332,19 @@ function renderRecipeList(root, hero) {
     return;
   }
   let p = hero ? profile(S, hero) : null;
+  const progression = progressionEnabled(S);
+  const groups = progression ? '<div class="kit-tabs">' + [["known","Известные"],["unlearned","Неизученные"],["blueprints","Чертежи в сумках"]]
+    .map(([id,label]) => '<button class="kit-tab" aria-pressed="' + (recipeKnowledgeGroup === id) +
+      '" onclick="selectRecipeKnowledgeGroup('+jsid(id)+')">'+esc(label)+'</button>').join("") + "</div>" : "";
+  const blueprintInventory = () => hero ? S.company.inventory.filter((row) => row.owner === "member:"+hero &&
+    inventoryAvailable(row) && !row.hidden && inventoryDefinition(S,row).blueprint_recipe_id) : [];
+  if (progression && recipeKnowledgeGroup === "blueprints") {
+    const rows = blueprintInventory();
+    root.innerHTML = groups + (rows.length ? slotGrid(rows) : emptyScene("В личных сумках пока нет чертежей."));
+    return;
+  }
   root.innerHTML =
-    '<div class="kit-recipe-layout"><div class="kit-recipe-sidebar"><div class="eyebrow">Рецепты профессии</div>' +
+    groups + '<div class="kit-recipe-layout"><div class="kit-recipe-sidebar"><div class="eyebrow">Рецепты профессии</div>' +
     input(
       "Поиск рецептов",
       "recipeQuery",
@@ -331,7 +356,7 @@ function renderRecipeList(root, hero) {
     pick(
       "Профессия",
       "recipeProfession",
-      [["", "Все"], ...pairs(S.engine.professions)],
+      [["", "Все"], ...pairs(S.engine.professions.filter((row) => !row.archived))],
       craftProfession,
     ) +
     pick(
@@ -392,6 +417,8 @@ function renderRecipeList(root, hero) {
     const rows = S.engine.recipes
       .filter((r) => !r.archived && (!player || !r.hidden) && (!craftProfession || r.profession_id === craftProfession) &&
         (craftFilter !== "known" || p && learnedProfession(p,r.profession_id) && knownRecipe(p,r)))
+      .filter((r) => !progression || (recipeKnowledgeGroup === "known") ===
+        !!(p && (knownRecipe(p,r) || recipeAccessEffect(S,hero,r))))
       .map((r) => ({r,item:items.get(r.item_id)}))
       .filter(({r,item}) => {
         if (player && (item?.hidden || item?.archived) || craftQuality && item?.quality !== craftQuality ||
@@ -532,6 +559,7 @@ function renderRecipeDetail(root, hero, r, item) {
     (sponsorship?.action ? '<p class="muted">' + esc(sponsorship.npc.title + " · " +
       (companionTerms(sponsorship.action) || "Ремесленная услуга")) + "</p>" : "") +
     equipmentDetails(item, item) +
+    (progressionEnabled(S) && hero ? recipeLearningOptions(hero,r) : "") +
     '<div id="craftCosts"></div><div class="kit-recipe-actions"><div id="craftInputs"></div><div id="craftSubmit"></div></div>' +
     '<div id="craftNotice" class="kit-notice" role="status"></div>';
   if (!hero) {
@@ -643,6 +671,7 @@ function renderRecipeDetail(root, hero, r, item) {
             esc(quote.cost + " зм") +
             "</b></div>"
           : "");
+      if (quote.bonuses.length) box.insertAdjacentHTML("beforeend","<small>"+esc(effectLabels(quote.bonuses).join(" · "))+"</small>");
       $("craftNotice").textContent = reasons.length
         ? reasons.join(" · ")
         : needsProject
@@ -726,7 +755,7 @@ function renderProjects(root, hero) {
       hero &&
       facilities(S, j.recipe) &&
       remaining(S, hero) >= 1 &&
-      eligibleProfession(S, profile(S, hero), j.recipe.profession_id);
+      qualifiedProjectWorker(S,hero,j);
     const key =
       j.status === "active" ? (canContinue ? "active" : "paused") : "done";
     groups[key].push(j);
@@ -796,7 +825,7 @@ function renderProjects(root, hero) {
         if (
           max > 0 &&
           facilities(S, j.recipe) &&
-          eligibleProfession(S, profile(S, hero), j.recipe.profession_id)
+          qualifiedProjectWorker(S,hero,j)
         )
           row.append(
             button("Продолжить", () =>
@@ -889,12 +918,13 @@ function heroStats() {
   if (owned(actor, id))
     $("statActions").append(button("Настроить героя", () => editMember(id)));
 }
-function trainingDialog(hero, profession, companion = null, terms = "") {
-  const offer = trainingOffer(S, profession, bv(profile(S, hero)), !!companion);
+function trainingDialog(hero, profession, companion = null, terms = "", first = false) {
+  first ||= progressionEnabled(S) && !learnedProfession(profile(S,hero),profession);
+  const offer = trainingOffer(S, profession, first ? 2 : bv(profile(S, hero)), !!companion,first);
   if (!offer) return toast("Нужна стоянка с наставником");
   commandForm("Обучение",
     terms + "<p>" + esc(timeLabel(offer.hours) + " · " + goldText(offer.fee)) + "</p>",
-    "train", () => ({ hero, profession, companion }));
+    first ? "studyProfession" : "train", () => ({ hero, profession, companion }));
 }
 function renderWorkshop() {
   renderWorkshopWorkspace();

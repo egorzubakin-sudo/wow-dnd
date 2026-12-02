@@ -23,6 +23,7 @@ function rollCard(r, expanded = false) {
     raw.map((value,i) => rollDie(value,sides,chosen < 0 || i === chosen)).join("")+
     (Number.isFinite(r.mod) ? '<span>'+esc(signed(r.mod))+'</span>' : '')+
     '<strong>'+esc(r.total == null ? "" : "= "+r.total)+'</strong></div>'+
+    (expanded && r.effectSources?.length ? "<small>"+esc(r.effectSources.join(" · "))+"</small>" : "") +
     (expanded && details.length ? '<small>'+esc(details.join(" · "))+'</small>' : "")+
     '<p class="'+(r.success === false ? "game-bad" : r.success ? "game-good" : "")+'">'+
     esc([outcome,(sides === 20 && [1,20].includes(r.natural)) ? "Натуральная "+r.natural : "",showDC ? "Сл "+r.dc : ""]

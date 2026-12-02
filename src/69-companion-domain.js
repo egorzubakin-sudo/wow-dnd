@@ -127,7 +127,7 @@ function chargeCompanionAction(s, hero, action) {
 function applyCompanionContext(s, actor, name, payload) {
   const { reason, action, mechanic } = companionActionState(s, actor, payload.hero, payload.companion);
   requireThat(!reason, reason);
-  requireThat(mechanic?.[0] === name && payload[mechanic[1]] === action.target,
+  requireThat((mechanic?.[0] === name || mechanic?.[0] === "train" && name === "studyProfession") && payload[mechanic[1]] === action.target,
     "Действие спутника не соответствует операции");
   chargeCompanionAction(s, payload.hero, action);
 }

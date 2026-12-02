@@ -333,13 +333,14 @@ function storageGroups(rows) {
     )
     .join("");
 }
+let bankFunctionalGroup = "", bankInventorySort = "";
 renderBank = function () {
   const hero = chosen(), personalOwner = hero ? "member:" + hero : null;
   const catalogHero = personalOwner && bankOwner === personalOwner ? hero : "";
   const visible = S.company.inventory.filter((x) => canSeeStack(x) && (!player || !x.owner));
   const rows = visible.filter(
     (x) =>
-      (!bankFilter || x.category === bankFilter) &&
+      inventoryAvailable(x) && (!bankFunctionalGroup || inventoryGroup(inventoryDefinition(S,x)) === bankFunctionalGroup) && (!bankFilter || x.category === bankFilter) &&
       (bankOwner === "all" || (x.owner || "") === bankOwner) &&
       (!storageQuality || x.quality === storageQuality) &&
       (!bankQuery ||
@@ -349,6 +350,7 @@ renderBank = function () {
             .includes(bankQuery.toLowerCase()),
         )),
   );
+  if (bankInventorySort) rows.sort((a,b) => bankInventorySort === "qty" ? b.qty-a.qty : a.name.localeCompare(b.name,"ru"));
   const categories = [
     ...new Set([...ITEM_TYPES, ...(S.engine?.categories || [])]),
   ];
@@ -390,6 +392,8 @@ renderBank = function () {
       [["", "Все категории"], ...categories.map((c) => [c, c])],
       bankFilter,
     ) +
+    (progressionEnabled(S) ? pick("Группа","bankFunctionalGroup",[["","Все группы"],...Object.entries(inventoryGroups)],bankFunctionalGroup) +
+      pick("Сортировка","bankInventorySort",[["","Порядок хранилища"],["name","По названию"],["qty","По количеству"]],bankInventorySort) : "") +
     (!player ? pick(
       "Владелец",
       "bankOwnerPicker",
@@ -416,7 +420,10 @@ renderBank = function () {
         "</div>"
       : "") +
     "</div>" +
-    storageGroups(rows) +
+    (progressionEnabled(S) ? inventoryCapacitySummary(bankOwner === "all" ? "" : bankOwner) : "") +
+    (progressionEnabled(S) && bankOwner === "" && hero && owned(actor,hero) && sharedAccess(S,actor,hero) ?
+      visualAction("Забрать выбранные ресурсы","inventoryBatchDialog("+jsid(hero)+",true)") : "") + storageGroups(rows) +
+    (progressionEnabled(S) && bankOwner !== "all" ? inventoryAttachments(bankOwner) : "") +
     '</div><aside class="kit-panel kit-bank-aside"><div class="eyebrow">Имущество</div><h3>Снаряжение и ресурсы</h3>' +
     '<p class="muted">Добытые материалы появляются в личных сумках. Оттуда их можно передать в общий банк или использовать в ремесле.</p>' +
     kitLink("Книга рецептов", "openCraftTab('recipes')", "craft", "primary") + '</aside></div></div>';
@@ -441,6 +448,8 @@ renderBank = function () {
     bankOwner = val("bankOwnerPicker");
     render();
   };
+  if ($("bankFunctionalGroup")) $("bankFunctionalGroup").onchange = () => { bankFunctionalGroup = val("bankFunctionalGroup"); render(); };
+  if ($("bankInventorySort")) $("bankInventorySort").onchange = () => { bankInventorySort = val("bankInventorySort"); render(); };
   $("bankQuality").onchange = () => {
     storageQuality = val("bankQuality");
     render();
@@ -472,7 +481,7 @@ openItem = function (id) {
           .join("")
       : "";
   const args = jsid(id);
-  const admin = !player
+  const admin = !player && inventoryAvailable(x)
     ? visualMenu(
         "Действия с предметом",
         (catalog ? visualAction("Открыть в каталоге", "openCatalogItem(" + jsid(catalog.id) + "," +
@@ -511,8 +520,14 @@ openItem = function (id) {
         : "") +
       (details ? "<ul>" + details + "</ul>" : "") +
       equipmentDetails(x, catalog) +
+      (progressionEnabled(S) && catalog?.effects?.length ? "<h3>Ситуативные свойства</h3><ul>" +
+        catalog.effects.filter((effect) => !player || !effect.hidden).map((effect) => "<li>"+esc(effect.description)+"</li>").join("") + "</ul>" : "") +
+      (progressionEnabled(S) ? "<p>"+esc(x.pending ? "Ожидает получения" : x.installed ? "Используется" : "")+"</p>" : "") +
       '<div class="actions">' +
-      uxFavButton("item", id) +
+      uxFavButton("item", id) + (progressionEnabled(S) ? inventoryItemActions(x) : "") +
+      (progressionEnabled(S) && !x.owner && inventoryAvailable(x) && catalog?.collective_use && sharedEquipmentManager(actor) ?
+        visualAction("Использовать для компании","useCompanyItemDialog("+args+")") : "") +
+      (inventoryAvailable(x) ? (
       (catalog?.blueprint_recipe_id && x.qty > 0 && !x.hidden && x.owner?.startsWith("member:") &&
         owned(actor,x.owner.slice(7)) ? visualAction("Изучить чертёж","learnBlueprintDialog(" + args + ")","primary") : "") +
       (x.qty > 0 &&
@@ -527,7 +542,7 @@ openItem = function (id) {
       (x.qty > 0 && x.owner?.startsWith("member:") && owned(actor, x.owner.slice(7))
         ? visualMenu("Действия с экипировкой", visualAction("Работа со снаряжением", "gearActions(" + args + ")")) : "") +
       (!x.owner && chosen() && owned(actor, chosen()) && sharedAccess(S, actor, chosen())
-        ? visualAction("Получить из банка", "bankWithdrawal(" + args + ")") : "") +
+        ? visualAction("Получить из банка", "bankWithdrawal(" + args + ")") : "")) : "") +
       "</div></article>",
   );
 };

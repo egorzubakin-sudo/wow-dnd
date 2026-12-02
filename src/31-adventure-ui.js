@@ -148,7 +148,8 @@ function localBoard(questId = null, companion = null, terms = "") {
     el.innerHTML = "<h3>" + esc(q.title) + "</h3><p>" + esc(q.desc || "") +
       "</p><small>" + esc([npc?.title,errandCostLabel(cost),...cost.reasons].filter(Boolean).join(" · ")) + "</small>";
     for (const o of e.solutions.filter((row) => row.quest_id === q.id && !row.hidden && !row.archived)) {
-      if (o.conditionsUnavailable || !meetsConditions(S,hero,o.conditions)) continue;
+      if (o.conditionsUnavailable || !meetsConditions(S,hero,o.conditions) || o.requires_unlock &&
+        !hasProgressionUnlock(S,{hero,activity:"quest",faction:q.faction,event:o.event_tag},"unlock_option",o.id)) continue;
       const price = errandCost(S,q,hero,o);
       const control = button(o.name, () => localErrandDialog(q,o,hero,companion,price,terms));
       control.disabled = price.reasons.length > 0;

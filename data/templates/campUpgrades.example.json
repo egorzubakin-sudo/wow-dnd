@@ -3,7 +3,27 @@
     {
       "id": "upgrade.armory",
       "service": "Оружейная",
-      "speed": 10,
+      "hours": 32,
+      "gold": 300,
+      "materials": [
+        {
+          "item_id": "bar",
+          "quantity": 2
+        }
+      ],
+      "requires": [
+        "Арсенал"
+      ],
+      "effects": [
+        {
+          "kind": "craft_time",
+          "value": 25,
+          "conditions": {
+            "profession": "smithing"
+          },
+          "description": "Ускоряет работу кузнеца"
+        }
+      ],
       "source": {
         "origin": "demo"
       }

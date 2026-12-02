@@ -1,0 +1,805 @@
+{
+  "format": "atlas-content",
+  "schemaVersion": 1,
+  "id": "demo.company-progression",
+  "version": "1.0.0",
+  "author": "Атлас",
+  "name": "Пихтовая ложбина",
+  "description": "Учебный цикл экономики, обоза и строительства. Домашние демонстрационные параметры.",
+  "sources": [
+    {
+      "origin": "demo"
+    }
+  ],
+  "dependencies": [],
+  "tables": {
+    "regions": [
+      {
+        "id": "demo-prog-hollow",
+        "name": "Учебная Пихтовая ложбина",
+        "biome": "Лес",
+        "dc": 10,
+        "tier": 1,
+        "climate_tags": [
+          "cold"
+        ],
+        "source": {
+          "origin": "demo"
+        }
+      }
+    ],
+    "nodes": [
+      {
+        "id": "demo-prog-camp",
+        "name": "Лагерь в Пихтовой ложбине",
+        "x": 0.18,
+        "y": 0.72,
+        "type": "city",
+        "visibility": "known",
+        "regionId": "demo-prog-hollow",
+        "source": {
+          "origin": "demo"
+        }
+      }
+    ],
+    "items": [
+      {
+        "id": "demo-prog-wood",
+        "name": "Строевая древесина",
+        "category": "Материалы",
+        "quality": "common",
+        "value_gp": 1,
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-fiber",
+        "name": "Льняное волокно",
+        "category": "Материалы",
+        "quality": "common",
+        "value_gp": 1,
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-resin",
+        "name": "Смола",
+        "category": "Материалы",
+        "quality": "common",
+        "value_gp": 1,
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-ore",
+        "name": "Руда",
+        "category": "Материалы",
+        "quality": "common",
+        "value_gp": 1,
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-meat",
+        "name": "Дичь",
+        "category": "Материалы",
+        "quality": "common",
+        "value_gp": 1,
+        "harvest_kind": "meat",
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-hide",
+        "name": "Сырая шкура",
+        "category": "Материалы",
+        "quality": "common",
+        "value_gp": 1,
+        "harvest_kind": "hide",
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-plank",
+        "name": "Доска",
+        "category": "Материалы",
+        "quality": "common",
+        "value_gp": 1,
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-thread",
+        "name": "Нить",
+        "category": "Материалы",
+        "quality": "common",
+        "value_gp": 1,
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-spikes",
+        "name": "Крепёж",
+        "category": "Материалы",
+        "quality": "common",
+        "value_gp": 1,
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-satchel",
+        "name": "Холщовая сумка",
+        "category": "Снаряжение",
+        "quality": "common",
+        "value_gp": 2,
+        "install_kind": "bag",
+        "capacity": 6,
+        "stackable": false,
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-leather-bag",
+        "name": "Кожаная сумка",
+        "category": "Снаряжение",
+        "quality": "common",
+        "value_gp": 2,
+        "install_kind": "bag",
+        "capacity": 8,
+        "stackable": false,
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-crate",
+        "name": "Деревянный ящик",
+        "category": "Снаряжение",
+        "quality": "common",
+        "value_gp": 2,
+        "install_kind": "wagon",
+        "capacity": 8,
+        "stackable": false,
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-chest",
+        "name": "Укреплённый сундук",
+        "category": "Снаряжение",
+        "quality": "common",
+        "value_gp": 2,
+        "install_kind": "wagon",
+        "capacity": 16,
+        "stackable": false,
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-meal",
+        "name": "Ужин у костра",
+        "category": "Припасы",
+        "quality": "common",
+        "value_gp": 2,
+        "collective_use": {
+          "until": "stay"
+        },
+        "effects": [
+          {
+            "kind": "check",
+            "description": "+1 к проверкам Выживания до конца стоянки",
+            "value": 1,
+            "conditions": {
+              "skill": "Выживание"
+            }
+          }
+        ],
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-stew",
+        "name": "Согревающее рагу",
+        "category": "Припасы",
+        "quality": "common",
+        "value_gp": 2,
+        "collective_use": {
+          "until": "adventure"
+        },
+        "effects": [
+          {
+            "kind": "manual",
+            "description": "За игровым столом даёт преимущество при сопротивлении экстремальному холоду"
+          }
+        ],
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-winter-coat",
+        "name": "Меховой плащ",
+        "category": "Снаряжение",
+        "quality": "common",
+        "value_gp": 2,
+        "equip_slot": "body",
+        "stackable": false,
+        "effects": [
+          {
+            "kind": "check",
+            "description": "+2 к Выживанию в холоде",
+            "value": 2,
+            "conditions": {
+              "climate": "cold",
+              "skill": "Выживание"
+            }
+          },
+          {
+            "kind": "disadvantage",
+            "description": "Помеха при Выживании в жаре",
+            "conditions": {
+              "climate": "hot",
+              "skill": "Выживание"
+            }
+          }
+        ],
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-knife",
+        "name": "Нож для обработки дерева",
+        "category": "Снаряжение",
+        "quality": "common",
+        "value_gp": 2,
+        "equip_slot": "tool",
+        "stackable": false,
+        "effects": [
+          {
+            "kind": "loot",
+            "description": "Один дополнительный ресурс при собирательстве",
+            "value": 1,
+            "conditions": {
+              "activity": "forage"
+            }
+          }
+        ],
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-crest",
+        "name": "Знамя экспедиции",
+        "category": "Снаряжение",
+        "quality": "common",
+        "value_gp": 2,
+        "trophy": true,
+        "stackable": false,
+        "effects": [
+          {
+            "kind": "manual",
+            "description": "Памятный знак основания артели"
+          }
+        ],
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-smith-plan",
+        "name": "Чертёж кузнечного крепежа",
+        "category": "Снаряжение",
+        "quality": "common",
+        "value_gp": 2,
+        "inventory_group": "plans",
+        "blueprint_recipe_id": "demo-prog-make-spikes",
+        "source": {
+          "origin": "demo"
+        }
+      }
+    ],
+    "recipes": [
+      {
+        "id": "demo-prog-make-plank",
+        "name": "Доска",
+        "profession_id": "engineering",
+        "item_id": "demo-prog-plank",
+        "quantity": 1,
+        "hours": 1,
+        "rank": 2,
+        "basic": true,
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-make-thread",
+        "name": "Нить",
+        "profession_id": "tailor",
+        "item_id": "demo-prog-thread",
+        "quantity": 1,
+        "hours": 1,
+        "rank": 2,
+        "basic": true,
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-make-spikes",
+        "name": "Крепёж",
+        "profession_id": "smithing",
+        "item_id": "demo-prog-spikes",
+        "quantity": 1,
+        "hours": 1,
+        "rank": 2,
+        "basic": false,
+        "acquisition": "blueprint",
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-make-satchel",
+        "name": "Холщовая сумка",
+        "profession_id": "tailor",
+        "item_id": "demo-prog-satchel",
+        "quantity": 1,
+        "hours": 1,
+        "rank": 2,
+        "basic": true,
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-make-leather-bag",
+        "name": "Кожаная сумка",
+        "profession_id": "tailor",
+        "item_id": "demo-prog-leather-bag",
+        "quantity": 1,
+        "hours": 1,
+        "rank": 2,
+        "basic": true,
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-make-crate",
+        "name": "Деревянный ящик",
+        "profession_id": "engineering",
+        "item_id": "demo-prog-crate",
+        "quantity": 1,
+        "hours": 1,
+        "rank": 2,
+        "basic": true,
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-make-chest",
+        "name": "Укреплённый сундук",
+        "profession_id": "engineering",
+        "item_id": "demo-prog-chest",
+        "quantity": 1,
+        "hours": 1,
+        "rank": 2,
+        "basic": false,
+        "acquisition": "camp",
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-make-meal",
+        "name": "Ужин у костра",
+        "profession_id": "cooking",
+        "item_id": "demo-prog-meal",
+        "quantity": 1,
+        "hours": 1,
+        "rank": 2,
+        "basic": true,
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-make-stew",
+        "name": "Согревающее рагу",
+        "profession_id": "cooking",
+        "item_id": "demo-prog-stew",
+        "quantity": 1,
+        "hours": 1,
+        "rank": 2,
+        "basic": true,
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-make-winter-coat",
+        "name": "Меховой плащ",
+        "profession_id": "tailor",
+        "item_id": "demo-prog-winter-coat",
+        "quantity": 1,
+        "hours": 1,
+        "rank": 2,
+        "basic": true,
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-make-knife",
+        "name": "Нож для обработки дерева",
+        "profession_id": "smithing",
+        "item_id": "demo-prog-knife",
+        "quantity": 1,
+        "hours": 1,
+        "rank": 2,
+        "basic": true,
+        "source": {
+          "origin": "demo"
+        }
+      }
+    ],
+    "ingredients": [
+      {
+        "id": "demo-prog-make-plank:wood",
+        "recipe_id": "demo-prog-make-plank",
+        "item_id": "demo-prog-wood",
+        "quantity": 2,
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-make-thread:fiber",
+        "recipe_id": "demo-prog-make-thread",
+        "item_id": "demo-prog-fiber",
+        "quantity": 2,
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-make-spikes:ore",
+        "recipe_id": "demo-prog-make-spikes",
+        "item_id": "demo-prog-ore",
+        "quantity": 2,
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-make-satchel:thread",
+        "recipe_id": "demo-prog-make-satchel",
+        "item_id": "demo-prog-thread",
+        "quantity": 2,
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-make-leather-bag:hide",
+        "recipe_id": "demo-prog-make-leather-bag",
+        "item_id": "demo-prog-hide",
+        "quantity": 2,
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-make-leather-bag:thread",
+        "recipe_id": "demo-prog-make-leather-bag",
+        "item_id": "demo-prog-thread",
+        "quantity": 1,
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-make-crate:plank",
+        "recipe_id": "demo-prog-make-crate",
+        "item_id": "demo-prog-plank",
+        "quantity": 3,
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-make-crate:spikes",
+        "recipe_id": "demo-prog-make-crate",
+        "item_id": "demo-prog-spikes",
+        "quantity": 1,
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-make-chest:plank",
+        "recipe_id": "demo-prog-make-chest",
+        "item_id": "demo-prog-plank",
+        "quantity": 4,
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-make-chest:spikes",
+        "recipe_id": "demo-prog-make-chest",
+        "item_id": "demo-prog-spikes",
+        "quantity": 2,
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-make-chest:resin",
+        "recipe_id": "demo-prog-make-chest",
+        "item_id": "demo-prog-resin",
+        "quantity": 1,
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-make-meal:meat",
+        "recipe_id": "demo-prog-make-meal",
+        "item_id": "demo-prog-meat",
+        "quantity": 2,
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-make-stew:meat",
+        "recipe_id": "demo-prog-make-stew",
+        "item_id": "demo-prog-meat",
+        "quantity": 1,
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-make-stew:resin",
+        "recipe_id": "demo-prog-make-stew",
+        "item_id": "demo-prog-resin",
+        "quantity": 1,
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-make-winter-coat:hide",
+        "recipe_id": "demo-prog-make-winter-coat",
+        "item_id": "demo-prog-hide",
+        "quantity": 3,
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-make-knife:ore",
+        "recipe_id": "demo-prog-make-knife",
+        "item_id": "demo-prog-ore",
+        "quantity": 3,
+        "source": {
+          "origin": "demo"
+        }
+      }
+    ],
+    "loot": [
+      {
+        "id": "demo-prog-drop-wood",
+        "region_id": "demo-prog-hollow",
+        "item_id": "demo-prog-wood",
+        "weight": 1,
+        "min_quantity": 1,
+        "max_quantity": 1,
+        "min_margin": 0,
+        "activity": "forage",
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-drop-fiber",
+        "region_id": "demo-prog-hollow",
+        "item_id": "demo-prog-fiber",
+        "weight": 1,
+        "min_quantity": 1,
+        "max_quantity": 1,
+        "min_margin": 0,
+        "activity": "forage",
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-drop-resin",
+        "region_id": "demo-prog-hollow",
+        "item_id": "demo-prog-resin",
+        "weight": 1,
+        "min_quantity": 1,
+        "max_quantity": 1,
+        "min_margin": 0,
+        "activity": "forage",
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-drop-ore",
+        "region_id": "demo-prog-hollow",
+        "item_id": "demo-prog-ore",
+        "weight": 1,
+        "min_quantity": 1,
+        "max_quantity": 1,
+        "min_margin": 0,
+        "profession_id": "mining",
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-drop-meat",
+        "region_id": "demo-prog-hollow",
+        "item_id": "demo-prog-meat",
+        "weight": 1,
+        "min_quantity": 1,
+        "max_quantity": 1,
+        "min_margin": 0,
+        "profession_id": "hunt",
+        "harvest_kind": "meat",
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-drop-hide",
+        "region_id": "demo-prog-hollow",
+        "item_id": "demo-prog-hide",
+        "weight": 1,
+        "min_quantity": 1,
+        "max_quantity": 1,
+        "min_margin": 0,
+        "profession_id": "hunt",
+        "harvest_kind": "hide",
+        "source": {
+          "origin": "demo"
+        }
+      }
+    ],
+    "campUpgrades": [
+      {
+        "id": "demo-prog-artel",
+        "service": "demo-prog-artel",
+        "branch": "Производство",
+        "name": "Учебная походная артель",
+        "tier": 1,
+        "gold": 10,
+        "hours": 3,
+        "materials": [
+          {
+            "item_id": "demo-prog-plank",
+            "quantity": 2
+          },
+          {
+            "item_id": "demo-prog-spikes",
+            "quantity": 1
+          }
+        ],
+        "effects": [
+          {
+            "kind": "unlock_recipe",
+            "description": "Открывает производство укреплённых сундуков",
+            "target": "demo-prog-make-chest"
+          }
+        ],
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-yard",
+        "service": "demo-prog-yard",
+        "branch": "Производство",
+        "name": "Учебный площадочный двор",
+        "tier": 2,
+        "gold": 15,
+        "hours": 4,
+        "requires": [
+          "demo-prog-artel"
+        ],
+        "materials": [
+          {
+            "item_id": "demo-prog-crate",
+            "quantity": 1
+          }
+        ],
+        "source": {
+          "origin": "demo"
+        }
+      }
+    ],
+    "errands": [
+      {
+        "id": "demo-prog-errand",
+        "title": "Ремонт лагерного настила",
+        "hours": 0,
+        "region_id": "demo-prog-hollow",
+        "desc": "Мостик к складу требует нового крепежа. Мастер может выдать чертёж за решение.",
+        "source": {
+          "origin": "demo"
+        }
+      }
+    ],
+    "solutions": [
+      {
+        "id": "demo-prog-dowels",
+        "quest_id": "demo-prog-errand",
+        "name": "Подогнать крепления как кузнец",
+        "mode": "certain",
+        "conditions": {
+          "profession": "smithing"
+        },
+        "success": "Мостик выдерживает новый груз.",
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-talk",
+        "quest_id": "demo-prog-errand",
+        "name": "Попросить помощь у обозных",
+        "mode": "certain",
+        "success": "Нашли мастера и восстановили настил.",
+        "source": {
+          "origin": "demo"
+        }
+      }
+    ],
+    "rewards": [
+      {
+        "id": "demo-prog-design",
+        "solution_id": "demo-prog-dowels",
+        "type": "item",
+        "when": "success",
+        "quantity": 1,
+        "item_id": "demo-prog-smith-plan",
+        "source": {
+          "origin": "demo"
+        }
+      },
+      {
+        "id": "demo-prog-design-talk",
+        "solution_id": "demo-prog-talk",
+        "type": "item",
+        "when": "success",
+        "quantity": 1,
+        "item_id": "demo-prog-smith-plan",
+        "source": {
+          "origin": "demo"
+        }
+      }
+    ]
+  }
+}

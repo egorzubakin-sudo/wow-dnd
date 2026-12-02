@@ -1,2 +1,2 @@
-﻿"id";"service";"profession";"recipes";"bonus";"advantage";"discount";"speed";"wage";"productivity";"source";"extra"
-"upgrade.armory";"Оружейная";"";"";"";"";"";"10";"";"";"{""origin"":""demo""}";"{}"
+﻿"id";"service";"profession";"recipes";"bonus";"advantage";"discount";"speed";"wage";"productivity";"name";"talent_id";"branch";"tier";"gold";"hours";"materials";"requires";"conditions";"specialist";"specialist_bonus";"achievement";"effects";"hidden";"source";"extra"
+"upgrade.armory";"Оружейная";"";"";"";"";"";"";"";"";"";"";"";"";"300";"32";"[{""item_id"":""bar"",""quantity"":2}]";"[""Арсенал""]";"";"";"";"";"[{""kind"":""craft_time"",""value"":25,""conditions"":{""profession"":""smithing""},""description"":""Ускоряет работу кузнеца""}]";"";"{""origin"":""demo""}";"{}"

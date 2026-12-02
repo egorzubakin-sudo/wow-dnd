@@ -314,6 +314,9 @@ function contentWorkshop(host = null) {
       $("packageRaw").value = JSON.stringify(contentExamples.bookEquipment, null, 2); clearPreview();
     }),
   );
+  if (progressionEnabled(S)) $("packageExamples").append(button("Пихтовая ложбина · развитие компании",() => {
+    $("packageRaw").value = JSON.stringify(contentExamples.companyProgression,null,2); clearPreview();
+  }));
   const installed = $("installedContent");
   installed.innerHTML = '<h3>Установленные пакеты</h3>' + (registry.length ? '' : '<p class="muted">Пакеты пока не установлены.</p>');
   for (const pack of registry) {

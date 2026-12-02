@@ -22,6 +22,7 @@ content = {
     'bookEquipment': json.loads(read(ROOT / 'content/core/book-equipment.json')),
     'adventurePolish': json.loads(read(ROOT / 'content/examples/adventure-polish.json')),
     'tradeLoop': json.loads(read(ROOT / 'content/examples/trade-loop.json')),
+    'companyProgression': json.loads(read(ROOT / 'content/examples/company-progression.json')),
 }
 modules = insert(modules, '/*BUNDLED_CONTENT*/ null',
                  json.dumps(content, ensure_ascii=False).replace('<', r'\u003c'))

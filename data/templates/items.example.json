@@ -9,7 +9,9 @@
       "source": {
         "origin": "demo"
       },
-      "desc": "Необработанная медная руда для выплавки."
+      "desc": "Необработанная медная руда для выплавки.",
+      "max_stack": 20,
+      "inventory_group": "resources"
     }
   ]
 }

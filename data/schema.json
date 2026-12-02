@@ -1325,6 +1325,30 @@
           "example": []
         },
         {
+          "name": "terrain_tags",
+          "type": "json",
+          "optional": true,
+          "purpose": "Поле terrain_tags из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": {}
+        },
+        {
+          "name": "climate_tags",
+          "type": "json",
+          "optional": true,
+          "purpose": "Поле climate_tags из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": {}
+        },
+        {
           "name": "image",
           "type": "text",
           "optional": true,
@@ -2406,6 +2430,126 @@
           "example": "make-bar"
         },
         {
+          "name": "inventory_group",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле inventory_group из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "resources"
+        },
+        {
+          "name": "max_stack",
+          "type": "pos",
+          "optional": true,
+          "purpose": "Поле max_stack из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": 20
+        },
+        {
+          "name": "install_kind",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле install_kind из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
+          "name": "capacity",
+          "type": "pos",
+          "optional": true,
+          "purpose": "Поле capacity из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": 1
+        },
+        {
+          "name": "equip_slot",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле equip_slot из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
+          "name": "trophy",
+          "type": "bool",
+          "optional": true,
+          "purpose": "Поле trophy из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": false,
+          "unit": null,
+          "reference": null,
+          "example": false
+        },
+        {
+          "name": "harvest_kind",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле harvest_kind из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
+          "name": "tool_proficiency",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле tool_proficiency из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
+          "name": "effects",
+          "type": "json",
+          "optional": true,
+          "purpose": "Поле effects из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": {}
+        },
+        {
+          "name": "collective_use",
+          "type": "json",
+          "optional": true,
+          "purpose": "Поле collective_use из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": {}
+        },
+        {
           "name": "source",
           "type": "json",
           "optional": true,
@@ -2441,7 +2585,9 @@
         "source": {
           "origin": "demo"
         },
-        "desc": "Необработанная медная руда для выплавки."
+        "desc": "Необработанная медная руда для выплавки.",
+        "max_stack": 20,
+        "inventory_group": "resources"
       }
     },
     "professions": {
@@ -3304,6 +3450,126 @@
           "example": "make-bar"
         },
         {
+          "name": "inventory_group",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле inventory_group из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
+          "name": "max_stack",
+          "type": "pos",
+          "optional": true,
+          "purpose": "Поле max_stack из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": 1
+        },
+        {
+          "name": "install_kind",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле install_kind из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
+          "name": "capacity",
+          "type": "pos",
+          "optional": true,
+          "purpose": "Поле capacity из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": 1
+        },
+        {
+          "name": "equip_slot",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле equip_slot из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
+          "name": "trophy",
+          "type": "bool",
+          "optional": true,
+          "purpose": "Поле trophy из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": false,
+          "unit": null,
+          "reference": null,
+          "example": false
+        },
+        {
+          "name": "harvest_kind",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле harvest_kind из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
+          "name": "tool_proficiency",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле tool_proficiency из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
+          "name": "effects",
+          "type": "json",
+          "optional": true,
+          "purpose": "Поле effects из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": {}
+        },
+        {
+          "name": "collective_use",
+          "type": "json",
+          "optional": true,
+          "purpose": "Поле collective_use из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": {}
+        },
+        {
           "name": "source",
           "type": "json",
           "optional": true,
@@ -3995,6 +4261,54 @@
           "example": 35
         },
         {
+          "name": "tier2_hours",
+          "type": "pos",
+          "optional": true,
+          "purpose": "Поле tier2_hours из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": 1
+        },
+        {
+          "name": "tier3_hours",
+          "type": "pos",
+          "optional": true,
+          "purpose": "Поле tier3_hours из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": 1
+        },
+        {
+          "name": "tier2_materials",
+          "type": "json",
+          "optional": true,
+          "purpose": "Поле tier2_materials из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": {}
+        },
+        {
+          "name": "tier3_materials",
+          "type": "json",
+          "optional": true,
+          "purpose": "Поле tier3_materials из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": {}
+        },
+        {
           "name": "source",
           "type": "json",
           "optional": true,
@@ -4161,6 +4475,18 @@
           "unit": null,
           "reference": null,
           "example": "После продолжительного отдыха"
+        },
+        {
+          "name": "mechanics",
+          "type": "json",
+          "optional": true,
+          "purpose": "Поле mechanics из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": {}
         },
         {
           "name": "source",
@@ -4507,6 +4833,126 @@
           "unit": null,
           "reference": "recipes",
           "example": "make-bar"
+        },
+        {
+          "name": "inventory_group",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле inventory_group из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
+          "name": "max_stack",
+          "type": "pos",
+          "optional": true,
+          "purpose": "Поле max_stack из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": 1
+        },
+        {
+          "name": "install_kind",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле install_kind из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
+          "name": "capacity",
+          "type": "pos",
+          "optional": true,
+          "purpose": "Поле capacity из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": 1
+        },
+        {
+          "name": "equip_slot",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле equip_slot из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
+          "name": "trophy",
+          "type": "bool",
+          "optional": true,
+          "purpose": "Поле trophy из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": false,
+          "unit": null,
+          "reference": null,
+          "example": false
+        },
+        {
+          "name": "harvest_kind",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле harvest_kind из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
+          "name": "tool_proficiency",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле tool_proficiency из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
+          "name": "effects",
+          "type": "json",
+          "optional": true,
+          "purpose": "Поле effects из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": {}
+        },
+        {
+          "name": "collective_use",
+          "type": "json",
+          "optional": true,
+          "purpose": "Поле collective_use из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": {}
         },
         {
           "name": "source",
@@ -4857,6 +5303,126 @@
           "example": "make-bar"
         },
         {
+          "name": "inventory_group",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле inventory_group из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
+          "name": "max_stack",
+          "type": "pos",
+          "optional": true,
+          "purpose": "Поле max_stack из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": 1
+        },
+        {
+          "name": "install_kind",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле install_kind из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
+          "name": "capacity",
+          "type": "pos",
+          "optional": true,
+          "purpose": "Поле capacity из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": 1
+        },
+        {
+          "name": "equip_slot",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле equip_slot из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
+          "name": "trophy",
+          "type": "bool",
+          "optional": true,
+          "purpose": "Поле trophy из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": false,
+          "unit": null,
+          "reference": null,
+          "example": false
+        },
+        {
+          "name": "harvest_kind",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле harvest_kind из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
+          "name": "tool_proficiency",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле tool_proficiency из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
+          "name": "effects",
+          "type": "json",
+          "optional": true,
+          "purpose": "Поле effects из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": {}
+        },
+        {
+          "name": "collective_use",
+          "type": "json",
+          "optional": true,
+          "purpose": "Поле collective_use из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": {}
+        },
+        {
           "name": "source",
           "type": "json",
           "optional": true,
@@ -5197,6 +5763,126 @@
           "unit": null,
           "reference": "recipes",
           "example": "make-bar"
+        },
+        {
+          "name": "inventory_group",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле inventory_group из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
+          "name": "max_stack",
+          "type": "pos",
+          "optional": true,
+          "purpose": "Поле max_stack из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": 1
+        },
+        {
+          "name": "install_kind",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле install_kind из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
+          "name": "capacity",
+          "type": "pos",
+          "optional": true,
+          "purpose": "Поле capacity из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": 1
+        },
+        {
+          "name": "equip_slot",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле equip_slot из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
+          "name": "trophy",
+          "type": "bool",
+          "optional": true,
+          "purpose": "Поле trophy из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": false,
+          "unit": null,
+          "reference": null,
+          "example": false
+        },
+        {
+          "name": "harvest_kind",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле harvest_kind из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
+          "name": "tool_proficiency",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле tool_proficiency из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
+          "name": "effects",
+          "type": "json",
+          "optional": true,
+          "purpose": "Поле effects из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": {}
+        },
+        {
+          "name": "collective_use",
+          "type": "json",
+          "optional": true,
+          "purpose": "Поле collective_use из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": {}
         },
         {
           "name": "source",
@@ -5653,7 +6339,7 @@
         {
           "name": "profession_id",
           "type": "@professions",
-          "optional": false,
+          "optional": true,
           "purpose": "ID связанной записи из professions",
           "allowed": null,
           "constraint": null,
@@ -5661,6 +6347,30 @@
           "unit": null,
           "reference": "professions",
           "example": "archaeology"
+        },
+        {
+          "name": "activity",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле activity из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
+          "name": "harvest_kind",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле harvest_kind из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
         },
         {
           "name": "item_id",
@@ -5846,6 +6556,18 @@
           "example": 0
         },
         {
+          "name": "requires_unlock",
+          "type": "bool",
+          "optional": true,
+          "purpose": "Поле requires_unlock из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": false,
+          "unit": null,
+          "reference": null,
+          "example": false
+        },
+        {
           "name": "required_tool_id",
           "type": "@items",
           "optional": true,
@@ -6020,7 +6742,7 @@
           "default": null,
           "unit": "%",
           "reference": null,
-          "example": 10
+          "example": 0
         },
         {
           "name": "wage",
@@ -6045,6 +6767,192 @@
           "unit": "ч/день",
           "reference": null,
           "example": 1
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "optional": true,
+          "purpose": "Отображаемое имя",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
+          "name": "talent_id",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле talent_id из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
+          "name": "branch",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле branch из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
+          "name": "tier",
+          "type": "pos",
+          "optional": true,
+          "purpose": "Ступень сооружения или ранг региона",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": 1
+        },
+        {
+          "name": "gold",
+          "type": "num",
+          "optional": true,
+          "purpose": "Золото за экземпляр рецепта",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": "зм",
+          "reference": null,
+          "example": 300
+        },
+        {
+          "name": "hours",
+          "type": "pos",
+          "optional": true,
+          "purpose": "Длительность занятия или работы",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": "ч",
+          "reference": null,
+          "example": 32
+        },
+        {
+          "name": "materials",
+          "type": "json",
+          "optional": true,
+          "purpose": "Поле materials из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": [
+            {
+              "item_id": "bar",
+              "quantity": 2
+            }
+          ]
+        },
+        {
+          "name": "requires",
+          "type": "json",
+          "optional": true,
+          "purpose": "Поле requires из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": [
+            "Арсенал"
+          ]
+        },
+        {
+          "name": "conditions",
+          "type": "json",
+          "optional": true,
+          "purpose": "Условия доступности",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": {
+            "level": 1
+          }
+        },
+        {
+          "name": "specialist",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле specialist из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
+          "name": "specialist_bonus",
+          "type": "int",
+          "optional": true,
+          "purpose": "Поле specialist_bonus из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": 0
+        },
+        {
+          "name": "achievement",
+          "type": "@achievements",
+          "optional": true,
+          "purpose": "ID связанной записи из achievements",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": "achievements",
+          "example": "atlas-first-find"
+        },
+        {
+          "name": "effects",
+          "type": "json",
+          "optional": true,
+          "purpose": "Поле effects из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": [
+            {
+              "kind": "craft_time",
+              "value": 25,
+              "conditions": {
+                "profession": "smithing"
+              },
+              "description": "Ускоряет работу кузнеца"
+            }
+          ]
+        },
+        {
+          "name": "hidden",
+          "type": "bool",
+          "optional": true,
+          "purpose": "Скрыто от игроков",
+          "allowed": null,
+          "constraint": null,
+          "default": false,
+          "unit": null,
+          "reference": null,
+          "example": false
         },
         {
           "name": "source",
@@ -6076,7 +6984,27 @@
       "example": {
         "id": "upgrade.armory",
         "service": "Оружейная",
-        "speed": 10,
+        "hours": 32,
+        "gold": 300,
+        "materials": [
+          {
+            "item_id": "bar",
+            "quantity": 2
+          }
+        ],
+        "requires": [
+          "Арсенал"
+        ],
+        "effects": [
+          {
+            "kind": "craft_time",
+            "value": 25,
+            "conditions": {
+              "profession": "smithing"
+            },
+            "description": "Ускоряет работу кузнеца"
+          }
+        ],
         "source": {
           "origin": "demo"
         }
@@ -6898,7 +7826,7 @@
         {
           "name": "profession_id",
           "type": "@professions",
-          "optional": false,
+          "optional": true,
           "purpose": "ID связанной записи из professions",
           "allowed": null,
           "constraint": null,
@@ -6906,6 +7834,30 @@
           "unit": null,
           "reference": "professions",
           "example": "mining"
+        },
+        {
+          "name": "activity",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле activity из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
+          "name": "harvest_kind",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле harvest_kind из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
         },
         {
           "name": "item_id",
@@ -7091,6 +8043,18 @@
           "example": 0
         },
         {
+          "name": "requires_unlock",
+          "type": "bool",
+          "optional": true,
+          "purpose": "Поле requires_unlock из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": false,
+          "unit": null,
+          "reference": null,
+          "example": false
+        },
+        {
           "name": "required_tool_id",
           "type": "@items",
           "optional": true,
@@ -7199,7 +8163,7 @@
         {
           "name": "profession_id",
           "type": "@professions",
-          "optional": false,
+          "optional": true,
           "purpose": "ID связанной записи из professions",
           "allowed": null,
           "constraint": null,
@@ -7207,6 +8171,30 @@
           "unit": null,
           "reference": "professions",
           "example": "hunt"
+        },
+        {
+          "name": "activity",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле activity из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
+          "name": "harvest_kind",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле harvest_kind из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
         },
         {
           "name": "item_id",
@@ -7392,6 +8380,18 @@
           "example": 0
         },
         {
+          "name": "requires_unlock",
+          "type": "bool",
+          "optional": true,
+          "purpose": "Поле requires_unlock из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": false,
+          "unit": null,
+          "reference": null,
+          "example": false
+        },
+        {
           "name": "required_tool_id",
           "type": "@items",
           "optional": true,
@@ -7500,7 +8500,7 @@
         {
           "name": "profession_id",
           "type": "@professions",
-          "optional": false,
+          "optional": true,
           "purpose": "ID связанной записи из professions",
           "allowed": null,
           "constraint": null,
@@ -7508,6 +8508,30 @@
           "unit": null,
           "reference": "professions",
           "example": "fishing"
+        },
+        {
+          "name": "activity",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле activity из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
+          "name": "harvest_kind",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле harvest_kind из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
         },
         {
           "name": "item_id",
@@ -7691,6 +8715,18 @@
           "unit": "%",
           "reference": null,
           "example": 0
+        },
+        {
+          "name": "requires_unlock",
+          "type": "bool",
+          "optional": true,
+          "purpose": "Поле requires_unlock из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": false,
+          "unit": null,
+          "reference": null,
+          "example": false
         },
         {
           "name": "required_tool_id",
@@ -8310,6 +9346,30 @@
           "example": false
         },
         {
+          "name": "event_tag",
+          "type": "text",
+          "optional": true,
+          "purpose": "Поле event_tag из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": null,
+          "example": "Пример"
+        },
+        {
+          "name": "requires_unlock",
+          "type": "bool",
+          "optional": true,
+          "purpose": "Поле requires_unlock из справочника",
+          "allowed": null,
+          "constraint": null,
+          "default": false,
+          "unit": null,
+          "reference": null,
+          "example": false
+        },
+        {
           "name": "secret",
           "type": "bool",
           "optional": true,
@@ -8573,6 +9633,18 @@
           "unit": null,
           "reference": "recipes",
           "example": "make-bar"
+        },
+        {
+          "name": "profession_id",
+          "type": "@professions",
+          "optional": true,
+          "purpose": "ID связанной записи из professions",
+          "allowed": null,
+          "constraint": null,
+          "default": null,
+          "unit": null,
+          "reference": "professions",
+          "example": "mining"
         },
         {
           "name": "source",

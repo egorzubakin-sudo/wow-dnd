@@ -1,0 +1,52 @@
+# The migration preview, optional package and new camp workflows on a narrow screen.
+page.set_viewport_size({'width':390,'height':844})
+page.evaluate("""async () => {
+  S=normalize(fresh());
+  S.company.name='Проверочная компания';
+  S.company.gold=100;
+  S.company.members.push({id:'progression-check',name:'Артельщик',active:true});
+  activeHero='progression-check';
+  const h=profile(S,activeHero);
+  h.professions=['engineering','tailor','smithing'];
+  h.professionsLimited=true;
+  h.tools=['Инструменты плотника','Инструменты ткача','Инструменты кузнеца'];
+  commit();
+  switchTab('workshop');
+}""")
+page.locator('[data-workshop-section=professions]').click()
+btn('Включить развитие компании')
+btn('Сохранить резерв и включить')
+page.wait_for_function('progressionEnabled(S)')
+assert page.evaluate("S.engine.professions.filter(row=>!row.archived).length===11")
+page.evaluate("""async () => {
+  await execute('contentImport',{pack:contentExamples.companyProgression});
+  await execute('stay',{location:'demo-prog-camp',days:1,hours:8});
+  switchTab('stay');
+}""")
+page.get_by_role('button',name='Собирательство',exact=False).first.click()
+btn('Отправиться на вылазку')
+page.wait_for_function("currentStay(S).history.some(row=>row.activity==='forage')")
+assert page.locator('#modalTitle').inner_text() == 'Собирательство'
+page.evaluate("""async () => {
+  closeModal();
+  await execute('grantCatalogItem',{hero:chosen(),item:'demo-prog-satchel',qty:1});
+  switchTab('bags');
+}""")
+page.locator('#bagRows').get_by_role('button',name='Холщовая сумка × 1').click()
+btn('Установить')
+page.locator('#engineForm button[type=submit]').click()
+page.wait_for_function("inventoryTotals(S,'member:'+chosen()).limit===22")
+page.get_by_text('Ячейки',exact=False).first.wait_for()
+page.evaluate("showCompanyCamp()")
+assert page.get_by_role('heading',name='Благоустройство',exact=True).is_visible()
+page.locator('#companyBranches .card').filter(has_text='Учебная походная артель').get_by_role('button',name='Начать строительство').click()
+page.locator('#engineForm button[type=submit]').click()
+page.wait_for_function("companyProjects(S).some(row=>row.target==='demo-prog-artel')")
+page.locator('#companyConstruction').get_by_role('button',name='Вложить время').click()
+page.locator('#engineForm button[type=submit]').click()
+page.wait_for_function("companyProjects(S)[0].left===2")
+assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+page.evaluate("openCraftTab('recipes')")
+assert page.get_by_role('button',name='Чертежи в сумках',exact=True).is_visible()
+page.get_by_role('button',name='Чертежи в сумках',exact=True).click()
+assert page.get_by_text('В личных сумках пока нет чертежей.').is_visible()

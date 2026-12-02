@@ -9,7 +9,11 @@ for (const file of [
   "01-core.js",
   "10-domain.js",
   "14-cartography-domain.js",
+  "19-progression-domain.js",
   "20-domain.js",
+  "22-inventory-domain.js",
+  "24-effects-domain.js",
+  "53-company-domain.js",
   "30-domain.js",
   "40-domain.js",
   "64-trade-catalog-domain.js",
@@ -27,6 +31,7 @@ for (const file of [
     bookEquipment: JSON.parse(fs.readFileSync(path.join(root, "content/core/book-equipment.json"), "utf8")),
     adventurePolish: JSON.parse(fs.readFileSync(path.join(root, "content/examples/adventure-polish.json"), "utf8")),
     tradeLoop: JSON.parse(fs.readFileSync(path.join(root, "content/examples/trade-loop.json"), "utf8")),
+    companyProgression: JSON.parse(fs.readFileSync(path.join(root, "content/examples/company-progression.json"), "utf8")),
   }));
   vm.runInContext(code, context);
 }

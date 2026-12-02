@@ -24,14 +24,16 @@ register("tradeMarkets", "master", (s, p) => {
   validateTradeCatalog(s);
 });
 
-function tradePrices(s, row) {
+function tradePrices(s, row, hero) {
   const item = marketItem(s, row), faction = s.factions.find((f) => f.id === row.faction_id);
   requireThat(!row.faction_id || (faction && !faction.hidden && (faction.repPoints ?? 0) >= 0),
     "Торговля с фракцией недоступна");
   const bonus = (row.rep_bonuses ?? repTradeDefaults).filter(([points]) => (faction?.repPoints || 0) >= points).at(-1)?.[1] || 0;
-  const buy = tradeMoney(Math.max(0.01, Math.ceil(item.value_gp * row.buy_factor * (1 - bonus) * 100 - 1e-8) / 100));
+  const effects = activeProgressionEffects(s,{hero,activity:"trade",faction:row.faction_id},["trade_price"]);
+  const buy = tradeMoney(Math.max(0.01, Math.ceil(item.value_gp * row.buy_factor * (1 - bonus) *
+    (100 - effectPercent(effects,"trade_price")) - 1e-8) / 100));
   const sell = tradeMoney(Math.min(Math.max(0, buy - 0.01), Math.floor(item.value_gp * row.sell_factor * (1 + bonus) * 100 + 1e-8) / 100));
-  return { buy, sell, bonus };
+  return { buy, sell, bonus, effects };
 }
 function localMarket(s, actor) {
   const stay = currentStay(s), place = s.nodes.find((node) => node.id === stay?.location);
@@ -43,7 +45,7 @@ register("tradeDeal", "hero", (s, p, actor) => {
   const h = profile(s, p.hero), row = localMarket(s, actor).find((x) => x.item_id === p.item);
   requireThat(row, "Торговля возможна только на текущей стоянке");
   requireThat(["buy", "sell"].includes(p.side), "Неизвестный тип сделки");
-  const qty = integer(p.qty, 1, 1000), unit = tradePrices(s, row)[p.side];
+  const qty = integer(p.qty, 1, 1000), prices = tradePrices(s,row,p.hero), unit = prices[p.side];
   if (p.unit != null) requireThat(p.unit === unit, "Цена изменилась. Откройте сделку заново");
   const total = tradeMoney(qty * unit), owner = "member:" + p.hero;
   if (p.side === "buy") {
@@ -52,6 +54,7 @@ register("tradeDeal", "hero", (s, p, actor) => {
     row.stock -= qty;
     row.budget = tradeMoney(row.budget + total);
     deposit(s, p.item, owner, qty);
+    consumeProgressionEffects(prices.effects);
   } else {
     requireThat(total > 0 && row.demand >= qty && row.budget >= total, "Спрос или бюджет скупщика исчерпан");
     useTradeStock(s, p.item, owner, qty);
@@ -135,6 +138,7 @@ register("facilityTier", "master", (s, p) => {
   const tier = integer(p.tier, 2, 3), cost = tradeMoney(p.cost ?? facilityPrices(s, p.service)["tier" + tier + "_gp"]);
   requireThat(productionServices.includes(p.service) && campTier(s, p.service) === tier - 1,
     "Сначала откройте предыдущую ступень");
+  requireThat(!companyProjects(s).some((j) => j.facility === p.service && activeConstruction(j)), "Завершите или отмените стройку");
   requireThat(s.company.gold >= cost, "Недостаточно золота в казне");
   s.company.gold = tradeMoney(s.company.gold - cost);
   (s.engine.facilityTiers ??= {})[p.service] = tier;
@@ -143,12 +147,12 @@ function localServices(s, service) {
   const stay = currentStay(s);
   return (s.engine.localServices || []).filter((row) => row.node_id === stay?.location && row.service === service && !row.hidden && !row.archived);
 }
-function trainingOffer(s, profession, rank, withCompanion = false) {
+function trainingOffer(s, profession, rank, withCompanion = false, first = false) {
   if (s.engine.professions?.some((row) => row.id === profession && row.archived)) return null;
   const stay = currentStay(s), mentors = localServices(s, "Наставник");
   const found = mentors.find((row) => row.profession_id === profession) || mentors.find((row) => !row.profession_id);
   if (!stay || (!withCompanion && !found && !stay.services?.includes("Наставник"))) return null;
-  return { fee: found?.fee ?? 2 * rank, hours: found?.hours ?? rank * stay.hours };
+  return { fee: found?.fee ?? 2 * rank, hours: found?.hours ?? (first ? 4 : rank * stay.hours) };
 }
 function rentalPrice(s, service, tier) {
   return localServices(s, service).find((row) => row.tier === tier)?.fee ?? facilityPrices(s, service)["rent" + tier + "_gp"];

@@ -56,6 +56,7 @@ function profile(s, id) {
     recipes: [],
     bonus: 0,
     wallet: 0,
+    ...(progressionEnabled(s) ? {professionsLimited:true} : {}),
   });
 }
 function bv(p) {
@@ -69,8 +70,8 @@ function ability(p, { stat, skill, tool, mode, dc }, die = dice) {
   requireThat(Object.hasOwn(stats, stat), "Характеристика не найдена");
   const trained = p.skills[skill] || 0,
     toolPro = tool && p.tools.includes(tool);
-  const advantage = mode === "adv" || (trained > 0 && toolPro),
-    disadvantage = mode === "dis";
+  const advantage = mode === "adv" || mode === "both" || (trained > 0 && toolPro),
+    disadvantage = mode === "dis" || mode === "both";
   const raw = [die(20)];
   let natural = raw[0];
   if (!!advantage !== disadvantage) {
@@ -113,7 +114,11 @@ register("profile", "hero", (s, p, actor) => {
     );
   const professions = [...new Set(v.professions)];
   const existingProfessions = new Set(h.professions);
-  requireThat(
+  if (progressionEnabled(s)) {
+    if (!master && h.professionSetup) requireThat(professions.length === existingProfessions.size &&
+      professions.every((id) => existingProfessions.has(id)), "Новая профессия изучается у наставника или выдаётся мастером");
+    if (!h.professionSetup) requireThat(professions.length <= 2,"Выберите до двух стартовых профессий");
+  } else requireThat(
     professions.length <= 2 ||
       (!h.professionsLimited &&
         professions.every((id) => existingProfessions.has(id))),
@@ -151,7 +156,8 @@ register("profile", "hero", (s, p, actor) => {
     tools: v.tools,
     professions,
     recipes: master ? [...new Set(v.recipes)] : h.recipes,
-    professionsLimited: professions.length <= 2,
+    professionsLimited: progressionEnabled(s) || professions.length <= 2,
+    ...(progressionEnabled(s) ? {professionSetup:true} : {}),
     bonus: master ? v.bonus : h.bonus,
     proficiency: master ? v.proficiency : h.proficiency,
   });
@@ -172,7 +178,7 @@ register("profile", "hero", (s, p, actor) => {
   }
 });
 register("roll", "hero", (s, p) => {
-  const h = profile(s, p.hero);
+  heroOf(s,p.hero);
   integer(p.dc, 0, 100);
   const r = p.sides
     ? {
@@ -183,7 +189,7 @@ register("roll", "hero", (s, p) => {
         mod: 0,
         dc: p.dc,
       }
-    : ability(h, p);
+    : rollProgressionCheck(s,p.hero,p,{activity:"check"});
   r.total ??= r.raw.reduce((a, b) => a + b, 0);
   s.engine.rolls.unshift({
     ...r,
@@ -235,9 +241,12 @@ function refreshStayRegion(s) {
 function currentStay(s) {
   return foundation(s).stays.find((x) => !x.closed);
 }
+function stayBudget(stay,hero) {
+  return stay.days*stay.hours+(stay.extraHours?.[hero] || 0);
+}
 function remaining(s, id) {
   const t = currentStay(s);
-  return t ? roundedHours(t.days * t.hours - (t.spent[id] || 0)) : 0;
+  return t ? roundedHours(stayBudget(t,id) - (t.spent[id] || 0)) : 0;
 }
 function spend(s, id, hours, activity) {
   heroOf(s, id);
@@ -277,8 +286,13 @@ register("stay", "master", (s, p) => {
   if (p.startDay != null) s.company.day = integer(p.startDay, s.company.day);
   s.company.location = n.id;
   s.engine.phase = "stay";
+  const extraHours = Object.fromEntries(progressionEnabled(s) ? s.company.members.map((hero) => [hero.id,Math.max(0,
+    Math.min(10000,effectValue(activeProgressionEffects(s,{hero:hero.id,activity:"stay",region:region || undefined},["stay_hours"],
+      {nonconsuming:true}),"stay_hours")))]) : []);
+  const {extraHours:ignoredExtra,...settings} = p;
   s.engine.stays.push({
-    ...p,
+    ...settings,
+    ...(progressionEnabled(s) ? {extraHours} : {}),
     region, regionMode:p.region ? "manual" : "auto",
     id: crypto.randomUUID(),
     start: s.company.day,
@@ -292,14 +306,14 @@ register("editStay", "master", (s, p) => {
   integer(p.days, 1, 3650);
   integer(p.hours, 1, 24);
   requireThat(
-    Object.values(stay.spent).every((hours) => hours <= p.days * p.hours),
+    Object.entries(stay.spent).every(([hero,hours]) => hours <= p.days * p.hours + (stay.extraHours?.[hero] || 0)),
     "Новый бюджет меньше уже потраченного времени",
   );
   const location = byId(s.nodes, p.location);
   const region = p.region || regionAt(s, location)?.id || "";
   if (region) byId(s.engine.regions, region);
   if (stay.location !== location.id) delete stay.rentals;
-  const { startDay, ...settings } = p;
+  const { startDay,extraHours, ...settings } = p;
   Object.assign(stay, settings, { region, regionMode:p.region ? "manual" : "auto" });
   s.company.location = location.id;
 });
@@ -308,9 +322,9 @@ register("adjustStayTime", "master", (s, p) => {
   const t = currentStay(s);
   requireThat(t && s.engine.phase === "stay", "Нужна активная стоянка");
   heroOf(s, p.hero);
-  integer(p.minutes, 0, t.days * t.hours * 60);
+  integer(p.minutes, 0, stayBudget(t,p.hero) * 60);
   const previous = t.spent[p.hero] || 0;
-  const updated = roundedHours(t.days * t.hours - p.minutes / 60);
+  const updated = roundedHours(stayBudget(t,p.hero) - p.minutes / 60);
   t.spent[p.hero] = updated;
   t.history.push({hero:p.hero, hours:roundedHours(updated-previous), activity:"Правка времени мастером", day:s.company.day});
 });

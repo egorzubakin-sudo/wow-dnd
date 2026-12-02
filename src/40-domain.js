@@ -11,7 +11,7 @@ const tables = {
   regions: [
     "Регионы",
     "engine.regions",
-    "id name continent? biome? dc:int priority:signed? points:json? description? tier:int? levels? danger? factions:json? image?",
+    "id name continent? biome? dc:int priority:signed? points:json? description? tier:int? levels? danger? factions:json? terrain_tags:json? climate_tags:json? image?",
   ],
   nodes: [
     "Узлы",
@@ -41,7 +41,7 @@ const tables = {
   items: [
     "Каталог предметов",
     "engine.items",
-    "id name category quality value_gp:num desc? name_en? icon? iconId? autoIconId? image? unit? profession_id:@professions? stackable:bool? hidden:bool? properties:json? original:bool? rules:json? base_item_id:@originalEquipment? craft_properties:json? craft_slots:int? magic_slots:int? trade_product:bool? blueprint_recipe_id:@recipes?",
+    "id name category quality value_gp:num desc? name_en? icon? iconId? autoIconId? image? unit? profession_id:@professions? stackable:bool? hidden:bool? properties:json? original:bool? rules:json? base_item_id:@originalEquipment? craft_properties:json? craft_slots:int? magic_slots:int? trade_product:bool? blueprint_recipe_id:@recipes? inventory_group? max_stack:pos? install_kind? capacity:pos? equip_slot? trophy:bool? harvest_kind? tool_proficiency? effects:json? collective_use:json?",
   ],
   professions: [
     "Профессии",
@@ -61,11 +61,11 @@ const tables = {
   ],
   facilities: [
     "Производственные сооружения", "engine.facilities",
-    "id service tier2_gp:num tier3_gp:num rent1_gp:num rent2_gp:num rent3_gp:num",
+    "id service tier2_gp:num tier3_gp:num rent1_gp:num rent2_gp:num rent3_gp:num tier2_hours:pos? tier3_hours:pos? tier2_materials:json? tier3_materials:json?",
   ],
   craftProperties: [
     "Ремесленные свойства экипировки", "engine.craftProperties",
-    "id name kind trigger action effect limits uses:pos? recovery?",
+    "id name kind trigger action effect limits uses:pos? recovery? mechanics:json?",
   ],
   originalEquipment: ["Оригинальная экипировка", "engine.items", ""],
   materials: ["Материалы и реагенты", "engine.items", ""],
@@ -74,7 +74,7 @@ const tables = {
   archaeology: ["Археологические находки", "engine.loot", ""],
   campUpgrades: [
     "Эффекты улучшений лагеря", "engine.campUpgrades",
-    "id service profession:@professions? recipes:json? bonus:signed? advantage:bool? discount:int? speed:int? wage:int? productivity:pos?",
+    "id service profession:@professions? recipes:json? bonus:signed? advantage:bool? discount:int? speed:int? wage:int? productivity:pos? name? talent_id? branch? tier:pos? gold:num? hours:pos? materials:json? requires:json? conditions:json? specialist? specialist_bonus:int? achievement:@achievements? effects:json? hidden:bool?",
   ],
   services: [
     "Местные услуги и наставники", "engine.localServices",
@@ -96,7 +96,7 @@ const tables = {
   loot: [
     "Региональная добыча",
     "engine.loot",
-    "id region_id:@regions profession_id:@professions item_id:@items weight:pos min_quantity:pos max_quantity:pos min_margin:signed gathering_profile? check_stat? no_failure_loot:bool? hours:pos? dc:int? stock:int? attempts:pos? skill? fail_text? rare_chance:int? required_tool_id:@items? origin? treasure_id:@items?",
+    "id region_id:@regions profession_id:@professions? activity? harvest_kind? item_id:@items weight:pos min_quantity:pos max_quantity:pos min_margin:signed gathering_profile? check_stat? no_failure_loot:bool? hours:pos? dc:int? stock:int? attempts:pos? skill? fail_text? rare_chance:int? requires_unlock:bool? required_tool_id:@items? origin? treasure_id:@items?",
   ],
   hunting: ["Охотничьи таблицы", "engine.loot", ""],
   fishing: ["Рыболовные таблицы", "engine.loot", ""],
@@ -108,12 +108,12 @@ const tables = {
   solutions: [
     "Решения поручений",
     "engine.solutions",
-    "id quest_id:@contracts name description? mode? skill? dc:int? stat? tool? profession_id:@professions? roll_mode? conditions:json? hours:int? cost_gold:int? cost_item_id:@items? cost_quantity:pos? outcome? success? failure? encounter:bool? secret:bool? hidden:bool?",
+    "id quest_id:@contracts name description? mode? skill? dc:int? stat? tool? profession_id:@professions? roll_mode? conditions:json? hours:int? cost_gold:int? cost_item_id:@items? cost_quantity:pos? outcome? success? failure? encounter:bool? event_tag? requires_unlock:bool? secret:bool? hidden:bool?",
   ],
   rewards: [
     "Структурированные награды",
     "engine.rewards",
-    "id solution_id:@solutions type when recipient? hero_id? amount:signed? item_id:@items? quantity:pos? secret:bool? faction:@factions? npc:@people? node:@nodes? achievement:@achievements? recipe_id:@recipes?",
+    "id solution_id:@solutions type when recipient? hero_id? amount:signed? item_id:@items? quantity:pos? secret:bool? faction:@factions? npc:@people? node:@nodes? achievement:@achievements? recipe_id:@recipes? profession_id:@professions?",
   ],
   achievements: [
     "Достижения",
@@ -303,7 +303,7 @@ function rowFrom(k, row, categories = []) {
     if (c.name === "id" && !v && k === "ingredients")
       v = row.recipe_id + ":" + row.item_id;
     if (c.name === "id" && !v && ["loot", "hunting", "fishing"].includes(k))
-      v = [row.region_id, row.profession_id, row.item_id, row.min_margin].join(
+      v = [row.region_id, row.profession_id || row.activity, row.item_id, row.min_margin].join(
         ":",
       );
     if (c.name === "id" && !v && k === "rewards")
@@ -369,6 +369,11 @@ function rowFrom(k, row, categories = []) {
   if (["tradeGoods", "tradeRecipes", "markets", "facilities", "craftProperties", "services",
     "campUpgrades", "deliveries"].includes(k)) out.source ??= { origin: "house" };
   if (k === "originalEquipment") out.original = true;
+  if (itemTable) { validateInventoryItem(out); validateEffects(out.effects); validateCollectiveUse(out.collective_use); }
+  if (k === "craftProperties") validateEffects(out.mechanics);
+  if (k === "campUpgrades") validateCompanyUpgrade(out);
+  if (k === "facilities") for (const tier of [2,3])
+    validateCompanyUpgrade({hours:out["tier"+tier+"_hours"],materials:out["tier"+tier+"_materials"]});
   if (itemTable)
     requireThat(
       [
@@ -405,6 +410,9 @@ function rowFrom(k, row, categories = []) {
       out.min_quantity <= out.max_quantity && subset(k, out),
       "Проверьте количество и профессию",
     );
+    requireThat(out.activity === "forage" && !out.profession_id || out.activity === "carcass" && out.profession_id === "hunt" ||
+      !out.activity && !!out.profession_id, "Выберите профессию или тип занятия");
+    requireThat(!out.harvest_kind || ["meat","hide","part","trophy"].includes(out.harvest_kind),"Неизвестный вид охотничьей добычи");
     requireThat(!out.gathering_profile || ["bulk","single"].includes(out.gathering_profile), "Неизвестный профиль добычи");
     requireThat(!out.check_stat || Object.hasOwn(stats,out.check_stat), "Неизвестная характеристика добычи");
     if (out.rare_chance != null) integer(out.rare_chance,0,100);
@@ -430,13 +438,13 @@ function rowFrom(k, row, categories = []) {
   }
   if (k === "rewards") {
     requireThat(
-      ["gold", "rep", "item", "contact", "discover", "achievement", "recipe"].includes(
+      ["gold", "rep", "item", "contact", "discover", "achievement", "recipe", "profession"].includes(
         out.type,
       ) && ["success", "failure"].includes(out.when),
       "Тип или условие награды",
     );
     requireThat(!out.recipient || ["hero","company"].includes(out.recipient), "Неизвестный получатель награды");
-    requireThat(out.recipient !== "company" || !["recipe","contact"].includes(out.type), "Для этой награды нужен герой");
+    requireThat(out.recipient !== "company" || !["recipe","contact","profession"].includes(out.type), "Для этой награды нужен герой");
     const req = {
       gold: ["amount"],
       rep: ["amount", "faction"],
@@ -445,6 +453,7 @@ function rowFrom(k, row, categories = []) {
       contact: ["npc"],
       achievement: ["achievement"],
       recipe: ["recipe_id"],
+      profession: ["profession_id"],
     };
     requireThat(
       req[out.type].every((key) => out[key] != null) &&
@@ -502,6 +511,8 @@ function rowFrom(k, row, categories = []) {
       Array.isArray(out.tools) && out.tools.every((x) => typeof x === "string"),
       "tools — массив названий",
     );
+  if (k === "regions") for (const tags of [out.terrain_tags,out.climate_tags]) if (tags != null)
+    requireThat(Array.isArray(tags) && tags.length <= 30 && tags.every(validId),"Некорректные теги региона");
   if (out.points && k === "regions")
     requireThat(
       Array.isArray(out.points) &&
@@ -561,7 +572,10 @@ function planImport(s, pack, mode, options = {}) {
         if (subset(k, target[i])) target.splice(i, 1);
       if (k === "news") next.portal.rumors = [];
     }
-    rows.forEach((row, i) =>
+    const report = {changes:[],jewelry:[]};
+    const normalized = normalizeProgressionRows(next,k,rows,report);
+    for (const row of report.jewelry) check(() => { throw Error("Назначьте профессию ювелирному рецепту"); }, row.id);
+    normalized.forEach((row, i) =>
       check(
         () => {
           const match = options.manual && records(next,k).find((entry) => entry.id === row.id);
@@ -658,6 +672,11 @@ function planImport(s, pack, mode, options = {}) {
       }
     }
   }
+  for (const table of ["items","craftProperties","campUpgrades","facilities"]) for (const row of records(next,table)) {
+    for (const [target,id] of progressionCatalogLinks(table,row))
+      if (id && !ids[target]?.has(id)) check(() => { throw Error("Нет ссылки: "+id); },table+" "+row.id);
+  }
+  check(() => validateCompanyProjects(next),"Коллективные проекты");
   for (const x of next.company.inventory)
     if (!ids.items.has(x.item_id))
       check(() => {
