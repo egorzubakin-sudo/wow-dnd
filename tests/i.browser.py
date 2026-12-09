@@ -109,7 +109,11 @@ for width in (1440,360,390,430):
     for scene in scenes:
         tab(scene)
         assert page.locator('#kitTop').is_visible(), scene
-        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (width,scene)
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (
+            width, scene, page.evaluate("""() => [...document.querySelectorAll('#main *')]
+                .filter(el => el.getBoundingClientRect().right > innerWidth && el.offsetWidth)
+                .slice(0, 8).map(el => [el.tagName, el.id, String(el.className)])""")
+        )
         if screens and width in (1440,390):
             page.evaluate('window.scrollTo(0,0)')
             page.screenshot(path=f'{screens}/{scene}-{width}.png',animations='disabled')

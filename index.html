@@ -3427,7 +3427,7 @@ body.atlas-kit-active {
 }
 @media (max-width: 700px) {
   .atlas-kit-active .faction-gallery {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr));
     gap: 8px;
   }
   .atlas-kit-active .faction-overview .art-cover {
@@ -3446,6 +3446,11 @@ body.atlas-kit-active {
   }
   .atlas-kit-active .faction-card-copy {
     padding: 0 8px 8px;
+    overflow-wrap: anywhere;
+  }
+  .atlas-kit-active .faction-card-copy .rep-label {
+    flex-wrap: wrap;
+    gap: 2px 6px;
   }
 }
 
