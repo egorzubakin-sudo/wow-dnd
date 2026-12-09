@@ -40,6 +40,11 @@ jobs:
           for test in tests/browser.py tests/online-browser.py; do
             if ! python "$test" 2>&1 | tee "$RUNNER_TEMP/atlas-browser.log"; then
               tail -30 "$RUNNER_TEMP/atlas-browser.log" >> "$GITHUB_STEP_SUMMARY"
+              failure=$(tail -25 "$RUNNER_TEMP/atlas-browser.log")
+              failure=${failure//'%'/'%25'}
+              failure=${failure//$'\r'/'%0D'}
+              failure=${failure//$'\n'/'%0A'}
+              echo "::error file=$test,title=Atlas browser scenario failed::$failure"
               exit 1
             fi
           done
