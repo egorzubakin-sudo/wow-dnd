@@ -303,12 +303,16 @@ async function execute(name, payload, key = crypto.randomUUID()) {
   requireThat(!previewReadOnly, "Просмотр от лица героя");
   requireThat(!busy, "Сохранение выполняется");
   const focused = document.activeElement;
+  const building = ["campStart","campMaterials","campFund","campWork"].includes(name) ?
+    new Set(companyProjects(S).filter((row) => row.status === "done").map((row) => row.id)) : null;
   busy = true;
   document.body.inert = true;
   try {
     if (sharedGame) {
       await sharedGame.command(name,payload,key);
       if (name === "finishContract" || name === "deliverGoods") toast("Задание завершено","quest");
+      if (name === "learnBlueprint" || name === "studyRecipe") toast("Рецепт изучен","success");
+      if (building) notifyConstructionCompletion(building,name,payload);
       return;
     }
     const next = applyCommand(S, actor, name, payload, key);
@@ -318,6 +322,8 @@ async function execute(name, payload, key = crypto.randomUUID()) {
     S = next;
     commit(name);
     if (name === "finishContract" || name === "deliverGoods") toast("Задание завершено","quest");
+    if (name === "learnBlueprint" || name === "studyRecipe") toast("Рецепт изучен","success");
+    if (building) notifyConstructionCompletion(building,name,payload);
   } finally {
     busy = false;
     document.body.inert = false;

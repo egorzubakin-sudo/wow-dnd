@@ -9,7 +9,7 @@ function bagTransfer(stackId) {
     return;
   commandForm(
     "Передача или разделение",
-    pick(
+    '<p class="muted">'+esc("Из сумок: "+memberName(heroOf(S,hero))+" · "+x.name+" × "+x.qty)+'</p>'+pick(
       "Получатель",
       "to",
       [

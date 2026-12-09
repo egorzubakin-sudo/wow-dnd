@@ -14,7 +14,6 @@ render = function () {
   const meters = new Map(same ? [...root.querySelectorAll("[data-atlas-meter]")].map((el) =>
     [el.dataset.atlasMeter,Number(el.dataset.value)]) : []);
   const top = same ? window.scrollY : 0;
-  const previous = lastAtlasTab;
   atlasRender();
   lastAtlasTab = actor ? tab : null;
   if (same) {
@@ -26,7 +25,7 @@ render = function () {
     for (const [id,y] of controls) if ($(id)) $(id).scrollTop = y;
     if (window.scrollY !== top) window.scrollTo(0,top);
     if (atlasMotion()) for (const el of root.querySelectorAll("[data-atlas-meter]")) animateAtlasMeter(el,meters);
-  } else if (previous && actor && atlasMotion()) root.firstElementChild?.classList.add("atlas-panel-in");
+  }
 };
 
 const atlasMeterFormats = {

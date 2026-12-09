@@ -124,8 +124,19 @@ function renderWorkshopCatalog(host, groups) {
   const bulk = button("Изменить выбранные",() => workshopBulkEdit(table,state.selected));
   const remove = button("Удалить выбранные",() => openCatalogRemoval({entries:entries()},() => { closeModal(); state.selected.clear(); render(); }));
   remove.className = "danger";
-  actions.append(button("Новая запись",() => { state.id = ""; state.copy = null; state.creating = true; drawEditor(); }),choose,bulk,remove,
-    button("CSV / JSON",() => workshop(table)));
+  const bulkBar = document.createElement("div");
+  bulkBar.className = "actions workshop-bulk";
+  bulkBar.hidden = true;
+  bulkBar.append(bulk,remove);
+  actions.after(bulkBar);
+  const add = button("Новая запись",() => { state.id = ""; state.copy = null; state.creating = true; drawEditor(); });
+  add.className = "primary";
+  actions.append(add,choose,button("CSV / JSON",() => workshop(table)));
+  const updateSelection = () => {
+    choose.textContent = shown.length && shown.every((id) => state.selected.has(id)) ? "Снять выделение с показанных" : "Выбрать показанные";
+    bulkBar.hidden = !state.selected.size;
+    bulk.textContent = "Изменить выбранные · "+state.selected.size;
+  };
   const contextual = {
     professions:[["Описания профессий","professionEditor()"],
       ...(!progressionEnabled(S) ? [["Включить развитие компании","progressionDialog()"]] : [])],
@@ -148,9 +159,7 @@ function renderWorkshopCatalog(host, groups) {
     const visible = rows.slice(0,state.limit);
     shown = visible.map((row) => row.id);
     choose.disabled = !shown.length;
-    choose.textContent = shown.length && shown.every((id) => state.selected.has(id)) ? "Снять выделение с показанных" : "Выбрать показанные";
-    bulk.disabled = remove.disabled = !state.selected.size;
-    bulk.textContent = "Изменить выбранные" + (state.selected.size ? " · "+state.selected.size : "");
+    updateSelection();
     const next = [];
     for (const row of visible) {
       const article = document.createElement("div"), check = document.createElement("input");
@@ -161,9 +170,7 @@ function renderWorkshopCatalog(host, groups) {
       check.setAttribute("aria-label","Выбрать "+catalogRowLabel(row));
       check.onchange = () => {
         if (check.checked) state.selected.add(row.id); else state.selected.delete(row.id);
-        choose.textContent = shown.every((id) => state.selected.has(id)) ? "Снять выделение с показанных" : "Выбрать показанные";
-        bulk.disabled = remove.disabled = !state.selected.size;
-        bulk.textContent = "Изменить выбранные" + (state.selected.size ? " · "+state.selected.size : "");
+        updateSelection();
       };
       const open = button(catalogRowLabel(row)+(row.archived ? " · архив" : ""),() => {
         state.id = row.id;
@@ -176,8 +183,21 @@ function renderWorkshopCatalog(host, groups) {
       open.className = "kit-listrow";
       open.dataset.record = row.id;
       open.setAttribute("aria-pressed",String(state.id === row.id));
-      if (isItem || isRecipe) open.insertAdjacentHTML("afterbegin",isItem ? itemIcon(row) : recipeIcon(row));
-      article.append(check,open);
+      article.append(check);
+      if (isItem || isRecipe || table === "professions") {
+        const label = "Выбрать иконку · "+catalogRowLabel(row);
+        const picture = button(label,() => {
+          open.click();
+          $("catalogPicture")?.click();
+        });
+        picture.className = "catalog-row-picture";
+        picture.setAttribute("aria-label",label);
+        picture.title = label;
+        picture.innerHTML = isItem ? itemIcon(row) : isRecipe ? recipeIcon(row) : professionIcon(row);
+        article.classList.add("with-picture");
+        article.append(picture);
+      }
+      article.append(open);
       next.push(article);
     }
     if (!rows.length) { list.innerHTML = emptyScene("По этим фильтрам записей нет."); return; }

@@ -27,10 +27,14 @@ function libraryIconImage(src, record, fallback = "") {
   return src ? '<img src="' + esc(src) + '" alt=""' + (ref ? ' data-catalog-icon="' + esc(ref) + '"' : "") + '>' :
     esc(record?.icon || fallback);
 }
+const professionEmblems = {
+  forage:"misc:Bag_03", mining:"trade:mining", herbalism:"trade:herbalism", fishing:"trade:fishing",
+  smithing:"trade:GrindingStone_01", alchemy:"trade:alchemy", engineering:"trade:engineering", tailor:"trade:tailoring",
+};
 function professionIcon(profession) {
   return libraryIcon(
     profession,
-    iconDefaults.professions[profession?.id],
+    professionEmblems[profession?.id] || iconDefaults.professions[profession?.id],
     "⚒",
   );
 }
@@ -268,7 +272,7 @@ function pickProfessionIcon(id) {
   if (!p) return;
   openIconPicker({
     category: "professions",
-    current: { ...p, defaultId: iconDefaults.professions[id] },
+    current: { ...p, defaultId: professionEmblems[id] || iconDefaults.professions[id] },
     onSave: (choice) => {
       if (player) return;
       Object.assign(p, choice);

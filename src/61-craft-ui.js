@@ -303,7 +303,7 @@ function recipeProfessionButtons(hero) {
     h && learnedProfession(h,row.id) ? professionRanks[professionRank(h,row.id)-2] || "Изучена" : "Не изучена"
   ])].map(([id,name,icon,rank]) => '<button class="kit-listrow" type="button" data-row-key="' + esc(id || "all") + '" data-profession="' + esc(id) +
     '" aria-pressed="' + (craftProfession === id) + '">' + icon + '<span class="kit-grow"><b>' + esc(name) + '</b>' +
-    (rank ? '<small>' + esc(rank) + '</small>' : "") + '</span></button>').join("");
+    (rank ? '<small class="recipe-rank">' + esc(rank) + '</small>' : "") + '</span></button>').join("");
 }
 function renderRecipeList(root, hero) {
   root.className = "";
@@ -387,7 +387,7 @@ function renderRecipeList(root, hero) {
       ],
       craftSort,
     ) +
-    '</details><div id="recipeList" class="kit-recipe-list" aria-label="Рецепты"></div></div><article id="recipeDetail" class="kit-recipe-detail"></article></div>';
+    '</details><div id="recipeList" class="kit-recipe-list" aria-label="Рецепты"></div></div><article id="recipeDetail" class="kit-recipe-detail" aria-label="Выбранный рецепт" tabindex="-1"></article></div>';
   const rail = $("recipeProfessionRail");
   rail.innerHTML = recipeProfessionButtons(hero);
   rail.onclick = (event) => {
@@ -467,8 +467,7 @@ function renderRecipeList(root, hero) {
       const b = button(row.r.name, () => {
         craftRecipe = row.r.id;
         refresh();
-        if (matchMedia("(max-width: 700px)").matches)
-          detail.scrollIntoView({ block: "start" });
+        if (matchMedia("(max-width: 800px)").matches) detail.focus();
       });
       b.className = "recipe-option kit-recipe";
       b.dataset.rowKey = row.r.id;
@@ -527,16 +526,15 @@ function renderRecipeDetail(root, hero, r, item) {
     );
   const profession = S.engine.professions.find((p) => p.id === r.profession_id);
   const requirements = [
-    r.service && (r.service + (r.facility_rank ? " · ступень " + r.facility_rank : "")),
-    ...(r.tools || []),
-    ...names(r.equipment),
-    ...(r.locations || []).map((id) => node(id)?.name || id),
-  ];
+    ["Сооружение",r.service && (r.service + (r.facility_rank ? " · ступень " + r.facility_rank : ""))],
+    ["Инструменты",[...(r.tools || []),...names(r.equipment)].join(", ")],
+    ["Места",(r.locations || []).map((id) => node(id)?.name || id).join(", ")],
+  ].filter(([,value]) => value);
   const companion = craftCompanionContext?.recipe === r.id && craftCompanionContext.hero === hero
     ? { npc: craftCompanionContext.npc, action: craftCompanionContext.action } : null;
   const sponsorship = companion && companionActionState(S, actor, hero, companion);
   root.innerHTML =
-    '<div class="kit-row">' +
+    '<div class="kit-row recipe-result">' +
     recipeIcon(r,item) +
     '<div class="kit-grow"><div class="eyebrow">' +
     esc(
@@ -570,7 +568,8 @@ function renderRecipeDetail(root, hero, r, item) {
     esc(recipeQuality(item)) +
     "</small>" +
     (requirements.length
-      ? '<p class="muted">' + esc(requirements.join(" · ")) + "</p>"
+      ? '<dl class="recipe-requirements">' + requirements.map(([label,value]) =>
+        '<div><dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd></div>').join("") + "</dl>"
       : "") +
     (sponsorship?.action ? '<p class="muted">' + esc(sponsorship.npc.title + " · " +
       (companionTerms(sponsorship.action) || "Ремесленная услуга")) + "</p>" : "") +
@@ -632,6 +631,7 @@ function renderRecipeDetail(root, hero, r, item) {
           : project.status === "failed"
             ? "Проверка изготовления не удалась"
             : "Материалы зарезервированы. Проект можно продолжить на стоянке.",
+        project.status === "done" ? "success" : undefined,
       );
     } finally {
       if (create.isConnected) refresh();
@@ -688,9 +688,17 @@ function renderRecipeDetail(root, hero, r, item) {
             "</b></div>"
           : "");
       if (quote.bonuses.length) box.insertAdjacentHTML("beforeend","<small>"+esc(effectLabels(quote.bonuses).join(" · "))+"</small>");
-      $("craftNotice").textContent = reasons.length
-        ? reasons.join(" · ")
-        : needsProject
+      const notice = $("craftNotice");
+      notice.classList.toggle("game-bad",!!reasons.length);
+      if (reasons.length) {
+        const list = document.createElement("ul");
+        for (const reason of reasons) {
+          const line = document.createElement("li");
+          line.textContent = reason;
+          list.append(line);
+        }
+        notice.replaceChildren(list);
+      } else notice.textContent = needsProject
           ? "Материалы будут зарезервированы. Работу можно продолжить в проектах."
           : "Результат ×" +
             payload().qty * r.quantity +
@@ -757,6 +765,7 @@ function learnBlueprintDialog(id) {
     "learnBlueprint", () => ({hero,stack:id}), "Изучить");
 }
 function renderProjects(root, hero) {
+  root.replaceChildren();
   root.classList.add("kit-projects");
   const groups = { active: [], paused: [], done: [] };
   const labels = {
@@ -877,8 +886,7 @@ function renderProjects(root, hero) {
     }
     root.append(section);
   }
-  if (!root.children.length && root.id === "craftProjectRows")
-    root.innerHTML = emptyScene("Пока нет производственных проектов.");
+  if (root.id === "craftProjectRows") root.parentElement.hidden = !root.children.length;
   if (!S.engine.projects.length && root.id !== "craftProjectRows")
     root.append(
       button("Открыть книгу рецептов", () => openCraftTab("recipes")),

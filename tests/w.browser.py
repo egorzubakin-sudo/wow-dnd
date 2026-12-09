@@ -33,6 +33,8 @@ page.evaluate("""async () => {
   switchTab('bags');
 }""")
 page.locator('#bagRows').get_by_role('button',name='Холщовая сумка × 1').click()
+assert page.locator('.attachment-bag .inventory-fitting').count() == 5
+assert page.locator('#bagRows .inventory-cell-empty').count() > 0
 assert not page.locator('#modalwrap').is_visible()
 assert page.locator('#inventoryInspector').get_by_text('Холщовая сумка',exact=True).is_visible()
 page.get_by_role('button',name='Показать списком').click()
@@ -42,7 +44,11 @@ assert page.locator('#inventoryInspector').get_by_text('Холщовая сум�
 btn('Установить')
 page.locator('#engineForm button[type=submit]').click()
 page.wait_for_function("inventoryTotals(S,'member:'+chosen()).limit===22")
-page.get_by_text('Ячейки',exact=False).first.wait_for()
+assert page.locator('#bagCapacity progress').get_attribute('max') == '22'
+page.evaluate("switchTab('bank'); changeBankOwner('')")
+assert page.locator('.inventory-cells > *').count() == 36
+page.get_by_role('button',name='Следующая страница').click()
+assert page.get_by_text('Ячейки 37–72 / 100',exact=True).is_visible()
 page.evaluate("showCompanyCamp()")
 assert page.get_by_role('heading',name='Благоустройство',exact=True).is_visible()
 page.locator('#companyBranches').get_by_role('button',name='Учебная походная артель',exact=False).click()
@@ -52,6 +58,8 @@ page.wait_for_function("companyProjects(S).some(row=>row.target==='demo-prog-art
 page.locator('#companyConstruction').get_by_role('button',name='Вложить время').click()
 page.locator('#engineForm button[type=submit]').click()
 page.wait_for_function("companyProjects(S)[0].left===2")
+assert page.get_by_role('progressbar',name='Рабочие часы').get_attribute('value') == '1'
+assert page.get_by_role('progressbar',name='Внесено из казны').is_visible()
 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
 page.evaluate("openCraftTab('recipes')")
 assert page.get_by_role('button',name='Чертежи в сумках',exact=True).is_visible()

@@ -152,6 +152,83 @@ function openCatalogItem(id, hero = "") {
     button("Удалить запись", () => openCatalogRemoval({entries:[{table:"items",id}]},() => catalogRecords("items",hero))),
     button("К списку предметов", () => catalogRecords("items", hero)));
 }
+const workshopEffectLabels = {
+  check:"Модификатор проверки",advantage:"Преимущество",disadvantage:"Помеха",loot:"Обычная добыча",
+  rare_chance:"Шанс редкой находки",rare_quantity:"Количество редких находок",craft_time:"Время ремесла",
+  craft_gold:"Цена изготовления",trade_price:"Цена на рынке",stay_hours:"Часы стоянки",capacity:"Вместимость",
+  construction_speed:"Скорость строительства",reputation:"Репутация",unlock_recipe:"Открыть рецепт",
+  unlock_activity:"Открыть занятие",unlock_option:"Открыть вариант задания",manual:"За игровым столом",
+};
+function mountWorkshopEffects(key,initial) {
+  const list = $(key);
+  const append = (effect) => {
+    const row = document.createElement("details");
+    const stem = key+"-"+crypto.randomUUID();
+    row.className = "workshop-effect";
+    row.innerHTML = "<summary>"+esc(effect.description || "Новый эффект")+"</summary>"+
+      '<div class="workshop-fields">'+
+      pick("Тип",stem+"-kind",Object.entries(workshopEffectLabels),effect.kind || "manual")+
+      area("Описание",stem+"-description",effect.description || "")+
+      input("Значение",stem+"-value","number",effect.value ?? "",'step="1"')+
+      input("Применений",stem+"-uses","number",effect.uses ?? "",'min="1" max="1000" step="1"')+
+      input("Группа",stem+"-group","text",effect.group || "")+
+      pick("Область",stem+"-scope",[["","По умолчанию"],["hero","Герой"],["company","Компания"]],effect.scope || "")+
+      '<div id="'+stem+'-target"></div>'+
+      check("Складывается",stem+"-stack",!!effect.stack)+check("Скрыт от игрока",stem+"-hidden",!!effect.hidden)+
+      '</div><details><summary>Условия применения</summary><div class="workshop-fields">'+
+      effectContextKeys.map((part) => {
+        const refs = {region:"regions",location:"nodes",profession:"professions",faction:"factions",equipment:"items"};
+        const labels = {region:"Регион",location:"Место",phase:"Фаза",terrain:"Местность",climate:"Климат",profession:"Профессия",
+          activity:"Занятие",faction:"Фракция",stat:"Характеристика",skill:"Навык",event:"Событие",equipment:"Снаряжение"};
+        const choices = refs[part] ? pairs(records(S,refs[part])) : part === "phase" ? Object.entries(phases) :
+          part === "stat" ? Object.entries(stats) : part === "skill" ? Object.keys(skills).map((name) => [name,name]) : null;
+        const value = effect.conditions?.[part] || "";
+        return choices ? pick(labels[part],stem+"-"+part,[["","Любое"],...choices,
+          ...(value && !choices.some(([id]) => id === value) ? [[value,value]] : [])],value) :
+          input(labels[part],stem+"-"+part,"text",value);
+      }).join("")+'</div></details>';
+    list.append(row);
+    const target = () => {
+      const current = $(stem+"-targetValue")?.value ?? effect.target ?? "";
+      const catalog = {unlock_recipe:"recipes",unlock_activity:"professions",unlock_option:"solutions"}[val(stem+"-kind")];
+      const choices = catalog ? pairs(records(S,catalog)) : [];
+      $(stem+"-target").innerHTML = catalog ? pick("Открывает",stem+"-targetValue",[["","Выберите запись"],...choices,
+        ...(current && !choices.some(([id]) => id === current) ? [[current,current]] : [])],current) :
+        input("Цель эффекта",stem+"-targetValue","text",current);
+    };
+    $(stem+"-kind").onchange = target;
+    target();
+    $(stem+"-description").oninput = (e) => { row.firstElementChild.textContent = e.target.value || "Новый эффект"; };
+    const remove = button("Удалить эффект",() => { row.remove(); $(key+"Add").focus(); });
+    remove.type = "button";
+    remove.className = "ghost";
+    row.append(remove);
+    row.readEffect = () => {
+      const next = {...effect,kind:val(stem+"-kind"),description:val(stem+"-description")};
+      for (const part of ["value","uses","group","scope","target"]) {
+        const value = $(stem+"-"+(part === "target" ? "targetValue" : part))?.value || "";
+        if (value) next[part] = ["value","uses"].includes(part) ? Number(value) : value;
+        else delete next[part];
+      }
+      for (const part of ["stack","hidden"]) {
+        if ($(stem+"-"+part).checked) next[part] = true;
+        else if (Object.hasOwn(effect,part)) next[part] = false;
+      }
+      const conditions = Object.fromEntries(effectContextKeys.map((part) => [part,val(stem+"-"+part)]).filter(([,value]) => value));
+      if (Object.keys(conditions).length) next.conditions = conditions;
+      else delete next.conditions;
+      return next;
+    };
+    return row;
+  };
+  for (const effect of initial || []) append(effect);
+  $(key+"Add").onclick = () => {
+    const row = append({kind:"manual",description:""});
+    row.open = true;
+    row.querySelector("textarea").focus();
+  };
+  return () => [...list.children].map((row) => row.readEffect());
+}
 function editCatalogRow(table, old = null, options = {}) {
   if (player || previewReadOnly || actor?.role !== "master") return;
   const path = tables[table][1], recipe = path === "engine.recipes", item = path === "engine.items";
@@ -168,6 +245,8 @@ function editCatalogRow(table, old = null, options = {}) {
   let picture = null;
   const id = old?.id || crypto.randomUUID();
   const example = sampleRow(table);
+  const effectFields = new Map(columnsList.filter(({name}) => ["effects","mechanics"].includes(name))
+    .map(({name,index}) => [name,{key:"catalogEffects"+index}]));
   const arrayFields = {equipment:"items",locations:"nodes",factions:"factions",recipes:"recipes",craft_properties:"craftProperties"};
   const structured = {
     experiment:[["skill","Навык",Object.keys(skills)],["stat","Характеристика",Object.keys(stats)],
@@ -179,7 +258,7 @@ function editCatalogRow(table, old = null, options = {}) {
   };
   const fieldMarkup = columnsList.map((field) => {
     const key = "catalogEdit" + field.index, name = field.name, schema = describeField(table,field,example || {});
-    const label = (fieldPurposes[name] || name) + (field.optional ? "" : " *");
+    const label = (fieldPurposes[name] || ({effects:"Ситуативные эффекты",mechanics:"Игровые эффекты"})[name] || name) + (field.optional ? "" : " *");
     const value = name === "id" ? id : old?.[name];
     if (schema.reference)
       return pick(label,key,[["","Выберите запись"],...records(S,schema.reference).map((row) => [row.id,catalogRowLabel(row)])],value ?? "");
@@ -188,6 +267,9 @@ function editCatalogRow(table, old = null, options = {}) {
     if (field.type === "bool" || schema.allowed)
       return pick(label,key,[["","Не задано"],...(schema.allowed || ["true","false"]).map((x) => [x,x])],value == null ? "" : String(value));
     if (field.type === "json") {
+      const editor = effectFields.get(name);
+      if (editor) return '<details class="workshop-effects"><summary>'+esc(label)+'</summary>'+
+        '<div id="'+editor.key+'"></div><button type="button" class="ghost" id="'+editor.key+'Add">Добавить эффект</button></details>';
       if (arrayFields[name])
         return '<label class="field">' + esc(label) + '<select id="'+key+'" multiple size="4">' +
           records(S,arrayFields[name]).map((row) => '<option value="'+esc(row.id)+'"'+
@@ -220,6 +302,12 @@ function editCatalogRow(table, old = null, options = {}) {
       if (!existing && columns(table).some((column) => column.name === "source" && column.type === "json"))
         next.source ??= {origin:"house"};
       for (const field of columnsList) {
+        const effects = effectFields.get(field.name);
+        if (effects) {
+          const value = effects.read();
+          if (value.length || old?.[field.name] != null) next[field.name] = value;
+          continue;
+        }
         const el = $("catalogEdit"+field.index);
         if (structured[field.name]) {
           const data = {...old?.[field.name]};
@@ -242,6 +330,7 @@ function editCatalogRow(table, old = null, options = {}) {
       if (options.state) options.state.copy = null;
       toast("Запись сохранена","success");
     },"Сохранить запись",options.host);
+  for (const [name,field] of effectFields) field.read = mountWorkshopEffects(field.key,old?.[name]);
   if (icon) $("catalogPicture").onclick = () => openIconPicker({
     category:item ? itemIconCategory(old) : recipe ? "resources" : "professions",
     current:picture || old || {}, onSave:(choice) => {

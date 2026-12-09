@@ -163,7 +163,9 @@ assert page.locator('#gameHero').count()==0
 page.locator('#activitiesGrid button').filter(has_text='Горное дело').click()
 assert 'Сл ' not in page.locator('#activityCheck').inner_text()
 submit()
-assert 'Медная руда × 4' in page.locator('#modalBody').inner_text()
+loot = page.locator('#modalBody .loot-result').filter(has_text='Медная руда')
+assert loot.get_by_text('×4',exact=True).is_visible()
+assert loot.get_by_text('Обычное',exact=True).is_visible()
 assert 'Сл ' not in page.locator('#modalBody').inner_text()
 assert page.evaluate("currentStay(S).spent[actor.heroes[0]]")==1
 btn('Открыть сумки')

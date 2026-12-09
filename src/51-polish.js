@@ -391,6 +391,7 @@ function bankWithdrawal(stackId = "") {
   const hero = chosen();
   if (!hero || !owned(actor, hero) || !sharedAccess(S, actor, hero)) return;
   commandForm("Получить из банка",
+    '<p class="muted">'+esc("Общий банк → "+memberName(heroOf(S,hero)))+'</p>'+
     input("Золото (0 — предмет)", "wg", "number", 0) +
     pick("Стопка", "ws", pairs(S.company.inventory.filter((x) => !x.owner && canSeeStack(x) && inventoryAvailable(x))), stackId) +
     input("Количество предметов", "wq", "number", 1), "withdraw",

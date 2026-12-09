@@ -19,20 +19,38 @@ function downloadProgressionReport() {
   if (!player) downloadText("atlas-profession-migration-report.json",JSON.stringify(progressionPlan(S).report,null,2));
 }
 let personalInventoryQuery = "", personalInventoryGroup = "", personalInventoryOrder = "name";
-function progressionInventoryControls(hero) {
-  return '<div class="visual-filters">' +
+function inventoryGroupTabs(group, choose) {
+  const icons = {gear:"armour:Shield_Naxxramas_D_01",resources:"trade:mining",consumables:"trade:alchemy",plans:"trade:Scroll",other:"misc:Bag_02"};
+  return '<div class="kit-tabs inventory-groups" aria-label="Категории предметов">'+
+    [["","Все"],...Object.entries(inventoryGroups)].map(([id,label]) => '<button class="kit-tab" aria-pressed="'+
+      (id === group)+'" onclick="'+choose+'('+jsid(id)+')">'+
+      libraryIcon(null,icons[id] || iconDefaults.nav.bank)+
+      esc(label)+'</button>').join("")+'</div>';
+}
+function setPersonalInventoryGroup(group) {
+  personalInventoryGroup = group;
+  $("bagRows").innerHTML = personalSlots(chosen(),true) || emptyScene("В этой категории нет предметов.");
+  $("main").querySelectorAll(".inventory-groups button").forEach((el,index) =>
+    el.setAttribute("aria-pressed",String(index === ["",...Object.keys(inventoryGroups)].indexOf(group))));
+  renderInventoryInspector();
+}
+function progressionInventoryControls(hero, workspace) {
+  return (workspace ? inventoryGroupTabs(personalInventoryGroup,"setPersonalInventoryGroup") : "")+
+    '<div class="visual-filters inventory-toolbar">' +
     input("Поиск по сумкам","personalInventoryQuery","search",personalInventoryQuery) +
-    pick("Группа","personalInventoryGroup",[["","Все группы"],...Object.entries(inventoryGroups)],personalInventoryGroup) +
+    (!workspace ? pick("Группа","personalInventoryGroup",[["","Все группы"],...Object.entries(inventoryGroups)],personalInventoryGroup) : "") +
     pick("Сортировка","personalInventoryOrder",[["name","По названию"],["qty","По количеству"],["quality","По редкости"]],personalInventoryOrder) +
+    (workspace ? '<button id="personalInventoryView" class="ghost" onclick="togglePersonalInventoryView()">'+
+      (personalInventoryList ? "Показать ячейки" : "Показать списком")+'</button>' : "")+
     (progressionEnabled(S) ? visualAction("Передать ресурсы","inventoryBatchDialog("+jsid(hero)+")") : "") + "</div>";
 }
 function bindProgressionInventory(hero) {
   for (const id of ["personalInventoryQuery","personalInventoryGroup","personalInventoryOrder"]) if ($(id))
     $(id).oninput = () => {
       personalInventoryQuery = val("personalInventoryQuery");
-      personalInventoryGroup = val("personalInventoryGroup");
+      if ($("personalInventoryGroup")) personalInventoryGroup = val("personalInventoryGroup");
       personalInventoryOrder = val("personalInventoryOrder");
-      const rows = personalSlots(hero);
+      const rows = personalSlots(hero,!!$("bagRows").closest(".inventory-workspace"));
       $("bagRows").innerHTML = rows || emptyScene("По выбранным фильтрам предметов нет.");
       if (!$("modalwrap").classList.contains("open")) renderInventoryInspector();
     };
@@ -41,9 +59,11 @@ function inventoryCapacitySummary(owner) {
   const {used,limit,attach} = inventoryTotals(S,owner);
   const installs = S.company.inventory.filter((row) => (row.owner || "") === owner &&
     row.installed?.kind === (owner ? "bag" : "wagon")).length;
-  return '<p class="' + (used > limit ? 'game-bad' : 'muted') + '">' +
-    esc("Ячейки " + used + " / " + limit + " · Свободно " + Math.max(0,limit-used) +
-      (used > limit ? " · Переполнение " + (used-limit) : "") + " · Оборудование " + installs + " / " + attach) + "</p>";
+  return '<div class="inventory-capacity'+(used > limit ? ' is-overfull' : '')+'"><div><strong>'+
+    esc(used+" / "+limit)+'</strong><span> ячеек</span></div><progress aria-label="Заполнение хранилища" max="'+
+    Math.max(1,limit)+'" value="'+Math.min(used,limit)+'"></progress><small>'+
+    esc(used > limit ? "Переполнение: "+(used-limit) : "Свободно "+(limit-used))+
+    ' · Оборудование '+esc(installs+" / "+attach)+'</small></div>';
 }
 function inventoryAttachments(owner) {
   const rows = S.company.inventory.filter((row) => (row.owner || "") === owner && canSeeStack(row));
@@ -51,11 +71,18 @@ function inventoryAttachments(owner) {
     .map(([kind,title]) => {
       const items = rows.filter((row) => kind === "pending" ? row.pending : row.installed?.kind === kind);
       const relevant = kind === (owner ? "bag" : "wagon");
-      if (!items.length && !relevant) return "";
-      const remaining = relevant ? Math.max(0,inventoryTotals(S,owner).attach - items.length) : 0;
-      const slots = relevant ? '<div class="inventory-slots">' + items.map(slotButton).join("") +
-        '<span class="inventory-empty-slots">' + esc("Свободных мест: "+remaining) + '</span></div>' : slotGrid(items);
-      return '<section class="inventory-attachment"><h3>'+esc(title+" · "+items.length)+'</h3>'+slots+'</section>';
+      if (!items.length && !relevant && !(owner && kind === "gear")) return "";
+      const installed = new Map(items.map((row) => [row.installed?.slot,row]));
+      const count = relevant ? inventoryTotals(S,owner).attach : 0;
+      const base = kind === "bag" ? '<span class="inventory-fitting inventory-base" title="Базовый рюкзак">'+
+        uiIcon("bank")+'<small>'+inventoryRules(S).personal+'</small></span>' : "";
+      const slots = relevant ? '<div class="inventory-slots">'+base+Array.from({length:Math.min(count,24)},(_,index) => {
+        const row = installed.get(index+1);
+        return row ? '<div class="inventory-fitting">'+slotButton(row)+'<small>+'+esc(inventoryDefinition(S,row).capacity || 0)+'</small></div>' :
+          '<span class="inventory-fitting inventory-cell-empty" title="'+esc("Свободное место "+(index+1))+'" aria-hidden="true">'+(index+1)+'</span>';
+      }).join("")+'</div>'+(count > 24 ? '<small>Всего мест: '+count+'</small>'+slotGrid(items.filter((row) => row.installed.slot > 24)) : "") :
+        items.length ? slotGrid(items) : '<small>Снаряжение можно установить из сумок.</small>';
+      return '<section class="inventory-attachment attachment-'+kind+'"><h3>'+esc(title+" · "+items.length)+'</h3>'+slots+'</section>';
     }).join("");
 }
 function inventoryItemActions(row) {
@@ -112,6 +139,38 @@ function inventorySettingsDialog() {
 }
 const atlasLegacyCamp = renderCampV2;
 let legacyCampDetails = false, campUpgradeSelection = "";
+const campBranchVisuals = new Map(companyBranches.map(([name],index) => [name,
+  [["contracts","dragon"],["craft","forge"],["bank","market"],["mail","city"],["camp","camp"],["achievements","history"]][index]]));
+const campUpgradeIcons = new Map(companyBranches.flatMap(([,names],index) => names.map((name,tier) => [name,[
+  ["weapons:Bow_01","armour:Shield_Naxxramas_D_01","places:Blackrock_01"],
+  ["misc:Wrench_01","trade:Elixir_01","trade:Disenchant"],
+  ["misc:Fork-Knife","trade:LeadedVial","misc:Bag_03"],
+  ["trade:Scroll","misc:Coin_01","misc:Map02"],
+  ["misc:Food_121_ButterMeat","places:ElwynnForest","places:Durotar"],
+  ["armour:GuildTabard_01","misc:Book_01","misc:Trophy_Argent"]
+][index][tier]])));
+function campUpgradeIcon(row) {
+  const icon = campUpgradeIcons.get(row.talent);
+  return libraryIcon(row.sourceRow,installedIconIds.has(icon) ? icon : iconDefaults.nav.camp);
+}
+function campMaterialsMarkup(materials, reserved) {
+  return materials.length ? '<ul class="camp-materials">'+materials.map((line) => {
+    const item = S.engine.items.find((row) => row.id === line.item_id);
+    const count = reserved?.(line);
+    return '<li>'+itemIcon(item)+'<span>'+esc(item?.name || "Материал")+'</span><b>'+
+      esc(count == null ? "×"+line.quantity : count+" / "+line.quantity)+'</b></li>';
+  }).join("")+'</ul>' : "";
+}
+function campProgress(label,complete,total,format) {
+  return '<div class="camp-progress"><span>'+esc(label)+'</span><b>'+esc(format(complete)+" / "+format(total))+
+    '</b><progress aria-label="'+esc(label)+'" max="'+Math.max(1,total)+'" value="'+complete+'"></progress></div>';
+}
+function notifyConstructionCompletion(previous,name,payload) {
+  const target = payload.facility ? payload.facility+" · "+payload.tier : payload.target;
+  const completed = companyProjects(S).find((row) => row.status === "done" && !previous.has(row.id) &&
+    (name === "campStart" ? row.target === target : row.id === payload.project));
+  if (completed) toast("Улучшение открыто: "+completed.name,"quest");
+}
 function showCompanyCamp(legacy = false) {
   legacyCampDetails = legacy;
   switchTab("camp");
@@ -124,29 +183,42 @@ renderCampV2 = function () {
   }
   const hero = chosen(), manager = sharedEquipmentManager(actor) && !previewReadOnly;
   const rows = companyUpgradeDefinitions(S).filter((row) => !row.hidden || !player);
-  const projects = companyProjects(S);
+  const projects = companyProjects(S).filter((row) => !row.hidden || !player);
+  const active = projects.filter(activeConstruction);
+  const finished = projects.filter((row) => !activeConstruction(row));
+  const acquired = rows.filter((row) => S.company.talents[row.talent]);
   $("main").innerHTML = '<div class="atlas-kit">' + sectionHeader("Лагерь компании","Развитие общего лагеря",
-    visualAction("Специалисты и настройки","showCompanyCamp(true)") + kitHeroSelect(hero) +
-    (!player && node(currentStay(S)?.location)?.type === "city" ? visualAction("Аренда мастерской","rentalForm()") : "")) +
-    '<section class="kit-panel"><h3>Строительство</h3><div id="companyConstruction"></div></section>' +
+    kitHeroSelect(hero) + visualMenu("Действия в лагере",visualAction("Специалисты и настройки","showCompanyCamp(true)") +
+      (!player && node(currentStay(S)?.location)?.type === "city" ? visualAction("Аренда мастерской","rentalForm()") : ""))) +
+    '<section class="camp-construction"><div class="kit-subhead"><h3>Строительство</h3><small>В работе и на паузе: '+active.length+'</small></div>'+
+    '<div id="companyConstruction"></div>'+
+    (finished.length ? '<details class="camp-construction-history"><summary>Завершённые и отменённые проекты · '+finished.length+'</summary><div id="campFinished"></div></details>' : "")+'</section>' +
     '<div class="camp-tree-layout"><div id="companyBranches"></div><aside class="kit-panel" id="companyUpgradeDetail" tabindex="-1" aria-label="Выбранное улучшение"></aside></div>' +
-    '<section class="kit-panel"><h3>Обоз и трофеи</h3>'+inventoryCapacitySummary("")+inventoryAttachments("")+
+    (acquired.length ? '<section class="camp-acquired">'+kitSubhead("Приобретённые улучшения")+
+      '<div>'+acquired.map((row) => '<span title="'+esc(row.name)+'">'+campUpgradeIcon(row)+esc(row.name)+'</span>').join("")+'</div></section>' : "")+
+    '<section class="camp-hold"><h3>Обоз и трофеи</h3>'+inventoryCapacitySummary("")+inventoryAttachments("")+
     visualAction("Открыть общий банк","switchTab(\'bank\')")+'</section>' + companyEffectPanel() + "</div>";
   bindKitHero();
   const work = $("companyConstruction");
-  if (!projects.length) work.innerHTML = emptyScene("Выберите улучшение, чтобы начать строительство.");
-  for (const project of projects.filter((row) => !row.hidden || !player).sort((a,b) => Number(activeConstruction(b))-Number(activeConstruction(a)))) {
+  if (!active.length) work.innerHTML = emptyScene("Выберите улучшение, чтобы начать строительство.");
+  for (const project of [...active,...finished]) {
     const card = document.createElement("article");
-    card.className = "card";
-    card.innerHTML = "<h4>"+esc(project.name)+"</h4><p>"+esc(({active:"В работе",paused:"Приостановлен",done:"Завершён",cancelled:"Отменён"})[project.status])+
-      " · "+esc(timeLabel(project.left))+" осталось · "+esc(goldText(project.gold || 0))+"</p><progress max='"+esc(project.hours)+"' value='"+esc(project.hours-project.left)+"'></progress>"+
-      (project.reserve ? '<p class="muted">'+esc(project.materials.map((row) =>
-        (S.engine.items.find((item) => item.id === row.item_id)?.name || "Материал")+" "+(row.quantity-constructionNeed(project,row.item_id))+"/"+row.quantity).join(" · "))+'</p>' : "");
+    card.className = "camp-project";
+    const definition = rows.find((row) => row.id === (project.facility || project.target));
+    const state = {active:"В работе",paused:"Приостановлен",done:"Завершён",cancelled:"Отменён"}[project.status];
+    card.innerHTML = '<header>'+(definition ? campUpgradeIcon(definition) : uiIcon("camp"))+
+      '<div><h4>'+esc(project.name)+'</h4><small>'+esc(state)+'</small></div></header>'+
+      (activeConstruction(project) ?
+        campProgress("Рабочие часы",project.hours-project.left,project.hours,timeLabel)+
+        campProgress("Внесено из казны",project.gold || 0,project.gold || 0,goldText)+
+        campMaterialsMarkup(project.materials,(line) => line.quantity-constructionNeed(project,line.item_id)) : "");
     const contributors = new Map();
     for (const entry of project.contributors || [])
       contributors.set(entry.hero,(contributors.get(entry.hero) || 0)+entry.hours);
-    if (contributors.size) card.insertAdjacentHTML("beforeend","<small>" + [...contributors].map(([id,hours]) =>
-      esc(memberName(S.company.members.find((row) => row.id === id)) + " · " + timeLabel(hours))).join(" · ") + "</small>");
+    if (contributors.size) card.insertAdjacentHTML("beforeend",'<div class="camp-contributors">' + [...contributors].map(([id,hours]) => {
+      const member = S.company.members.find((row) => row.id === id && (!player || !row.hidden));
+      return member ? '<span>'+kitAvatar(member)+esc(memberName(member)+" · "+timeLabel(hours))+'</span>' : "";
+    }).join("") + "</div>");
     const actions = document.createElement("div");
     actions.className = "actions";
     if (project.status === "active" && currentStay(S)) {
@@ -163,64 +235,77 @@ renderCampV2 = function () {
         companyProjectAction(project,"campStatus",project.status === "paused" ? "active" : "paused")),
       button("Отменить строительство",() => companyProjectAction(project,"campStatus","cancelled")));
     card.append(actions);
-    work.append(card);
+    (activeConstruction(project) ? work : $("campFinished")).append(card);
   }
   const branches = $("companyBranches"), detail = $("companyUpgradeDetail");
-  const visuals = [["contracts","dragon"],["craft","forge"],["bank","market"],
-    ["mail","city"],["camp","camp"],["achievements","history"]];
   const selected = rows.find((row) => row.id === campUpgradeSelection) || rows[0];
   const stateFor = (row) => {
     const open = !!S.company.talents[row.talent];
     const project = projects.find((j) => j.target === row.id && activeConstruction(j));
-    const blocked = (row.requires || []).some((id) => !S.company.talents[id]);
-    return {open,project,blocked,label:open ? "Приобретено" : project ? "Строится" : blocked ? "Заблокировано" : "Доступно"};
+    const reasons = [];
+    if ((row.requires || []).some((id) => !S.company.talents[id])) reasons.push("Сначала откройте нужные улучшения.");
+    if (row.conditions && !(hero && meetsConditions(S,hero,row.conditions))) reasons.push("Условия проекта для выбранного героя не выполнены.");
+    if (row.specialist && !companySpecialists(S).some((entry) => entry.id === row.specialist && specialistAvailable(S,entry)))
+      reasons.push("Нужен доступный специалист.");
+    if ((S.company.gold || 0) < (row.gold || 0)) reasons.push("Недостаточно золота в казне.");
+    if (!currentStay(S) || S.engine.phase !== "stay") reasons.push("Строительство начинается на стоянке.");
+    return {open,project,reasons,label:open ? "Приобретено" : project ?
+      (project.status === "paused" ? "Стройка на паузе" : "Строится") : reasons.length ? "Заблокировано" : "Доступно"};
   };
   function show(row) {
     campUpgradeSelection = row.id;
     for (const el of branches.querySelectorAll("[data-upgrade]"))
       el.setAttribute("aria-pressed",String(el.dataset.upgrade === row.id));
-    const {open,project,blocked,label} = stateFor(row);
-    detail.innerHTML = "<h3>"+esc(row.name)+"</h3><p>"+esc(label+" · "+goldText(row.gold || 0)+" · "+timeLabel(row.hours || 16))+"</p>" +
-      (row.requires?.length ? "<p>"+esc("Требуется: "+row.requires.join(", "))+"</p>" : "") +
-      (row.materials?.length ? "<ul>"+row.materials.map((line) => "<li>"+esc((S.engine.items.find((item) =>
-        item.id === line.item_id)?.name || "Материал")+" × "+line.quantity)+"</li>").join("")+"</ul>" : "") +
-      (row.effects || []).map((effect) => "<p>"+esc(effect.description)+"</p>").join("");
+    const {open,project,reasons,label} = stateFor(row);
+    detail.innerHTML = '<header>'+campUpgradeIcon(row)+'<div><small>'+esc(row.branch+" · "+label)+'</small><h3>'+esc(row.name)+'</h3></div></header>'+
+      (!open ? '<p>'+esc(goldText(row.gold || 0)+" · "+timeLabel(row.hours || 16))+'</p>' : "")+
+      (row.requires?.length ? kitSubhead("Требования")+'<p>'+esc(row.requires.join(", "))+'</p>' : "")+
+      (!open ? campMaterialsMarkup(row.materials || []) : "")+
+      (row.effects?.length ? kitSubhead("Эффекты")+'<ul>'+row.effects.filter((effect) => !player || !effect.hidden)
+        .map((effect) => '<li>'+esc(effect.description)+'</li>').join("")+'</ul>' : "")+
+      (!open && !project && reasons.length ? '<ul class="camp-lock-reasons">'+reasons.map((reason) => '<li>'+esc(reason)+'</li>').join("")+'</ul>' : "");
     const content = document.createElement("div");
     content.className = "actions";
-  if (!open && !project) {
-    if (manager && !blocked && currentStay(S)) content.append(button("Начать строительство",() => companyStartDialog(hero,row)));
-    if (!player) content.append(button("Открыть решением мастера",() => commandForm("Открыть улучшение",
-      "<p>"+esc(row.name)+"</p>","campUnlock",() => ({target:row.id}))));
-  }
-  if (open && manager && currentStay(S) && productionServices.includes(row.talent)) {
-    const tier = campTier(S,row.talent)+1, target = row.talent+" · "+tier;
-    if (tier <= 3 && !projects.some((j) => j.target === target && activeConstruction(j))) {
-      const prices = facilityPrices(S,row.talent);
-      content.append(button("Развить оборудование · "+tier,() => companyStartDialog(hero,{
-        name:target,facility:row.talent,tier,gold:prices["tier"+tier+"_gp"],
-        hours:prices["tier"+tier+"_hours"] || [0,0,32,64][tier],materials:prices["tier"+tier+"_materials"],
-      })));
+    if (!open && !project) {
+      if (manager && !reasons.length) {
+        const start = button("Начать строительство",() => companyStartDialog(hero,row));
+        start.className = "primary";
+        content.append(start);
+      }
+      if (!player) content.insertAdjacentHTML("beforeend",visualMenu("Управление улучшением",
+        visualAction("Открыть решением мастера","openCampUpgradeAsMaster("+jsid(row.id)+")")));
     }
-  }
+    if (open && manager && currentStay(S) && productionServices.includes(row.talent)) {
+      const tier = campTier(S,row.talent)+1, target = row.talent+" · "+tier;
+      if (tier <= 3 && !projects.some((j) => j.target === target && activeConstruction(j))) {
+        const prices = facilityPrices(S,row.talent);
+        content.append(button("Развить оборудование · "+tier,() => companyStartDialog(hero,{
+          name:target,facility:row.talent,tier,gold:prices["tier"+tier+"_gp"],
+          hours:prices["tier"+tier+"_hours"] || [0,0,32,64][tier],materials:prices["tier"+tier+"_materials"],
+        })));
+      }
+    }
     detail.append(content);
   }
-  for (const [index,name] of [...new Set(rows.map((row) => row.branch))].entries()) {
-    const [icon,art] = visuals[index] || ["camp","camp"];
+  for (const name of new Set(rows.map((row) => row.branch))) {
+    const [icon,art] = campBranchVisuals.get(name) || ["camp","ruins"];
     const group = document.createElement("section");
     group.className = "camp-branch";
     group.innerHTML = '<header><img src="'+esc(kitArtUrl(art))+'" alt="" loading="lazy">' + uiIcon(icon) +
       '<h3>'+esc(name)+'</h3></header>';
     const track = document.createElement("div");
     track.className = "camp-track";
-    for (const row of rows.filter((entry) => entry.branch === name).sort((a,b) => a.tier-b.tier)) {
+    const upgrades = rows.filter((entry) => entry.branch === name).sort((a,b) => (a.tier || 1)-(b.tier || 1));
+    for (const [index,row] of upgrades.entries()) {
       const el = button(row.name,() => {
         show(row);
         if (matchMedia("(max-width: 800px)").matches) detail.focus();
       });
-      const {open,project,blocked,label} = stateFor(row);
+      const {open,project,reasons,label} = stateFor(row);
       el.dataset.upgrade = row.id;
-      el.dataset.state = open ? "owned" : project ? "building" : blocked ? "blocked" : "ready";
-      el.innerHTML = '<span class="camp-tier">'+esc(row.tier)+'</span><span><b>'+esc(row.name)+'</b><small>'+esc(label)+'</small></span>';
+      el.dataset.state = open ? "owned" : project ? "building" : reasons.length ? "blocked" : "ready";
+      if (index && row.requires?.includes(upgrades[index-1].talent)) el.classList.add("camp-dependent");
+      el.innerHTML = campUpgradeIcon(row)+'<span><b>'+esc(row.name)+'</b><small>'+esc("Ступень "+(row.tier || 1)+" · "+label)+'</small></span>';
       track.append(el);
     }
     group.append(track);
@@ -228,6 +313,11 @@ renderCampV2 = function () {
   }
   if (selected) show(selected);
 };
+function openCampUpgradeAsMaster(id) {
+  if (player) return;
+  const row = companyUpgradeDefinitions(S).find((upgrade) => upgrade.id === id);
+  if (row) commandForm("Открыть улучшение","<p>"+esc(row.name)+"</p>","campUnlock",() => ({target:id}));
+}
 function companyStartDialog(hero,row) {
   const materials = (row.materials || []).map((line) => (S.engine.items.find((item) =>
     item.id === line.item_id)?.name || "Материал") + " × "+line.quantity);
@@ -287,8 +377,8 @@ function recipeLearningOptions(hero,recipe) {
       visualAction("Изучить чертёж","learnBlueprintDialog("+jsid(stack.id)+")") : "") +
     (owned(actor,hero) && recipeStudyOffer(S,hero,recipe) ?
       visualAction("Изучить у наставника","studyRecipeDialog("+args+")") : "") +
-    (!player ? visualAction(h.recipes.includes(recipe.id) ? "Убрать знание" : "Выдать знание",
-      "recipeKnowledgeAction("+args+")") : "") + "</div>";
+    (!player ? visualMenu("Управление знаниями",visualAction(h.recipes.includes(recipe.id) ? "Убрать знание" : "Выдать знание",
+      "recipeKnowledgeAction("+args+")")) : "") + "</div>";
 }
 function recipeKnowledgeAction(id) {
   const hero = chosen(), forget = profile(S,hero).recipes.includes(id);

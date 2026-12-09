@@ -19,3 +19,19 @@ for width in (1440,390):
     page.keyboard.press('Escape')
     assert not dialog.is_visible()
     assert search.evaluate('(el) => el === document.activeElement')
+
+page.evaluate("switchTab('workshop')")
+page.locator('[data-workshop-section=items]').click()
+page.locator('#workshopQuery').fill('demo-prog-winter-coat')
+page.locator('.catalog-select-row').filter(has=page.locator('[data-record=demo-prog-winter-coat]')).get_by_role('button',name='Выбрать иконку',exact=False).click()
+picker = page.get_by_role('dialog',name='Библиотека иконок')
+assert picker.is_visible()
+picker.get_by_role('button',name='Закрыть',exact=True).click()
+editor = page.locator('#workshopRecordEditor')
+editor.locator('.workshop-effects > summary').click()
+editor.get_by_role('button',name='Добавить эффект').click()
+effect = editor.locator('.workshop-effect').last
+effect.get_by_label('Описание',exact=True).fill('Проверочный эффект в редакторе')
+editor.get_by_role('button',name='Сохранить запись').click()
+page.wait_for_function("""S.engine.items.find(row => row.id === 'demo-prog-winter-coat').effects
+    .some(effect => effect.description === 'Проверочный эффект в редакторе' && effect.kind === 'manual')""")

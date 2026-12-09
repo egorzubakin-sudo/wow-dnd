@@ -261,7 +261,8 @@ function renderInventoryInspector() {
   if (!panel) return;
   const slots = [...$("main").querySelectorAll("[data-inventory-id]")];
   const saved = inventorySelection.get(tab);
-  const id = slots.some((slot) => slot.dataset.inventoryId === saved) ? saved : slots[0]?.dataset.inventoryId;
+  const first = slots.find((slot) => slot.closest(".inventory-browser,.kit-bank-main,.kit-recipe-sidebar")) || slots[0];
+  const id = slots.some((slot) => slot.dataset.inventoryId === saved) ? saved : first?.dataset.inventoryId;
   const row = S.company.inventory.find((x) => x.id === id && canSeeStack(x));
   for (const slot of slots) slot.setAttribute("aria-pressed",String(slot.dataset.inventoryId === row?.id));
   const html = row ? itemDossier(row) : emptyScene("Выберите предмет, чтобы посмотреть его свойства.");
@@ -305,13 +306,58 @@ function slotGrid(rows) {
     '<div class="inventory-slots">' + rows.map(slotButton).join("") + "</div>"
   );
 }
+const inventoryPageSize = 36;
+let bankSlotPage = 0;
+const personalSlotPages = new Map();
+function inventoryCellPage(rows, owner, requestedPage, setPage) {
+  const {used,limit} = inventoryTotals(S,owner);
+  const total = Math.max(used,limit);
+  const pages = Math.max(1,Math.ceil(total/inventoryPageSize));
+  const page = Math.max(0,Math.min(requestedPage,pages-1));
+  const begin = page*inventoryPageSize, end = Math.min(total,begin+inventoryPageSize);
+  let position = 0, cells = "";
+  for (const row of rows) {
+    const size = inventorySlots(S,row);
+    for (let cell = Math.max(position,begin); cell < Math.min(position+size,end); cell++) {
+      if (cell === position) cells += slotButton(row);
+      else cells += '<button class="inventory-continuation" data-row-key="part:'+esc(row.id)+':'+(cell-position)+
+        '" data-inventory-id="'+esc(row.id)+'" aria-label="'+esc(row.name+" · ещё одна занятая ячейка")+
+        '" title="'+esc(row.name)+'" onclick="openItem('+jsid(row.id)+')">'+itemIcon(inventoryDefinition(S,row))+'<span aria-hidden="true">↳</span></button>';
+    }
+    position += size;
+    if (position >= end) break;
+  }
+  for (let cell = Math.max(begin,position); cell < end; cell++) {
+    cells += '<span class="inventory-cell-empty" data-row-key="cell:'+cell+'" aria-hidden="true">'+
+      (cell < used ? '·' : '')+'</span>';
+  }
+  return '<div class="inventory-slots inventory-cells">'+cells+'</div>'+
+    (pages > 1 ? '<nav class="inventory-pager actions" aria-label="Страницы ячеек">'+
+      '<button class="ghost" aria-label="Предыдущая страница" '+(page === 0 ? 'disabled' : '')+
+      ' onclick="'+setPage+'('+(page-1)+')">‹</button><span>Ячейки '+(begin+1)+'–'+end+' / '+total+'</span>'+
+      '<button class="ghost" aria-label="Следующая страница" '+(page === pages-1 ? 'disabled' : '')+
+      ' onclick="'+setPage+'('+(page+1)+')">›</button></nav>' : "");
+}
+function setBankSlotPage(page) {
+  bankSlotPage = page;
+  render();
+  const buttons = [...document.querySelectorAll('.inventory-pager button')];
+  (buttons.find((el) => !el.disabled) || buttons[0])?.focus({preventScroll:true});
+}
 function changeBankOwner(owner) {
   bankOwner = owner;
+  bankSlotPage = 0;
   render();
 }
 function storageGroups(rows) {
   const company = rows.filter((x) => !x.owner);
   const personal = rows.filter((x) => x.owner);
+  const showCells = progressionEnabled(S) && storageView === "grid" && !bankQuery && !bankFilter && !storageQuality && !bankFunctionalGroup;
+  if (showCells && (!bankOwner || bankOwner.startsWith("member:")))
+    return inventoryCellPage(rows,bankOwner,bankSlotPage,"setBankSlotPage");
+  if (showCells && bankOwner === "all")
+    return '<section class="storage-chest"><h3>Ячейки компании</h3>'+inventoryCellPage(company,"",bankSlotPage,"setBankSlotPage")+'</section>'+
+      (personal.length ? '<section class="storage-chest"><h3>Личное и фракционное имущество</h3>'+slotGrid(personal)+'</section>' : "");
   if (!rows.length)
     return emptyScene(
       bankQuery || bankFilter || storageQuality
@@ -353,6 +399,12 @@ function storageGroups(rows) {
     .join("");
 }
 let bankFunctionalGroup = "", bankInventorySort = "";
+function setBankInventoryGroup(group) {
+  bankFunctionalGroup = group;
+  bankSlotPage = 0;
+  render();
+  $("main").querySelector('.inventory-groups button[aria-pressed="true"]')?.focus({preventScroll:true});
+}
 renderBank = function () {
   const hero = chosen(), personalOwner = hero ? "member:" + hero : null;
   const catalogHero = personalOwner && bankOwner === personalOwner ? hero : "";
@@ -394,7 +446,7 @@ renderBank = function () {
       .map(([owner, label, icon]) => '<button class="kit-tab" aria-pressed="' + (bankOwner === owner) +
         '" onclick="changeBankOwner(' + jsid(owner) + ')">' + uiIcon(icon) + esc(label) + '</button>')
       .join("") + '</div>' : "") +
-    '<div class="kit-bank-layout inventory-workspace"><aside class="inventory-sidebar" aria-label="Обоз и вместимость">' +
+    '<div class="kit-bank-layout inventory-workspace bank-workspace"><aside class="inventory-sidebar" aria-label="Обоз и вместимость">' +
     (progressionEnabled(S) ? inventoryCapacitySummary(bankOwner === "all" ? "" : bankOwner) +
       inventoryAttachments(bankOwner === "all" ? "" : bankOwner) : "") +
     kitLink("Личные сумки", "switchTab('bags')", "bank") +
@@ -404,8 +456,8 @@ renderBank = function () {
     esc((personalOwner && bankOwner === personalOwner ? profile(S, hero).wallet : S.company.gold).toLocaleString("ru-RU")) +
     ' зм</strong></div>' +
     (hero && owned(actor, hero) && sharedAccess(S, actor, hero) ? visualAction("Получить из банка", "bankWithdrawal()") : "") +
-    '</div>' +
-    '<div class="visual-filters"><input id="bankSearch" type="search" aria-label="Поиск предметов" placeholder="Поиск предметов" value="' +
+    '</div>' + (progressionEnabled(S) ? inventoryGroupTabs(bankFunctionalGroup,"setBankInventoryGroup") : "") +
+    '<div class="visual-filters inventory-toolbar"><input id="bankSearch" type="search" aria-label="Поиск предметов" placeholder="Поиск предметов" value="' +
     esc(bankQuery) +
     '">' +
     pick(
@@ -414,7 +466,7 @@ renderBank = function () {
       [["", "Все категории"], ...categories.map((c) => [c, c])],
       bankFilter,
     ) +
-    (progressionEnabled(S) ? pick("Группа","bankFunctionalGroup",[["","Все группы"],...Object.entries(inventoryGroups)],bankFunctionalGroup) +
+    (progressionEnabled(S) ?
       pick("Сортировка","bankInventorySort",[["","Порядок хранилища"],["name","По названию"],["qty","По количеству"]],bankInventorySort) : "") +
     (!player ? pick(
       "Владелец",
@@ -465,9 +517,9 @@ renderBank = function () {
   };
   if ($("bankOwnerPicker")) $("bankOwnerPicker").onchange = () => {
     bankOwner = val("bankOwnerPicker");
+    bankSlotPage = 0;
     render();
   };
-  if ($("bankFunctionalGroup")) $("bankFunctionalGroup").onchange = () => { bankFunctionalGroup = val("bankFunctionalGroup"); render(); };
   if ($("bankInventorySort")) $("bankInventorySort").onchange = () => { bankInventorySort = val("bankInventorySort"); render(); };
   $("bankQuality").onchange = () => {
     storageQuality = val("bankQuality");
@@ -493,8 +545,20 @@ openItem = function (id) {
 };
 function itemSituationalEffects(item) {
   const effects = progressionEnabled(S) ? (item?.effects || []).filter((effect) => !player || !effect.hidden) : [];
-  return effects.length ? "<h3>Ситуативные свойства</h3><ul>" +
-    effects.map((effect) => "<li>" + esc(effect.description) + "</li>").join("") + "</ul>" : "";
+  const labels = {region:"Регион",location:"Место",phase:"Фаза",terrain:"Местность",climate:"Климат",profession:"Профессия",
+    activity:"Занятие",faction:"Фракция",stat:"Характеристика",skill:"Навык",event:"Событие",equipment:"Экипировка"};
+  const catalogs = {region:S.engine.regions,location:S.nodes,profession:S.engine.professions,faction:S.factions,equipment:S.engine.items};
+  return effects.length ? '<h3>Ситуативные свойства</h3><ul class="item-effects">' + effects.map((effect) => {
+    const penalty = effect.kind === "disadvantage" || effect.value < 0;
+    const bonus = !penalty && (effect.kind === "advantage" || effect.value > 0);
+    const conditions = Object.entries(effect.conditions || {}).map(([key,value]) => {
+      const row = catalogs[key]?.find((entry) => entry.id === value && (!player || !entry.hidden));
+      return (labels[key] || key)+": "+(row?.name || (catalogs[key] ? "по условию кампании" : value));
+    });
+    return '<li class="'+(penalty ? "effect-penalty" : bonus ? "effect-bonus" : "effect-condition")+'"><b>'+
+      esc(penalty ? "Ограничение" : bonus ? "Преимущество" : "Свойство")+'</b> '+esc(effect.description)+
+      (conditions.length ? '<small>'+esc(conditions.join(" · "))+'</small>' : "")+'</li>';
+  }).join("") + "</ul>" : "";
 }
 function itemDossier(x) {
   const id = x.id;
@@ -533,7 +597,7 @@ function itemDossier(x) {
   const sale = hero && owned(actor,hero) && tradeStock(S,x.item_id,"member:"+hero).includes(x) &&
     localMarket(S,actor).some((offer) => offer.item_id === x.item_id) ?
     visualAction("Продать","tradeDealForm("+jsid(x.item_id)+",'sell')") : "";
-  return '<article class="reader item-dossier"><div class="item-dossier-title">' +
+  return '<article class="reader item-dossier" style="--quality:'+q[2]+'"><div class="item-dossier-title">' +
       sectionArt("", "emblem", x.icon || "◆", "", stackIconSrc(x, catalog)) +
       '<div><strong style="color:' +
       q[2] +

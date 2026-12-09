@@ -211,6 +211,20 @@ const itemIconAliases = [
 const itemIconFolders = {
   "Оружие":["weapons"], "Броня":["armour"], "Ездовые питомцы":["creatures"], "Ездовые животные":["creatures"],
 };
+const equipmentIconAliases = {
+  "Оружие":[
+    [/кинжал|dagger|shortblade/u,"weapons:Shortblade_47"],
+    [/лук|\bbow\b/u,"weapons:Bow_01"],
+    [/посох|\bstaff\b/u,"weapons:Staff_109"],
+  ],
+  "Броня":[
+    [/щит|shield/u,"armour:Shield_Naxxramas_D_01"],
+    [/лат[аын]|plate/u,"armour:Plate_01"],
+    [/кольчуг|chainmail|mail/u,"armour:Mail_01"],
+    [/кожан|leather/u,"armour:Leather_01"],
+    [/ткан|cloth/u,"armour:Cloth_01"],
+  ],
+};
 function itemFallbackIcon(item) {
   if (!item) return iconCatalog.itemCategories["Прочее"];
   if (item.blueprint_recipe_id) return iconCatalog.itemCategories["Чертежи"];
@@ -223,7 +237,8 @@ function itemFallbackIcon(item) {
 function itemIconMatch(item) {
   const builtin = Object.hasOwn(iconCatalog.items,item.id) && iconCatalog.items[item.id];
   if (builtin) return builtin;
-  const names = [item.name_en,item.english_name,item.nameEn,item.rules?.name_en,item.name,
+  const tags = [item.tags,item.properties?.tags,item.rules?.tags].flatMap((value) => Array.isArray(value) ? value : []);
+  const names = [item.name_en,item.english_name,item.nameEn,item.rules?.name_en,item.name,...tags,
     String(item.id).split(":").at(-1)];
   const folders = itemIconFolders[item.category] || ["trade","misc","armour","weapons"];
   for (const name of names) {
@@ -236,9 +251,10 @@ function itemIconMatch(item) {
       if (match) return match;
     }
   }
-  if (!itemIconFolders[item.category] && !item.trade_product && !item.blueprint_recipe_id) {
+  if (!item.trade_product && !item.blueprint_recipe_id) {
     const words = names.filter((name) => typeof name === "string").join(" ").toLowerCase().replace(/[._-]/g," ");
-    const alias = itemIconAliases.find(([pattern,id]) => installedIconIds.has(id) && pattern.test(words));
+    const aliases = equipmentIconAliases[item.category] || (itemIconFolders[item.category] ? [] : itemIconAliases);
+    const alias = aliases.find(([pattern,id]) => installedIconIds.has(id) && pattern.test(words));
     if (alias) return alias[1];
   }
   return itemFallbackIcon(item);

@@ -185,7 +185,10 @@ function activityDialog(hero, profession, stay, companion = null, terms = "") {
       const roll = S.engine.rolls.find((row) => row.hero === hero && row.label === profession.name);
       const loot = gatheredResources(result).map((row) => {
         const item = S.engine.items.find((item) => item.id === row.item_id);
-        return item ? '<li' + (row.rare || ["rare","epic","legendary"].includes(item.quality) ? ' class="atlas-rare-reward"' : '') + '>'+itemIcon(item)+esc(item.name)+" × "+esc(row.qty)+(row.rare ? " · Редкая находка" : "")+"</li>" : "";
+        const quality = ITEM_QUAL.find(([id]) => id === item?.quality) || ITEM_QUAL[0];
+        return item ? '<li class="'+(row.rare || ["rare","epic","legendary"].includes(item.quality) ? 'atlas-rare-reward ' : '')+
+          'loot-result" style="--quality:'+quality[2]+'">'+itemIcon(item)+'<span><b>'+esc(item.name)+
+          '</b><small>'+esc(row.rare ? "Редкая находка" : quality[1])+'</small></span><strong>×'+esc(row.qty)+'</strong></li>' : "";
       }).join("");
       openModal(profession.name,rollCard(roll,true) +
         (loot ? '<ul class="atlas-gather-loot">'+loot+"</ul>" : "<p>"+esc(result?.result || "Добычи не оказалось.")+"</p>")+
@@ -204,19 +207,18 @@ function activityDialog(hero, profession, stay, companion = null, terms = "") {
       : details;
     const { mod, raw } = ability(info.heroProfile, info.modifiers, () => 1);
     $("activityCheck").innerHTML =
-      "<p>" +
+      '<div class="activity-check-summary"><span class="activity-d20" aria-hidden="true">d20</span><div><b>' +
       esc(
         [stats[info.modifiers.stat],info.modifiers.skill, info.modifiers.tool].filter(Boolean).join(" · "),
       ) +
-      " <strong>" +
+      "</b> <strong>" +
       esc(signed(mod)) +
       "</strong>" +
-      (raw.length > 1 ? " · преимущество" : "") +
-      "</p>" +
-      "<p>" +
+      (raw.length > 1 ? (info.modifiers.mode === "dis" ? " · помеха" : " · преимущество") : "") +
+      "<small>" +
       timeLabel(info.hours) +
       (!player || stay.showDC !== false ? " · Сл " + esc(info.dc) : "") +
-      "</p>";
+      "</small></div></div>";
   };
   if (choice) $("activityCarcass").onchange = show;
   show();
@@ -258,7 +260,7 @@ function kitStayHero(hero, stay) {
     kitAvatar(member) +
     '<div class="kit-grow"><b>' +
     esc(memberName(member)) +
-    '</b><div class="muted">' +
+    '</b>'+kitHeroSelect(hero)+'<div class="muted">' +
     esc(kitHeroDescription(p)) +
     "</div>" +
     (known.length ? "<small>" + esc(known.join(" · ")) + "</small>" : "") +
@@ -384,11 +386,10 @@ function renderStay() {
     "</p></div>" +
     actions +
     "</section>" +
-    '<div class="stay-hero-bar"><div class="kit-toolbar">' + kitHeroSelect(hero) + "</div>" +
-    kitStayHero(hero, stay) + '</div><div class="kit-staylayout"><section>' +
-    kitSubhead("Занятия") +
+    '<div class="stay-hero-bar">' + kitStayHero(hero, stay) + '</div><div class="kit-staylayout"><section>' +
     (stay.limits ? '<p class="kit-notice">' + esc(stay.limits) + "</p>" : "") +
-    '<div class="actions" id="stayDailyActions"></div><div class="kit-activitygrid" id="activitiesGrid"></div>' +
+    kitSubhead("Общедоступные занятия") + '<div class="kit-activitygrid" id="stayCommonActivities"></div><div class="actions" id="stayDailyActions"></div>'+
+    kitSubhead("Профессиональные занятия") + '<div class="kit-activitygrid" id="activitiesGrid"></div>' +
     '<details id="stayUnavailable" hidden><summary>Недоступные занятия</summary><ul></ul></details>' +
     kitSubhead("Торговля и инфраструктура") + '<div class="kit-panel kit-task-panel" id="stayServices"></div>' +
     '<details class="kit-panel"><summary>История и дополнительные действия</summary>' +
@@ -398,6 +399,13 @@ function renderStay() {
     stayLocalNews(stay) + '<div class="kit-panel kit-task-panel" id="stayTasks"></div></aside></div></div>';
   bindKitHero();
   const list = $("activitiesGrid");
+  const common = $("stayCommonActivities");
+  function foldActivity(name,reason) {
+    const folded = $("stayUnavailable"), row = document.createElement("li");
+    row.textContent = name + " · " + reason;
+    folded.querySelector("ul").append(row);
+    folded.hidden = false;
+  }
   if (hero && owned(actor, hero)) {
     const professions = S.engine.professions.filter(
       (p) =>
@@ -427,24 +435,19 @@ function renderStay() {
       )
         continue;
       if (state.reason) {
-        const folded = $("stayUnavailable"), row = document.createElement("li");
-        row.textContent = profession.name + " · " + state.reason;
-        folded.querySelector("ul").append(row);
-        folded.hidden = false;
+        foldActivity(profession.name,state.reason);
         continue;
       }
       const rows = gatheringRows(S,stay.region,profession.id);
-      list.append(
+      (profession.id === "forage" ? common : list).append(
         kitActivityCard({
           name: profession.name,
           picture: kitActivityPicture(profession.id),
           icon: professionIcon(profession),
           description: "",
           loot: activityLoot(rows).slice(0,3).map((item) => item.name).join(", "),
-          stamp: rows.length
-            ? timeLabel(profession.id === "skinning" ? 1 / 6 : rows[0].hours || (profession.id === "forage" ? 2 : 1))
-            : "",
-          status: "Доступно",
+          stamp: timeLabel(state.details.hours),
+          status: profession.id === "forage" ? "Без профессии" : "Начать занятие",
           reason: state.reason,
           action: () => activityDialog(hero, profession, stay),
         }),
@@ -453,7 +456,7 @@ function renderStay() {
     list.append(
       kitActivityCard({
         name: "Ремесло",
-        picture: kitArtUrl("market"),
+        picture: kitArtUrl("forge"),
         icon: uiIcon("craft"),
         stamp: "Книга рецептов",
         description: "Создавайте предметы и продолжайте проекты.",
@@ -466,18 +469,21 @@ function renderStay() {
     list.innerHTML = emptyScene("Выберите героя, чтобы увидеть занятия.");
   if (progressionEnabled(S)) {
     if (hero && owned(actor,hero)) {
-      list.prepend(kitActivityCard({name:"Отдых",picture:kitArtUrl("camp"),icon:uiIcon("rest"),
-        description:"Проведите время у костра.",status:"Доступно",reason:remaining(S,hero) > 0 ? "" : "Время исчерпано",
+      if (remaining(S,hero) > 0) common.append(kitActivityCard({name:"Отдых",picture:kitArtUrl("camp"),icon:uiIcon("rest"),
+        description:"Проведите время у костра.",status:"Отдохнуть",
         action:() => commandForm("Отдохнуть",input("Часы","progressionRest","number",1),"rest",
           () => ({hero,hours:num("progressionRest")}))}));
-      list.prepend(kitActivityCard({name:"Обустройство лагеря",picture:kitArtUrl("forge"),icon:uiIcon("camp"),
-        description:"Вложите часы героя в общий проект.",status:"Доступно",
-        reason:remaining(S,hero) > 0 && companyProjects(S).some((row) => row.status === "active" && row.left > 0) ? "" :
-          "Нужны активный проект и свободное время",action:() => companyWorkDialog(hero)}));
+      else foldActivity("Отдых","Время исчерпано");
+      if (remaining(S,hero) > 0 && companyProjects(S).some((row) => row.status === "active" && row.left > 0 && !row.hidden))
+        common.append(kitActivityCard({name:"Обустройство лагеря",picture:kitArtUrl("city"),icon:uiIcon("camp"),
+          description:"Вложите часы героя в общий проект.",status:"Помочь",action:() => companyWorkDialog(hero)}));
+      else foldActivity("Обустройство лагеря","Нужны активный проект и свободное время");
     }
     $("stayServices").parentElement.insertAdjacentHTML("beforeend",companyEffectPanel());
   }
   drawKitStayTasks(hero, stay, master);
+  if (!common.children.length && !$("stayDailyActions").children.length)
+    common.innerHTML = emptyScene("Сейчас общедоступных занятий нет.");
   drawStayActive(hero,stay);
 }
 function stayLocalNews(stay) {

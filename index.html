@@ -1675,23 +1675,45 @@ body {
 }
 
 /* Atlas UI Kit shared shell and screen layouts. */
+@font-face {
+  font-family: Alegreya; font-style: normal; font-weight: 400 900; font-display: swap;
+  src: url("assets/fonts/alegreya-cyrillic-wght-normal.woff2") format("woff2");
+  unicode-range: U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116;
+}
+@font-face {
+  font-family: Alegreya; font-style: normal; font-weight: 400 900; font-display: swap;
+  src: url("assets/fonts/alegreya-latin-wght-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face {
+  font-family: "Source Sans 3"; font-style: normal; font-weight: 200 900; font-display: swap;
+  src: url("assets/fonts/source-sans-3-cyrillic-wght-normal.woff2") format("woff2");
+  unicode-range: U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116;
+}
+@font-face {
+  font-family: "Source Sans 3"; font-style: normal; font-weight: 200 900; font-display: swap;
+  src: url("assets/fonts/source-sans-3-latin-wght-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
 body.atlas-kit-active {
-  --kit-bg: #101714;
-  --kit-panel: #19221e;
-  --kit-raised: #222e26;
-  --kit-ink: #f1e7cf;
-  --kit-muted: #a9b5a7;
+  --kit-bg: #151619;
+  --kit-panel: #202226;
+  --kit-raised: #2a2d32;
+  --kit-ink: #f2ebe0;
+  --kit-muted: #bbb8b1;
   --kit-gold: #d8b777;
   --kit-gold2: #e9d2a2;
-  --kit-line: #364238;
+  --kit-line: #42444a;
   --kit-green: #99be83;
   --kit-red: #e29b89;
-  --kit-serif: Georgia, "Times New Roman", serif;
+  --kit-serif: Alegreya, Georgia, "Times New Roman", serif;
+  --atlas-bronze: #877047;
+  --atlas-light: #f6d79c;
   background:
-    radial-gradient(ellipse at 70% 0, #22312a 0, transparent 45%), var(--kit-bg);
+    radial-gradient(ellipse at 50% 0, #2b2b30 0, transparent 48rem), var(--kit-bg);
   color: var(--kit-ink);
   font:
-    14px/1.5 system-ui,
+    14px/1.5 "Source Sans 3", system-ui,
     -apple-system,
     "Segoe UI",
     sans-serif;
@@ -1711,7 +1733,7 @@ body.atlas-kit-active {
 }
 #kitTop {
   max-width: 1510px;
-  height: 64px;
+  height: 56px;
   margin: auto;
   padding: 0 28px;
   display: flex;
@@ -1977,8 +1999,8 @@ body.atlas-kit-active {
 .kit-field,
 .atlas-kit input,
 .atlas-kit select {
-  border: 1px solid #435242;
-  background: #111b15;
+  border: 1px solid var(--kit-line);
+  background: var(--kit-bg);
   color: var(--kit-ink);
   padding: 10px 12px;
   border-radius: 6px;
@@ -2160,8 +2182,8 @@ body.atlas-kit-active {
   min-width: 0;
 }
 .kit-panel.kit-today {
-  background: linear-gradient(145deg, #293629, #1b251e);
-  border-color: #53654a;
+  background: var(--kit-raised);
+  border-color: var(--kit-line);
 }
 .kit-task-panel {
   padding: 8px 16px;
@@ -2455,7 +2477,7 @@ body.atlas-kit-active {
   margin-bottom: 13px;
 }
 .atlas-kit-active .modal {
-  background: #19221e;
+  background: var(--kit-panel);
   border-color: #625a43;
 }
 @media (max-width: 1000px) {
@@ -3557,13 +3579,13 @@ body.atlas-kit-active { font-size: 16px; }
 }
 .atlas-kit-active #nav {
   display: block;
-  top: var(--atlas-top-height, 64px);
+  top: var(--atlas-top-height, 56px);
 }
 .atlas-kit-active #nav[hidden] { display: none; }
 .atlas-kit-active #nav .kit-nav-switch {
   display: flex;
   gap: 6px;
-  padding: 5px clamp(8px, 3vw, 36px) 0;
+  padding: 2px clamp(8px, 3vw, 36px) 0;
   border-bottom: 1px solid #364237;
   background: #17221b;
 }
@@ -3571,18 +3593,18 @@ body.atlas-kit-active { font-size: 16px; }
   display: inline-flex;
   align-items: center;
   min-width: 0;
-  min-height: 38px;
-  padding: 5px 12px;
+  min-height: 34px;
+  padding: 4px 12px;
   gap: 8px;
   font-size: 15px;
   background: transparent;
   border-color: transparent;
   border-radius: 7px 7px 0 0;
-  color: #cbd4c7;
+  color: var(--kit-muted);
 }
 .atlas-kit-active #nav .kit-nav-switch button[aria-pressed="true"] {
   color: #f5d59c;
-  background: #2c3a2d;
+  background: #323034;
   border-color: #776749;
 }
 .atlas-kit-active #nav .nav-band { display: none; }
@@ -3594,12 +3616,12 @@ body.atlas-kit-active { font-size: 16px; }
   display: flex;
   box-sizing: border-box;
   max-width: 100%;
-  padding: 4px clamp(8px, 3vw, 36px);
+  padding: 2px clamp(8px, 3vw, 36px);
   gap: 4px;
   overflow-x: auto;
 }
 .atlas-kit-active #nav .nav-tab {
-  min-height: 44px;
+  min-height: 38px;
   flex: 0 0 auto;
   gap: 8px;
   padding: 5px 10px;
@@ -3619,6 +3641,12 @@ body.atlas-kit-active { font-size: 16px; }
   flex: 0 0 26px;
 }
 .atlas-kit-active #nav .menu-icon img { width: 100%; height: 100%; object-fit: cover; }
+.atlas-kit-active #nav .menu-icon:has(.nav-symbol) { background: none; border: 0; box-shadow: none; }
+.nav-symbol {
+  display: block; width: 22px; height: 22px; flex: 0 0 22px;
+  fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round;
+}
+.kit-nav-switch .nav-symbol { width: 18px; height: 18px; flex-basis: 18px; }
 .atlas-kit-active :is(#main, .modal) :is(p, .record-body, .field label) { font-size: 16px; }
 .atlas-kit-active :is(#main, .modal) :is(button.primary, .actions > button, .game-tabs > button) {
   min-height: 44px;
@@ -3681,7 +3709,7 @@ body.atlas-kit-active { font-size: 16px; }
 @media (max-width: 760px) {
   .atlas-kit-active #nav .kit-nav-switch { padding-inline: 6px; }
   .atlas-kit-active #nav .kit-nav-switch button { flex: 1; justify-content: center; padding-inline: 5px; font-size: 13px; }
-  .atlas-kit-active #nav .kit-nav-switch .kit-iconbox { width: 24px; height: 24px; flex-basis: 24px; }
+  .atlas-kit-active #nav .kit-nav-switch .nav-symbol { width: 17px; height: 17px; flex-basis: 17px; }
   .atlas-kit-active .interaction-map { grid-template-columns: minmax(0, 1fr); }
   .atlas-kit-active .interaction-map .mapframe { height: clamp(330px, 52vh, 530px); }
   .interaction-map .sidebar { max-height: none; }
@@ -3689,7 +3717,7 @@ body.atlas-kit-active { font-size: 16px; }
 @media (max-width: 420px) {
   .atlas-kit-active #kitTop .kit-brand .kit-iconbox { display: none; }
   .atlas-kit-active #kitTop .kit-brand small { display: none; }
-  .atlas-kit-active #nav .kit-nav-switch .kit-iconbox { display: none; }
+  .atlas-kit-active #nav .kit-nav-switch .nav-symbol { display: none; }
 }
 @media (max-width: 700px) { :root { --atlas-top-height: 53px; } }
 .atlas-kit-active .kit-bank-main .treasury-strip { flex-wrap: wrap; }
@@ -3791,18 +3819,8 @@ button[aria-busy="true"]::after { content: " …"; margin-inline-start: .2rem; }
 .atlas-upload-preview[hidden] { display:none; }
 
 /* Campaign cover, bronze fittings and a shared treatment for player panels. */
-body.atlas-kit-active {
-  --kit-bg: #101714;
-  --kit-panel: #19241f;
-  --kit-raised: #26342b;
-  --kit-muted: #b7c1b2;
-  --kit-line: #4a5041;
-  --atlas-bronze: #877047;
-  --atlas-light: #f6d79c;
-  background: radial-gradient(ellipse at 50% 0, #26382c 0, transparent 48rem), var(--kit-bg);
-}
 .atlas-kit-active .header {
-  background: linear-gradient(105deg, #222b23, #101813 48%, #19241c);
+  background: #1b1c20;
   box-shadow: inset 0 1px #8f734d66;
 }
 .atlas-kit-active .kit-brand .kit-iconbox {
@@ -3811,24 +3829,24 @@ body.atlas-kit-active {
   box-shadow: 0 0 0 2px #0e1511, 0 3px 12px #080c09;
 }
 .atlas-kit-active #nav {
-  background: #111a15;
+  background: #1a1b1f;
   border-bottom-color: #786445;
-  box-shadow: 0 8px 18px #090e0b52;
+  box-shadow: 0 4px 14px #08080b65;
 }
 .atlas-kit-active #nav .kit-nav-switch {
-  background: linear-gradient(0deg, #1a251e, #202c24);
+  background: #222328;
   border-bottom-color: #78644580;
 }
-.atlas-kit-active #nav .nav-band:last-child { background: #161e19; }
+.atlas-kit-active #nav .nav-band:last-child { background: #1a1b1f; }
 .atlas-kit-active #nav .nav-tab.active {
   border-color: #a68b56;
-  background: linear-gradient(0deg, #3e3524, #2c3024);
+  background: #382f22;
   box-shadow: inset 0 -2px #c5a462;
   color: #ffe3af;
 }
 .atlas-kit-active #nav .nav-tab:not(.active):hover,
 .atlas-kit-active #nav .kit-nav-switch button:not([aria-pressed="true"]):hover {
-  background-color: #2b382d;
+  background-color: var(--kit-raised);
   border-color: #6d624a;
 }
 .atlas-kit-active :is(#kitTop, #nav, #main, .modal) :is(button, summary, a, input, select, textarea):focus-visible {
@@ -3849,9 +3867,21 @@ body.atlas-kit-active {
   border-color: #6b6250;
   box-shadow: none;
 }
+.atlas-kit-active :is(#main, .modal, #kitTop) :where(.actions, .visual-filters, .visual-menu-panel) > button:not(.primary,.ghost,.danger,.kit-listrow) {
+  background: var(--kit-raised);
+  border-color: var(--kit-line);
+}
+.atlas-kit-active :is(#main, .modal, #kitTop) :where(.actions, .visual-filters, .visual-menu-panel) > button:not(.primary,.danger):hover {
+  border-color: var(--atlas-bronze);
+}
+.atlas-kit-active :is(.field,.inventory-toolbar) :where(input:not([type="checkbox"],[type="radio"]), select, textarea) {
+  background-color: var(--kit-bg);
+  border-color: var(--kit-line);
+  color: var(--kit-ink);
+}
 .atlas-kit-active .kit-panel {
-  background: linear-gradient(150deg, #233028, var(--kit-panel) 75%);
-  box-shadow: inset 0 1px #dfcf9310, 0 6px 18px #070d0930;
+  background: var(--kit-panel);
+  box-shadow: inset 0 1px #efdfb008;
 }
 .atlas-kit-active .kit-sectionhead h2 { color: #f2dcb2; }
 .kit-home-masthead {
@@ -3861,7 +3891,7 @@ body.atlas-kit-active {
   align-items: stretch;
 }
 .kit-home-masthead .kit-welcome {
-  min-height: clamp(315px, 31vw, 440px);
+  min-height: clamp(265px, 25vw, 350px);
   background: #223631;
   border: 1px solid #aa8752;
   border-radius: 12px;
@@ -3896,8 +3926,7 @@ body.atlas-kit-active {
   padding: clamp(18px, 2.2vw, 30px);
   border-color: var(--atlas-bronze);
   border-top: 3px solid #b3945b;
-  background: radial-gradient(ellipse at top right, #354034, transparent 63%),
-    linear-gradient(160deg, #232e25, #19241e);
+  background: linear-gradient(145deg, var(--kit-raised), var(--kit-panel) 75%);
 }
 .kit-home-masthead .home-phase h3 { font-size: clamp(25px, 2.75vw, 38px); }
 .kit-home-masthead .home-phase p { margin-block: 6px 16px; }
@@ -3911,7 +3940,7 @@ body.atlas-kit-active {
   padding: 12px;
   border: 1px solid var(--kit-line);
   border-radius: 7px;
-  background: linear-gradient(145deg, #263128, #1a241e);
+  background: var(--kit-panel);
 }
 .kit-home .kit-home-metrics button:hover { border-color: var(--atlas-bronze); }
 .kit-home .kit-home-metrics :is(strong,small) { overflow-wrap: anywhere; }
@@ -3920,6 +3949,13 @@ body.atlas-kit-active {
   padding-bottom: 7px;
 }
 .kit-home .kit-feed > button:hover { background-color: #d9b6770e; }
+.home-company-brief { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem 1rem; padding: 10px 0; border-bottom: 1px solid var(--kit-line); }
+.home-company-portraits { display: flex; gap: 5px; }
+.home-company-portraits .kit-avatar { width: 34px; height: 34px; border-radius: 50%; }
+.home-company-brief button { display: inline-flex; gap: 7px; align-items: center; }
+.home-company-brief button .kit-iconbox { width: 22px; height: 22px; }
+.home-gazette .kit-subhead h3 { font-family: var(--kit-serif); letter-spacing: .035em; }
+.home-gazette .kit-feed { border: 0; border-block: 1px double var(--atlas-bronze); background: transparent; }
 @media (max-width: 850px) {
   .kit-home-masthead { grid-template-columns: minmax(0, 1fr); }
   .kit-home-masthead .kit-welcome { min-height: clamp(232px, 50vw, 380px); }
@@ -3964,13 +4000,50 @@ body.atlas-kit-active {
 .inventory-inspector {
   padding: clamp(10px,1.6vw,22px);
   border-left: 1px solid var(--atlas-bronze);
-  background: linear-gradient(110deg,#242f26,var(--kit-panel));
+  background: var(--kit-panel);
   border-radius: 0 7px 7px 0;
   overflow-wrap: anywhere;
   scroll-margin-top: 170px;
 }
 .inventory-inspector .item-dossier { margin: 0; padding: 0; background: none; border: 0; }
-.inventory-inspector .item-dossier-title { align-items: center; }
+.inventory-inspector .item-dossier-title { align-items: center; background: transparent; padding-inline: 0; }
+.inventory-inspector .item-dossier-title .art-emblem { width: 62px; border-color: var(--quality,var(--atlas-bronze)); }
+.inventory-inspector .item-dossier-title strong { font: 600 clamp(20px,2vw,27px)/1.15 var(--kit-serif); }
+.item-effects { padding: 0; list-style: none; display: grid; gap: 5px; }
+.item-effects li { padding: 5px 8px; border-left: 2px solid var(--atlas-bronze); background: #d4b4740e; }
+.item-effects li.effect-bonus { border-color: var(--kit-green); }
+.item-effects li.effect-penalty { border-color: var(--kit-red); }
+.item-effects li small { display: block; color: var(--kit-muted); }
+.inventory-capacity { padding: 6px 0 11px; color: var(--kit-muted); border-bottom: 1px solid var(--kit-line); }
+.inventory-capacity strong { color: var(--kit-gold2); font-size: 1.25rem; }
+.inventory-capacity progress, .camp-progress progress {
+  display: block; box-sizing: border-box; width: 100%; height: 7px; margin-block: 5px; accent-color: var(--kit-gold);
+}
+.inventory-capacity.is-overfull progress { accent-color: var(--kit-red); }
+.inventory-capacity.is-overfull small { color: var(--kit-red); }
+.inventory-browser .inventory-groups, .kit-bank-main .inventory-groups { margin-bottom: 0; }
+.inventory-groups .kit-tab { padding-inline: 7px; font-size: .81rem; }
+.inventory-toolbar { align-items: end; gap: 5px 8px; }
+.inventory-toolbar .field { flex: 1 1 120px; min-width: 0; margin: 0; }
+.inventory-toolbar .field :is(input,select) { width: 100%; }
+.atlas-kit-active .inventory-cells {
+  grid-template-columns: repeat(auto-fill,48px); grid-auto-rows: 48px; gap: 6px; align-content: start; padding: 9px;
+  background: #111216; border-block: 1px solid var(--kit-line);
+}
+.atlas-kit-active .inventory-cells .inventory-slot { width: 48px; height: 48px; border: 2px solid var(--quality); }
+.inventory-cell-empty, .inventory-continuation {
+  display: grid; place-items: center; min-width: 0; min-height: 32px; border: 1px solid #494349;
+  border-radius: 4px; background: #1c1c22; color: var(--kit-muted); font-size: .73rem;
+}
+.inventory-continuation { position: relative; padding: 0; }
+.inventory-continuation > span:last-child { position: absolute; inset: auto 3px 1px auto; color: white; }
+.inventory-continuation .kit-iconbox { width: 32px; height: 32px; }
+.inventory-fitting { display: grid; justify-items: center; position: relative; }
+.inventory-fitting .kit-iconbox { width: 34px; height: 34px; }
+.inventory-fitting small { color: var(--kit-gold2); }
+.attachment-pending { border-top: 1px solid var(--atlas-bronze); color: var(--kit-gold2); }
+.bank-workspace .inventory-sidebar { border-color: var(--atlas-bronze); }
+.inventory-pager { justify-content: center; align-items: center; font-size: .85rem; }
 .inventory-inspector .actions { margin-top: 12px; }
 .inventory-inspector .item-values { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .inventory-inspector .item-dossier-title > div { min-width: 0; }
@@ -3983,7 +4056,7 @@ body.atlas-kit-active {
 .atlas-kit-active :is(.inventory-list-view,.storage-table) .inventory-slot img { position: static; width: 30px; height: 30px; object-fit: cover; }
 :is(.inventory-list-view,.storage-table) .inventory-row-name { display: block; min-width: 0; overflow-wrap: anywhere; }
 :is(.inventory-list-view,.storage-table) .inventory-slot b { position: static; font-size: 13px; }
-.inventory-workspace .inventory-slot[aria-pressed="true"], .recipe-workspace .inventory-slot[aria-pressed="true"] { outline: 2px solid var(--atlas-light); outline-offset: -2px; }
+.inventory-workspace [data-inventory-id][aria-pressed="true"], .recipe-workspace .inventory-slot[aria-pressed="true"] { outline: 2px solid var(--atlas-light); outline-offset: -2px; }
 .atlas-kit-active .recipe-workspace {
   grid-template-columns: minmax(145px,.8fr) minmax(225px,1.2fr) minmax(0,1.9fr);
   gap: 0;
@@ -3992,7 +4065,14 @@ body.atlas-kit-active {
   overflow: visible;
 }
 .recipe-workspace .recipe-professions { padding-right: 8px; }
-.recipe-workspace .kit-recipe-sidebar { border-radius: 0; }
+.recipe-workspace .kit-recipe-sidebar { border-radius: 0; background: var(--kit-bg); border-right: 1px solid var(--kit-line); }
+.recipe-workspace .kit-recipe-detail { background: var(--kit-panel); scroll-margin-top: 144px; overflow-wrap: anywhere; }
+.recipe-workspace .recipe-result > .kit-iconbox { width: 65px; height: 65px; flex: 0 0 65px; border-color: var(--atlas-bronze); }
+.recipe-rank { display: inline-block; border-bottom: 1px solid var(--atlas-bronze); }
+.recipe-requirements { display: flex; flex-wrap: wrap; gap: 8px 16px; border-block: 1px solid var(--kit-line); padding: 8px 0; }
+.recipe-requirements dt { color: var(--kit-muted); font-size: .8rem; }
+.recipe-requirements dd { margin: 0; }
+#craftNotice ul { padding-inline-start: 18px; margin: 0; }
 .recipe-workspace .kit-recipe-list { max-height: min(60vh,570px); overflow-y: auto; }
 .recipe-workspace .kit-recipe-sidebar .kit-tabs { gap: 4px; margin-bottom: 10px; }
 .recipe-workspace .kit-recipe-sidebar .kit-tabs button { font-size: 12px; padding-inline: 8px; }
@@ -4001,40 +4081,84 @@ body.atlas-kit-active {
 .recipe-professions .kit-iconbox, .recipe-workspace .kit-recipe .kit-iconbox { width: 30px; height: 30px; flex: 0 0 30px; }
 .recipe-workspace .kit-recipe-list .kit-recipe { padding: 6px 8px; }
 .stay-hero-bar { margin-block: 12px; display: flex; align-items: center; gap: 18px; }
-.stay-hero-bar .kit-toolbar { margin: 0; }
+.stay-hero-bar .kit-field { margin-inline-start: 8px; max-width: 100%; }
 .stay-hero-bar .kit-today { flex: 1; min-width: 0; padding: 10px 14px; }
 .stay-hero-bar .kit-today > .eyebrow, .stay-hero-bar .kit-today .kit-quick { display: none; }
 .stay-hero-bar .kit-time { margin-top: 4px; }
-.kit-stay .kit-artcard .kit-card-art { height: 78px; }
-.kit-stay .kit-card-content { padding: 9px 10px; }
+.kit-stay .kit-artcard .kit-card-art { height: 81px; width: 100%; object-fit: cover; }
+.kit-stay .kit-artcard { display: flex; flex-direction: column; min-width: 0; }
+.kit-stay .kit-card-content { padding: 9px 10px; flex: 1; width: 100%; display: flex; flex-direction: column; gap: 4px; }
+.kit-stay .kit-card-content .kit-badge { margin-top: auto; align-self: start; }
 .kit-stay .kit-card-content p:empty { display: none; }
 .kit-stay .kit-card-content h3 { font-size: 18px; }
 .kit-stay .kit-card-content .kit-iconbox { width: 30px; height: 30px; }
 #stayUnavailable { margin-block: 10px; color: var(--kit-muted); padding: 6px 0; }
 #stayUnavailable ul { margin-block: 7px; padding-inline-start: 22px; }
-.camp-tree-layout { grid-template-columns: minmax(0,2fr) minmax(225px,1fr); margin-block: 18px; }
-.camp-branch { padding-block: 9px; border-bottom: 1px solid var(--kit-line); }
-.camp-branch header { display: flex; align-items: center; gap: 9px; margin-bottom: 7px; }
-.camp-branch header > img { width: 84px; height: 33px; object-fit: cover; border-radius: 4px; }
-.camp-branch .kit-iconbox { width: 25px; height: 25px; }
-.camp-track { display: flex; flex-wrap: wrap; gap: 11px; }
-.camp-track button {
-  position: relative; flex: 1 1 125px; display: flex; gap: 7px; align-items: center;
-  text-align: start; padding: 6px 8px; max-width: 100%; min-width: 0; border-color: var(--kit-line);
+.stay-journal { border-left: 1px solid var(--atlas-bronze); padding-inline-start: 12px; }
+.activity-check-summary { display: flex; align-items: center; gap: 12px; margin-block: 12px; padding: 8px; background: var(--kit-panel); border-block: 1px solid var(--kit-line); }
+.activity-check-summary small, .loot-result small { display: block; color: var(--kit-muted); }
+.activity-d20 { display: grid; place-items: center; width: 45px; height: 45px; color: #20170d; background: var(--kit-gold); clip-path: polygon(50% 0,95% 25%,95% 75%,50% 100%,5% 75%,5% 25%); font-weight: 700; }
+.atlas-gather-loot .loot-result { padding: 6px; border-left: 2px solid var(--quality); color: var(--quality); gap: 12px; }
+.loot-result .kit-iconbox { width: 44px; height: 44px; border-color: var(--quality); }
+.loot-result strong { margin-inline-start: auto; color: var(--kit-ink); }
+.camp-tree-layout { grid-template-columns: minmax(0,2.4fr) minmax(230px,1fr); margin-block: 18px; }
+#companyBranches {
+  display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,200px),1fr));
+  align-items: start; gap: 13px;
 }
-.camp-track button + button::before { content: ""; position: absolute; width: 11px; left: -12px; top: 50%; border-top: 1px solid var(--atlas-bronze); }
+.camp-branch { min-width: 0; border-top: 1px solid var(--atlas-bronze); padding-bottom: 6px; }
+.camp-branch header {
+  display: flex; align-items: end; gap: 8px; position: relative; isolation: isolate;
+  min-height: 82px; margin-bottom: 9px; padding: 8px;
+}
+.camp-branch header::after { content: ""; z-index: -1; position: absolute; inset: 0; background: linear-gradient(0deg,#111216f2,transparent); }
+.camp-branch header > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
+.camp-branch header h3 { font: 600 1.12rem/1.2 var(--kit-serif); overflow-wrap: anywhere; }
+.camp-branch .kit-iconbox { width: 33px; height: 33px; flex: 0 0 33px; }
+.camp-track { display: grid; gap: 11px; }
+.camp-track button {
+  position: relative; display: flex; gap: 7px; align-items: center; background: var(--kit-panel);
+  text-align: start; padding: 6px 8px; width: 100%; min-width: 0; border-color: var(--kit-line);
+}
+.camp-track .camp-dependent::before { content: ""; position: absolute; height: 11px; left: 24px; top: -12px; border-left: 1px solid var(--atlas-bronze); }
+.camp-lock-reasons { padding-inline-start: 18px; color: var(--kit-red); }
 .camp-track button b { display: block; font-size: 13px; overflow-wrap: anywhere; }
 .camp-track button small { font-size: 11px; }
+.camp-track button[data-state="owned"] { border-color: #657f5a; }
 .camp-track button[data-state="owned"] small { color: var(--kit-green); }
+.camp-track button[data-state="ready"] .kit-iconbox { border-color: var(--kit-gold); }
+.camp-track button[data-state="building"] { border-color: var(--kit-gold); border-style: dashed; }
 .camp-track button[data-state="building"] small { color: var(--kit-gold2); }
+.camp-track button[data-state="blocked"] .kit-iconbox { filter: grayscale(.85); opacity: .7; }
 .camp-track button[aria-pressed="true"] { border-color: var(--atlas-light); background: #3b3426; }
-.camp-tier { border: 1px solid var(--atlas-bronze); border-radius: 50%; min-width: 24px; text-align: center; color: var(--kit-gold2); }
-#companyUpgradeDetail { scroll-margin-top: 165px; }
-#companyConstruction { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(240px,100%),1fr)); gap: 8px; }
-#companyConstruction progress { display: block; width: 100%; height: 8px; margin-block: 8px; accent-color: var(--kit-gold); }
+#companyUpgradeDetail { scroll-margin-top: 144px; overflow-wrap: anywhere; }
+#companyUpgradeDetail > header, .camp-project > header { display: flex; align-items: center; gap: 10px; }
+#companyUpgradeDetail > header { border-bottom: 1px solid var(--atlas-bronze); padding-bottom: 10px; }
+#companyUpgradeDetail > header .kit-iconbox { width: 52px; height: 52px; flex: 0 0 52px; }
+#companyUpgradeDetail h3, .camp-project h4 { margin: 0; }
+.camp-project { background: var(--kit-panel); border-top: 2px solid var(--atlas-bronze); padding: 12px; min-width: 0; }
+#companyConstruction, #campFinished { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(260px,100%),1fr)); gap: 10px; }
+.camp-construction-history, .camp-acquired { margin-block: 12px; }
+.camp-progress { display: grid; grid-template-columns: 1fr auto; margin-block: 8px; font-size: .85rem; }
+.camp-progress progress { grid-column: 1 / -1; }
+.camp-materials { margin-block: 8px; list-style: none; padding: 0; display: grid; gap: 4px; }
+.camp-materials li { display: grid; grid-template-columns: 28px minmax(0,1fr) auto; align-items: center; gap: 6px; font-size: .85rem; }
+.camp-materials .kit-iconbox { width: 25px; height: 25px; }
+.camp-contributors, .camp-acquired > div:last-child { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-block: 8px; }
+.camp-contributors span, .camp-acquired > div:last-child > span { display: inline-flex; align-items: center; gap: 5px; font-size: .82rem; }
+.camp-contributors .kit-avatar, .camp-acquired .kit-iconbox { border-radius: 50%; width: 25px; height: 25px; }
+.camp-hold { padding-block: 10px; border-block: 1px solid var(--kit-line); }
+.camp-hold .inventory-slots { display: flex; flex-wrap: wrap; gap: 8px; }
+.camp-hold .inventory-fitting { width: 51px; }
+.camp-hold .inventory-fitting .item-slot { width: 100%; }
 .workshop-workspace .catalog-select-row button { min-height: 36px; padding: 4px 7px; }
 .workshop-workspace .catalog-select-row .kit-iconbox { width: 27px; height: 27px; flex: 0 0 27px; }
 .workshop-workspace .catalog-select-row { gap: 4px; }
+.workshop-workspace .catalog-select-row.with-picture { grid-template-columns: auto auto minmax(0,1fr); }
+.workshop-workspace .catalog-select-row .catalog-row-picture { padding: 3px; }
+.workshop-effect { margin: 5px 0; padding: 6px 8px; background: var(--kit-panel); border-left: 1px solid var(--kit-line); }
+.workshop-effects { grid-column: 1 / -1; }
+.workshop-bulk { padding: 6px 0; border-block: 1px solid var(--kit-line); }
 @media (max-width: 800px) {
   .atlas-kit-active .inventory-workspace,
   .atlas-kit-active .recipe-workspace,
@@ -4043,12 +4167,11 @@ body.atlas-kit-active {
   .recipe-professions { display: flex; overflow-x: auto; padding: 4px; max-width: 100%; }
   .recipe-professions .kit-listrow { flex: 0 0 auto; width: auto; }
   .recipe-workspace .kit-recipe-list { max-height: 45vh; }
+  .recipe-workspace .kit-recipe-sidebar { border-right: 0; }
   .stay-hero-bar { display: block; }
-  .stay-hero-bar .kit-toolbar { margin-bottom: 7px; }
+  .stay-journal { padding-inline-start: 0; border-left: 0; }
+  .camp-branch header { min-height: 67px; }
 }
-@media (max-width: 420px) { .camp-track button + button::before { display: none; } }
-
-.inventory-empty-slots { grid-column: 1 / -1; color: var(--kit-muted); font-size: 12px; }
 @media (max-width: 420px) {
   .kit-stay .kit-card-content .kit-row { gap: 6px; }
   .kit-stay .kit-card-content .kit-iconbox { width: 23px; height: 23px; }
@@ -4959,12 +5082,16 @@ async function execute(name, payload, key = crypto.randomUUID()) {
   requireThat(!previewReadOnly, "Просмотр от лица героя");
   requireThat(!busy, "Сохранение выполняется");
   const focused = document.activeElement;
+  const building = ["campStart","campMaterials","campFund","campWork"].includes(name) ?
+    new Set(companyProjects(S).filter((row) => row.status === "done").map((row) => row.id)) : null;
   busy = true;
   document.body.inert = true;
   try {
     if (sharedGame) {
       await sharedGame.command(name,payload,key);
       if (name === "finishContract" || name === "deliverGoods") toast("Задание завершено","quest");
+      if (name === "learnBlueprint" || name === "studyRecipe") toast("Рецепт изучен","success");
+      if (building) notifyConstructionCompletion(building,name,payload);
       return;
     }
     const next = applyCommand(S, actor, name, payload, key);
@@ -4974,6 +5101,8 @@ async function execute(name, payload, key = crypto.randomUUID()) {
     S = next;
     commit(name);
     if (name === "finishContract" || name === "deliverGoods") toast("Задание завершено","quest");
+    if (name === "learnBlueprint" || name === "studyRecipe") toast("Рецепт изучен","success");
+    if (building) notifyConstructionCompletion(building,name,payload);
   } finally {
     busy = false;
     document.body.inert = false;
@@ -5074,6 +5203,20 @@ const itemIconAliases = [
 const itemIconFolders = {
   "Оружие":["weapons"], "Броня":["armour"], "Ездовые питомцы":["creatures"], "Ездовые животные":["creatures"],
 };
+const equipmentIconAliases = {
+  "Оружие":[
+    [/кинжал|dagger|shortblade/u,"weapons:Shortblade_47"],
+    [/лук|\bbow\b/u,"weapons:Bow_01"],
+    [/посох|\bstaff\b/u,"weapons:Staff_109"],
+  ],
+  "Броня":[
+    [/щит|shield/u,"armour:Shield_Naxxramas_D_01"],
+    [/лат[аын]|plate/u,"armour:Plate_01"],
+    [/кольчуг|chainmail|mail/u,"armour:Mail_01"],
+    [/кожан|leather/u,"armour:Leather_01"],
+    [/ткан|cloth/u,"armour:Cloth_01"],
+  ],
+};
 function itemFallbackIcon(item) {
   if (!item) return iconCatalog.itemCategories["Прочее"];
   if (item.blueprint_recipe_id) return iconCatalog.itemCategories["Чертежи"];
@@ -5086,7 +5229,8 @@ function itemFallbackIcon(item) {
 function itemIconMatch(item) {
   const builtin = Object.hasOwn(iconCatalog.items,item.id) && iconCatalog.items[item.id];
   if (builtin) return builtin;
-  const names = [item.name_en,item.english_name,item.nameEn,item.rules?.name_en,item.name,
+  const tags = [item.tags,item.properties?.tags,item.rules?.tags].flatMap((value) => Array.isArray(value) ? value : []);
+  const names = [item.name_en,item.english_name,item.nameEn,item.rules?.name_en,item.name,...tags,
     String(item.id).split(":").at(-1)];
   const folders = itemIconFolders[item.category] || ["trade","misc","armour","weapons"];
   for (const name of names) {
@@ -5099,9 +5243,10 @@ function itemIconMatch(item) {
       if (match) return match;
     }
   }
-  if (!itemIconFolders[item.category] && !item.trade_product && !item.blueprint_recipe_id) {
+  if (!item.trade_product && !item.blueprint_recipe_id) {
     const words = names.filter((name) => typeof name === "string").join(" ").toLowerCase().replace(/[._-]/g," ");
-    const alias = itemIconAliases.find(([pattern,id]) => installedIconIds.has(id) && pattern.test(words));
+    const aliases = equipmentIconAliases[item.category] || (itemIconFolders[item.category] ? [] : itemIconAliases);
+    const alias = aliases.find(([pattern,id]) => installedIconIds.has(id) && pattern.test(words));
     if (alias) return alias[1];
   }
   return itemFallbackIcon(item);
@@ -9564,7 +9709,7 @@ function bagTransfer(stackId) {
     return;
   commandForm(
     "Передача или разделение",
-    pick(
+    '<p class="muted">'+esc("Из сумок: "+memberName(heroOf(S,hero))+" · "+x.name+" × "+x.qty)+'</p>'+pick(
       "Получатель",
       "to",
       [
@@ -12768,6 +12913,7 @@ function bankWithdrawal(stackId = "") {
   const hero = chosen();
   if (!hero || !owned(actor, hero) || !sharedAccess(S, actor, hero)) return;
   commandForm("Получить из банка",
+    '<p class="muted">'+esc("Общий банк → "+memberName(heroOf(S,hero)))+'</p>'+
     input("Золото (0 — предмет)", "wg", "number", 0) +
     pick("Стопка", "ws", pairs(S.company.inventory.filter((x) => !x.owner && canSeeStack(x) && inventoryAvailable(x))), stackId) +
     input("Количество предметов", "wq", "number", 1), "withdraw",
@@ -13384,7 +13530,10 @@ function activityDialog(hero, profession, stay, companion = null, terms = "") {
       const roll = S.engine.rolls.find((row) => row.hero === hero && row.label === profession.name);
       const loot = gatheredResources(result).map((row) => {
         const item = S.engine.items.find((item) => item.id === row.item_id);
-        return item ? '<li' + (row.rare || ["rare","epic","legendary"].includes(item.quality) ? ' class="atlas-rare-reward"' : '') + '>'+itemIcon(item)+esc(item.name)+" × "+esc(row.qty)+(row.rare ? " · Редкая находка" : "")+"</li>" : "";
+        const quality = ITEM_QUAL.find(([id]) => id === item?.quality) || ITEM_QUAL[0];
+        return item ? '<li class="'+(row.rare || ["rare","epic","legendary"].includes(item.quality) ? 'atlas-rare-reward ' : '')+
+          'loot-result" style="--quality:'+quality[2]+'">'+itemIcon(item)+'<span><b>'+esc(item.name)+
+          '</b><small>'+esc(row.rare ? "Редкая находка" : quality[1])+'</small></span><strong>×'+esc(row.qty)+'</strong></li>' : "";
       }).join("");
       openModal(profession.name,rollCard(roll,true) +
         (loot ? '<ul class="atlas-gather-loot">'+loot+"</ul>" : "<p>"+esc(result?.result || "Добычи не оказалось.")+"</p>")+
@@ -13403,19 +13552,18 @@ function activityDialog(hero, profession, stay, companion = null, terms = "") {
       : details;
     const { mod, raw } = ability(info.heroProfile, info.modifiers, () => 1);
     $("activityCheck").innerHTML =
-      "<p>" +
+      '<div class="activity-check-summary"><span class="activity-d20" aria-hidden="true">d20</span><div><b>' +
       esc(
         [stats[info.modifiers.stat],info.modifiers.skill, info.modifiers.tool].filter(Boolean).join(" · "),
       ) +
-      " <strong>" +
+      "</b> <strong>" +
       esc(signed(mod)) +
       "</strong>" +
-      (raw.length > 1 ? " · преимущество" : "") +
-      "</p>" +
-      "<p>" +
+      (raw.length > 1 ? (info.modifiers.mode === "dis" ? " · помеха" : " · преимущество") : "") +
+      "<small>" +
       timeLabel(info.hours) +
       (!player || stay.showDC !== false ? " · Сл " + esc(info.dc) : "") +
-      "</p>";
+      "</small></div></div>";
   };
   if (choice) $("activityCarcass").onchange = show;
   show();
@@ -13457,7 +13605,7 @@ function kitStayHero(hero, stay) {
     kitAvatar(member) +
     '<div class="kit-grow"><b>' +
     esc(memberName(member)) +
-    '</b><div class="muted">' +
+    '</b>'+kitHeroSelect(hero)+'<div class="muted">' +
     esc(kitHeroDescription(p)) +
     "</div>" +
     (known.length ? "<small>" + esc(known.join(" · ")) + "</small>" : "") +
@@ -13583,11 +13731,10 @@ function renderStay() {
     "</p></div>" +
     actions +
     "</section>" +
-    '<div class="stay-hero-bar"><div class="kit-toolbar">' + kitHeroSelect(hero) + "</div>" +
-    kitStayHero(hero, stay) + '</div><div class="kit-staylayout"><section>' +
-    kitSubhead("Занятия") +
+    '<div class="stay-hero-bar">' + kitStayHero(hero, stay) + '</div><div class="kit-staylayout"><section>' +
     (stay.limits ? '<p class="kit-notice">' + esc(stay.limits) + "</p>" : "") +
-    '<div class="actions" id="stayDailyActions"></div><div class="kit-activitygrid" id="activitiesGrid"></div>' +
+    kitSubhead("Общедоступные занятия") + '<div class="kit-activitygrid" id="stayCommonActivities"></div><div class="actions" id="stayDailyActions"></div>'+
+    kitSubhead("Профессиональные занятия") + '<div class="kit-activitygrid" id="activitiesGrid"></div>' +
     '<details id="stayUnavailable" hidden><summary>Недоступные занятия</summary><ul></ul></details>' +
     kitSubhead("Торговля и инфраструктура") + '<div class="kit-panel kit-task-panel" id="stayServices"></div>' +
     '<details class="kit-panel"><summary>История и дополнительные действия</summary>' +
@@ -13597,6 +13744,13 @@ function renderStay() {
     stayLocalNews(stay) + '<div class="kit-panel kit-task-panel" id="stayTasks"></div></aside></div></div>';
   bindKitHero();
   const list = $("activitiesGrid");
+  const common = $("stayCommonActivities");
+  function foldActivity(name,reason) {
+    const folded = $("stayUnavailable"), row = document.createElement("li");
+    row.textContent = name + " · " + reason;
+    folded.querySelector("ul").append(row);
+    folded.hidden = false;
+  }
   if (hero && owned(actor, hero)) {
     const professions = S.engine.professions.filter(
       (p) =>
@@ -13626,24 +13780,19 @@ function renderStay() {
       )
         continue;
       if (state.reason) {
-        const folded = $("stayUnavailable"), row = document.createElement("li");
-        row.textContent = profession.name + " · " + state.reason;
-        folded.querySelector("ul").append(row);
-        folded.hidden = false;
+        foldActivity(profession.name,state.reason);
         continue;
       }
       const rows = gatheringRows(S,stay.region,profession.id);
-      list.append(
+      (profession.id === "forage" ? common : list).append(
         kitActivityCard({
           name: profession.name,
           picture: kitActivityPicture(profession.id),
           icon: professionIcon(profession),
           description: "",
           loot: activityLoot(rows).slice(0,3).map((item) => item.name).join(", "),
-          stamp: rows.length
-            ? timeLabel(profession.id === "skinning" ? 1 / 6 : rows[0].hours || (profession.id === "forage" ? 2 : 1))
-            : "",
-          status: "Доступно",
+          stamp: timeLabel(state.details.hours),
+          status: profession.id === "forage" ? "Без профессии" : "Начать занятие",
           reason: state.reason,
           action: () => activityDialog(hero, profession, stay),
         }),
@@ -13652,7 +13801,7 @@ function renderStay() {
     list.append(
       kitActivityCard({
         name: "Ремесло",
-        picture: kitArtUrl("market"),
+        picture: kitArtUrl("forge"),
         icon: uiIcon("craft"),
         stamp: "Книга рецептов",
         description: "Создавайте предметы и продолжайте проекты.",
@@ -13665,18 +13814,21 @@ function renderStay() {
     list.innerHTML = emptyScene("Выберите героя, чтобы увидеть занятия.");
   if (progressionEnabled(S)) {
     if (hero && owned(actor,hero)) {
-      list.prepend(kitActivityCard({name:"Отдых",picture:kitArtUrl("camp"),icon:uiIcon("rest"),
-        description:"Проведите время у костра.",status:"Доступно",reason:remaining(S,hero) > 0 ? "" : "Время исчерпано",
+      if (remaining(S,hero) > 0) common.append(kitActivityCard({name:"Отдых",picture:kitArtUrl("camp"),icon:uiIcon("rest"),
+        description:"Проведите время у костра.",status:"Отдохнуть",
         action:() => commandForm("Отдохнуть",input("Часы","progressionRest","number",1),"rest",
           () => ({hero,hours:num("progressionRest")}))}));
-      list.prepend(kitActivityCard({name:"Обустройство лагеря",picture:kitArtUrl("forge"),icon:uiIcon("camp"),
-        description:"Вложите часы героя в общий проект.",status:"Доступно",
-        reason:remaining(S,hero) > 0 && companyProjects(S).some((row) => row.status === "active" && row.left > 0) ? "" :
-          "Нужны активный проект и свободное время",action:() => companyWorkDialog(hero)}));
+      else foldActivity("Отдых","Время исчерпано");
+      if (remaining(S,hero) > 0 && companyProjects(S).some((row) => row.status === "active" && row.left > 0 && !row.hidden))
+        common.append(kitActivityCard({name:"Обустройство лагеря",picture:kitArtUrl("city"),icon:uiIcon("camp"),
+          description:"Вложите часы героя в общий проект.",status:"Помочь",action:() => companyWorkDialog(hero)}));
+      else foldActivity("Обустройство лагеря","Нужны активный проект и свободное время");
     }
     $("stayServices").parentElement.insertAdjacentHTML("beforeend",companyEffectPanel());
   }
   drawKitStayTasks(hero, stay, master);
+  if (!common.children.length && !$("stayDailyActions").children.length)
+    common.innerHTML = emptyScene("Сейчас общедоступных занятий нет.");
   drawStayActive(hero,stay);
 }
 function stayLocalNews(stay) {
@@ -14119,7 +14271,7 @@ function recipeProfessionButtons(hero) {
     h && learnedProfession(h,row.id) ? professionRanks[professionRank(h,row.id)-2] || "Изучена" : "Не изучена"
   ])].map(([id,name,icon,rank]) => '<button class="kit-listrow" type="button" data-row-key="' + esc(id || "all") + '" data-profession="' + esc(id) +
     '" aria-pressed="' + (craftProfession === id) + '">' + icon + '<span class="kit-grow"><b>' + esc(name) + '</b>' +
-    (rank ? '<small>' + esc(rank) + '</small>' : "") + '</span></button>').join("");
+    (rank ? '<small class="recipe-rank">' + esc(rank) + '</small>' : "") + '</span></button>').join("");
 }
 function renderRecipeList(root, hero) {
   root.className = "";
@@ -14203,7 +14355,7 @@ function renderRecipeList(root, hero) {
       ],
       craftSort,
     ) +
-    '</details><div id="recipeList" class="kit-recipe-list" aria-label="Рецепты"></div></div><article id="recipeDetail" class="kit-recipe-detail"></article></div>';
+    '</details><div id="recipeList" class="kit-recipe-list" aria-label="Рецепты"></div></div><article id="recipeDetail" class="kit-recipe-detail" aria-label="Выбранный рецепт" tabindex="-1"></article></div>';
   const rail = $("recipeProfessionRail");
   rail.innerHTML = recipeProfessionButtons(hero);
   rail.onclick = (event) => {
@@ -14283,8 +14435,7 @@ function renderRecipeList(root, hero) {
       const b = button(row.r.name, () => {
         craftRecipe = row.r.id;
         refresh();
-        if (matchMedia("(max-width: 700px)").matches)
-          detail.scrollIntoView({ block: "start" });
+        if (matchMedia("(max-width: 800px)").matches) detail.focus();
       });
       b.className = "recipe-option kit-recipe";
       b.dataset.rowKey = row.r.id;
@@ -14343,16 +14494,15 @@ function renderRecipeDetail(root, hero, r, item) {
     );
   const profession = S.engine.professions.find((p) => p.id === r.profession_id);
   const requirements = [
-    r.service && (r.service + (r.facility_rank ? " · ступень " + r.facility_rank : "")),
-    ...(r.tools || []),
-    ...names(r.equipment),
-    ...(r.locations || []).map((id) => node(id)?.name || id),
-  ];
+    ["Сооружение",r.service && (r.service + (r.facility_rank ? " · ступень " + r.facility_rank : ""))],
+    ["Инструменты",[...(r.tools || []),...names(r.equipment)].join(", ")],
+    ["Места",(r.locations || []).map((id) => node(id)?.name || id).join(", ")],
+  ].filter(([,value]) => value);
   const companion = craftCompanionContext?.recipe === r.id && craftCompanionContext.hero === hero
     ? { npc: craftCompanionContext.npc, action: craftCompanionContext.action } : null;
   const sponsorship = companion && companionActionState(S, actor, hero, companion);
   root.innerHTML =
-    '<div class="kit-row">' +
+    '<div class="kit-row recipe-result">' +
     recipeIcon(r,item) +
     '<div class="kit-grow"><div class="eyebrow">' +
     esc(
@@ -14386,7 +14536,8 @@ function renderRecipeDetail(root, hero, r, item) {
     esc(recipeQuality(item)) +
     "</small>" +
     (requirements.length
-      ? '<p class="muted">' + esc(requirements.join(" · ")) + "</p>"
+      ? '<dl class="recipe-requirements">' + requirements.map(([label,value]) =>
+        '<div><dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd></div>').join("") + "</dl>"
       : "") +
     (sponsorship?.action ? '<p class="muted">' + esc(sponsorship.npc.title + " · " +
       (companionTerms(sponsorship.action) || "Ремесленная услуга")) + "</p>" : "") +
@@ -14448,6 +14599,7 @@ function renderRecipeDetail(root, hero, r, item) {
           : project.status === "failed"
             ? "Проверка изготовления не удалась"
             : "Материалы зарезервированы. Проект можно продолжить на стоянке.",
+        project.status === "done" ? "success" : undefined,
       );
     } finally {
       if (create.isConnected) refresh();
@@ -14504,9 +14656,17 @@ function renderRecipeDetail(root, hero, r, item) {
             "</b></div>"
           : "");
       if (quote.bonuses.length) box.insertAdjacentHTML("beforeend","<small>"+esc(effectLabels(quote.bonuses).join(" · "))+"</small>");
-      $("craftNotice").textContent = reasons.length
-        ? reasons.join(" · ")
-        : needsProject
+      const notice = $("craftNotice");
+      notice.classList.toggle("game-bad",!!reasons.length);
+      if (reasons.length) {
+        const list = document.createElement("ul");
+        for (const reason of reasons) {
+          const line = document.createElement("li");
+          line.textContent = reason;
+          list.append(line);
+        }
+        notice.replaceChildren(list);
+      } else notice.textContent = needsProject
           ? "Материалы будут зарезервированы. Работу можно продолжить в проектах."
           : "Результат ×" +
             payload().qty * r.quantity +
@@ -14573,6 +14733,7 @@ function learnBlueprintDialog(id) {
     "learnBlueprint", () => ({hero,stack:id}), "Изучить");
 }
 function renderProjects(root, hero) {
+  root.replaceChildren();
   root.classList.add("kit-projects");
   const groups = { active: [], paused: [], done: [] };
   const labels = {
@@ -14693,8 +14854,7 @@ function renderProjects(root, hero) {
     }
     root.append(section);
   }
-  if (!root.children.length && root.id === "craftProjectRows")
-    root.innerHTML = emptyScene("Пока нет производственных проектов.");
+  if (root.id === "craftProjectRows") root.parentElement.hidden = !root.children.length;
   if (!S.engine.projects.length && root.id !== "craftProjectRows")
     root.append(
       button("Открыть книгу рецептов", () => openCraftTab("recipes")),
@@ -16016,6 +16176,83 @@ function openCatalogItem(id, hero = "") {
     button("Удалить запись", () => openCatalogRemoval({entries:[{table:"items",id}]},() => catalogRecords("items",hero))),
     button("К списку предметов", () => catalogRecords("items", hero)));
 }
+const workshopEffectLabels = {
+  check:"Модификатор проверки",advantage:"Преимущество",disadvantage:"Помеха",loot:"Обычная добыча",
+  rare_chance:"Шанс редкой находки",rare_quantity:"Количество редких находок",craft_time:"Время ремесла",
+  craft_gold:"Цена изготовления",trade_price:"Цена на рынке",stay_hours:"Часы стоянки",capacity:"Вместимость",
+  construction_speed:"Скорость строительства",reputation:"Репутация",unlock_recipe:"Открыть рецепт",
+  unlock_activity:"Открыть занятие",unlock_option:"Открыть вариант задания",manual:"За игровым столом",
+};
+function mountWorkshopEffects(key,initial) {
+  const list = $(key);
+  const append = (effect) => {
+    const row = document.createElement("details");
+    const stem = key+"-"+crypto.randomUUID();
+    row.className = "workshop-effect";
+    row.innerHTML = "<summary>"+esc(effect.description || "Новый эффект")+"</summary>"+
+      '<div class="workshop-fields">'+
+      pick("Тип",stem+"-kind",Object.entries(workshopEffectLabels),effect.kind || "manual")+
+      area("Описание",stem+"-description",effect.description || "")+
+      input("Значение",stem+"-value","number",effect.value ?? "",'step="1"')+
+      input("Применений",stem+"-uses","number",effect.uses ?? "",'min="1" max="1000" step="1"')+
+      input("Группа",stem+"-group","text",effect.group || "")+
+      pick("Область",stem+"-scope",[["","По умолчанию"],["hero","Герой"],["company","Компания"]],effect.scope || "")+
+      '<div id="'+stem+'-target"></div>'+
+      check("Складывается",stem+"-stack",!!effect.stack)+check("Скрыт от игрока",stem+"-hidden",!!effect.hidden)+
+      '</div><details><summary>Условия применения</summary><div class="workshop-fields">'+
+      effectContextKeys.map((part) => {
+        const refs = {region:"regions",location:"nodes",profession:"professions",faction:"factions",equipment:"items"};
+        const labels = {region:"Регион",location:"Место",phase:"Фаза",terrain:"Местность",climate:"Климат",profession:"Профессия",
+          activity:"Занятие",faction:"Фракция",stat:"Характеристика",skill:"Навык",event:"Событие",equipment:"Снаряжение"};
+        const choices = refs[part] ? pairs(records(S,refs[part])) : part === "phase" ? Object.entries(phases) :
+          part === "stat" ? Object.entries(stats) : part === "skill" ? Object.keys(skills).map((name) => [name,name]) : null;
+        const value = effect.conditions?.[part] || "";
+        return choices ? pick(labels[part],stem+"-"+part,[["","Любое"],...choices,
+          ...(value && !choices.some(([id]) => id === value) ? [[value,value]] : [])],value) :
+          input(labels[part],stem+"-"+part,"text",value);
+      }).join("")+'</div></details>';
+    list.append(row);
+    const target = () => {
+      const current = $(stem+"-targetValue")?.value ?? effect.target ?? "";
+      const catalog = {unlock_recipe:"recipes",unlock_activity:"professions",unlock_option:"solutions"}[val(stem+"-kind")];
+      const choices = catalog ? pairs(records(S,catalog)) : [];
+      $(stem+"-target").innerHTML = catalog ? pick("Открывает",stem+"-targetValue",[["","Выберите запись"],...choices,
+        ...(current && !choices.some(([id]) => id === current) ? [[current,current]] : [])],current) :
+        input("Цель эффекта",stem+"-targetValue","text",current);
+    };
+    $(stem+"-kind").onchange = target;
+    target();
+    $(stem+"-description").oninput = (e) => { row.firstElementChild.textContent = e.target.value || "Новый эффект"; };
+    const remove = button("Удалить эффект",() => { row.remove(); $(key+"Add").focus(); });
+    remove.type = "button";
+    remove.className = "ghost";
+    row.append(remove);
+    row.readEffect = () => {
+      const next = {...effect,kind:val(stem+"-kind"),description:val(stem+"-description")};
+      for (const part of ["value","uses","group","scope","target"]) {
+        const value = $(stem+"-"+(part === "target" ? "targetValue" : part))?.value || "";
+        if (value) next[part] = ["value","uses"].includes(part) ? Number(value) : value;
+        else delete next[part];
+      }
+      for (const part of ["stack","hidden"]) {
+        if ($(stem+"-"+part).checked) next[part] = true;
+        else if (Object.hasOwn(effect,part)) next[part] = false;
+      }
+      const conditions = Object.fromEntries(effectContextKeys.map((part) => [part,val(stem+"-"+part)]).filter(([,value]) => value));
+      if (Object.keys(conditions).length) next.conditions = conditions;
+      else delete next.conditions;
+      return next;
+    };
+    return row;
+  };
+  for (const effect of initial || []) append(effect);
+  $(key+"Add").onclick = () => {
+    const row = append({kind:"manual",description:""});
+    row.open = true;
+    row.querySelector("textarea").focus();
+  };
+  return () => [...list.children].map((row) => row.readEffect());
+}
 function editCatalogRow(table, old = null, options = {}) {
   if (player || previewReadOnly || actor?.role !== "master") return;
   const path = tables[table][1], recipe = path === "engine.recipes", item = path === "engine.items";
@@ -16032,6 +16269,8 @@ function editCatalogRow(table, old = null, options = {}) {
   let picture = null;
   const id = old?.id || crypto.randomUUID();
   const example = sampleRow(table);
+  const effectFields = new Map(columnsList.filter(({name}) => ["effects","mechanics"].includes(name))
+    .map(({name,index}) => [name,{key:"catalogEffects"+index}]));
   const arrayFields = {equipment:"items",locations:"nodes",factions:"factions",recipes:"recipes",craft_properties:"craftProperties"};
   const structured = {
     experiment:[["skill","Навык",Object.keys(skills)],["stat","Характеристика",Object.keys(stats)],
@@ -16043,7 +16282,7 @@ function editCatalogRow(table, old = null, options = {}) {
   };
   const fieldMarkup = columnsList.map((field) => {
     const key = "catalogEdit" + field.index, name = field.name, schema = describeField(table,field,example || {});
-    const label = (fieldPurposes[name] || name) + (field.optional ? "" : " *");
+    const label = (fieldPurposes[name] || ({effects:"Ситуативные эффекты",mechanics:"Игровые эффекты"})[name] || name) + (field.optional ? "" : " *");
     const value = name === "id" ? id : old?.[name];
     if (schema.reference)
       return pick(label,key,[["","Выберите запись"],...records(S,schema.reference).map((row) => [row.id,catalogRowLabel(row)])],value ?? "");
@@ -16052,6 +16291,9 @@ function editCatalogRow(table, old = null, options = {}) {
     if (field.type === "bool" || schema.allowed)
       return pick(label,key,[["","Не задано"],...(schema.allowed || ["true","false"]).map((x) => [x,x])],value == null ? "" : String(value));
     if (field.type === "json") {
+      const editor = effectFields.get(name);
+      if (editor) return '<details class="workshop-effects"><summary>'+esc(label)+'</summary>'+
+        '<div id="'+editor.key+'"></div><button type="button" class="ghost" id="'+editor.key+'Add">Добавить эффект</button></details>';
       if (arrayFields[name])
         return '<label class="field">' + esc(label) + '<select id="'+key+'" multiple size="4">' +
           records(S,arrayFields[name]).map((row) => '<option value="'+esc(row.id)+'"'+
@@ -16084,6 +16326,12 @@ function editCatalogRow(table, old = null, options = {}) {
       if (!existing && columns(table).some((column) => column.name === "source" && column.type === "json"))
         next.source ??= {origin:"house"};
       for (const field of columnsList) {
+        const effects = effectFields.get(field.name);
+        if (effects) {
+          const value = effects.read();
+          if (value.length || old?.[field.name] != null) next[field.name] = value;
+          continue;
+        }
         const el = $("catalogEdit"+field.index);
         if (structured[field.name]) {
           const data = {...old?.[field.name]};
@@ -16106,6 +16354,7 @@ function editCatalogRow(table, old = null, options = {}) {
       if (options.state) options.state.copy = null;
       toast("Запись сохранена","success");
     },"Сохранить запись",options.host);
+  for (const [name,field] of effectFields) field.read = mountWorkshopEffects(field.key,old?.[name]);
   if (icon) $("catalogPicture").onclick = () => openIconPicker({
     category:item ? itemIconCategory(old) : recipe ? "resources" : "professions",
     current:picture || old || {}, onSave:(choice) => {
@@ -17536,7 +17785,8 @@ function renderInventoryInspector() {
   if (!panel) return;
   const slots = [...$("main").querySelectorAll("[data-inventory-id]")];
   const saved = inventorySelection.get(tab);
-  const id = slots.some((slot) => slot.dataset.inventoryId === saved) ? saved : slots[0]?.dataset.inventoryId;
+  const first = slots.find((slot) => slot.closest(".inventory-browser,.kit-bank-main,.kit-recipe-sidebar")) || slots[0];
+  const id = slots.some((slot) => slot.dataset.inventoryId === saved) ? saved : first?.dataset.inventoryId;
   const row = S.company.inventory.find((x) => x.id === id && canSeeStack(x));
   for (const slot of slots) slot.setAttribute("aria-pressed",String(slot.dataset.inventoryId === row?.id));
   const html = row ? itemDossier(row) : emptyScene("Выберите предмет, чтобы посмотреть его свойства.");
@@ -17580,13 +17830,58 @@ function slotGrid(rows) {
     '<div class="inventory-slots">' + rows.map(slotButton).join("") + "</div>"
   );
 }
+const inventoryPageSize = 36;
+let bankSlotPage = 0;
+const personalSlotPages = new Map();
+function inventoryCellPage(rows, owner, requestedPage, setPage) {
+  const {used,limit} = inventoryTotals(S,owner);
+  const total = Math.max(used,limit);
+  const pages = Math.max(1,Math.ceil(total/inventoryPageSize));
+  const page = Math.max(0,Math.min(requestedPage,pages-1));
+  const begin = page*inventoryPageSize, end = Math.min(total,begin+inventoryPageSize);
+  let position = 0, cells = "";
+  for (const row of rows) {
+    const size = inventorySlots(S,row);
+    for (let cell = Math.max(position,begin); cell < Math.min(position+size,end); cell++) {
+      if (cell === position) cells += slotButton(row);
+      else cells += '<button class="inventory-continuation" data-row-key="part:'+esc(row.id)+':'+(cell-position)+
+        '" data-inventory-id="'+esc(row.id)+'" aria-label="'+esc(row.name+" · ещё одна занятая ячейка")+
+        '" title="'+esc(row.name)+'" onclick="openItem('+jsid(row.id)+')">'+itemIcon(inventoryDefinition(S,row))+'<span aria-hidden="true">↳</span></button>';
+    }
+    position += size;
+    if (position >= end) break;
+  }
+  for (let cell = Math.max(begin,position); cell < end; cell++) {
+    cells += '<span class="inventory-cell-empty" data-row-key="cell:'+cell+'" aria-hidden="true">'+
+      (cell < used ? '·' : '')+'</span>';
+  }
+  return '<div class="inventory-slots inventory-cells">'+cells+'</div>'+
+    (pages > 1 ? '<nav class="inventory-pager actions" aria-label="Страницы ячеек">'+
+      '<button class="ghost" aria-label="Предыдущая страница" '+(page === 0 ? 'disabled' : '')+
+      ' onclick="'+setPage+'('+(page-1)+')">‹</button><span>Ячейки '+(begin+1)+'–'+end+' / '+total+'</span>'+
+      '<button class="ghost" aria-label="Следующая страница" '+(page === pages-1 ? 'disabled' : '')+
+      ' onclick="'+setPage+'('+(page+1)+')">›</button></nav>' : "");
+}
+function setBankSlotPage(page) {
+  bankSlotPage = page;
+  render();
+  const buttons = [...document.querySelectorAll('.inventory-pager button')];
+  (buttons.find((el) => !el.disabled) || buttons[0])?.focus({preventScroll:true});
+}
 function changeBankOwner(owner) {
   bankOwner = owner;
+  bankSlotPage = 0;
   render();
 }
 function storageGroups(rows) {
   const company = rows.filter((x) => !x.owner);
   const personal = rows.filter((x) => x.owner);
+  const showCells = progressionEnabled(S) && storageView === "grid" && !bankQuery && !bankFilter && !storageQuality && !bankFunctionalGroup;
+  if (showCells && (!bankOwner || bankOwner.startsWith("member:")))
+    return inventoryCellPage(rows,bankOwner,bankSlotPage,"setBankSlotPage");
+  if (showCells && bankOwner === "all")
+    return '<section class="storage-chest"><h3>Ячейки компании</h3>'+inventoryCellPage(company,"",bankSlotPage,"setBankSlotPage")+'</section>'+
+      (personal.length ? '<section class="storage-chest"><h3>Личное и фракционное имущество</h3>'+slotGrid(personal)+'</section>' : "");
   if (!rows.length)
     return emptyScene(
       bankQuery || bankFilter || storageQuality
@@ -17628,6 +17923,12 @@ function storageGroups(rows) {
     .join("");
 }
 let bankFunctionalGroup = "", bankInventorySort = "";
+function setBankInventoryGroup(group) {
+  bankFunctionalGroup = group;
+  bankSlotPage = 0;
+  render();
+  $("main").querySelector('.inventory-groups button[aria-pressed="true"]')?.focus({preventScroll:true});
+}
 renderBank = function () {
   const hero = chosen(), personalOwner = hero ? "member:" + hero : null;
   const catalogHero = personalOwner && bankOwner === personalOwner ? hero : "";
@@ -17669,7 +17970,7 @@ renderBank = function () {
       .map(([owner, label, icon]) => '<button class="kit-tab" aria-pressed="' + (bankOwner === owner) +
         '" onclick="changeBankOwner(' + jsid(owner) + ')">' + uiIcon(icon) + esc(label) + '</button>')
       .join("") + '</div>' : "") +
-    '<div class="kit-bank-layout inventory-workspace"><aside class="inventory-sidebar" aria-label="Обоз и вместимость">' +
+    '<div class="kit-bank-layout inventory-workspace bank-workspace"><aside class="inventory-sidebar" aria-label="Обоз и вместимость">' +
     (progressionEnabled(S) ? inventoryCapacitySummary(bankOwner === "all" ? "" : bankOwner) +
       inventoryAttachments(bankOwner === "all" ? "" : bankOwner) : "") +
     kitLink("Личные сумки", "switchTab('bags')", "bank") +
@@ -17679,8 +17980,8 @@ renderBank = function () {
     esc((personalOwner && bankOwner === personalOwner ? profile(S, hero).wallet : S.company.gold).toLocaleString("ru-RU")) +
     ' зм</strong></div>' +
     (hero && owned(actor, hero) && sharedAccess(S, actor, hero) ? visualAction("Получить из банка", "bankWithdrawal()") : "") +
-    '</div>' +
-    '<div class="visual-filters"><input id="bankSearch" type="search" aria-label="Поиск предметов" placeholder="Поиск предметов" value="' +
+    '</div>' + (progressionEnabled(S) ? inventoryGroupTabs(bankFunctionalGroup,"setBankInventoryGroup") : "") +
+    '<div class="visual-filters inventory-toolbar"><input id="bankSearch" type="search" aria-label="Поиск предметов" placeholder="Поиск предметов" value="' +
     esc(bankQuery) +
     '">' +
     pick(
@@ -17689,7 +17990,7 @@ renderBank = function () {
       [["", "Все категории"], ...categories.map((c) => [c, c])],
       bankFilter,
     ) +
-    (progressionEnabled(S) ? pick("Группа","bankFunctionalGroup",[["","Все группы"],...Object.entries(inventoryGroups)],bankFunctionalGroup) +
+    (progressionEnabled(S) ?
       pick("Сортировка","bankInventorySort",[["","Порядок хранилища"],["name","По названию"],["qty","По количеству"]],bankInventorySort) : "") +
     (!player ? pick(
       "Владелец",
@@ -17740,9 +18041,9 @@ renderBank = function () {
   };
   if ($("bankOwnerPicker")) $("bankOwnerPicker").onchange = () => {
     bankOwner = val("bankOwnerPicker");
+    bankSlotPage = 0;
     render();
   };
-  if ($("bankFunctionalGroup")) $("bankFunctionalGroup").onchange = () => { bankFunctionalGroup = val("bankFunctionalGroup"); render(); };
   if ($("bankInventorySort")) $("bankInventorySort").onchange = () => { bankInventorySort = val("bankInventorySort"); render(); };
   $("bankQuality").onchange = () => {
     storageQuality = val("bankQuality");
@@ -17768,8 +18069,20 @@ openItem = function (id) {
 };
 function itemSituationalEffects(item) {
   const effects = progressionEnabled(S) ? (item?.effects || []).filter((effect) => !player || !effect.hidden) : [];
-  return effects.length ? "<h3>Ситуативные свойства</h3><ul>" +
-    effects.map((effect) => "<li>" + esc(effect.description) + "</li>").join("") + "</ul>" : "";
+  const labels = {region:"Регион",location:"Место",phase:"Фаза",terrain:"Местность",climate:"Климат",profession:"Профессия",
+    activity:"Занятие",faction:"Фракция",stat:"Характеристика",skill:"Навык",event:"Событие",equipment:"Экипировка"};
+  const catalogs = {region:S.engine.regions,location:S.nodes,profession:S.engine.professions,faction:S.factions,equipment:S.engine.items};
+  return effects.length ? '<h3>Ситуативные свойства</h3><ul class="item-effects">' + effects.map((effect) => {
+    const penalty = effect.kind === "disadvantage" || effect.value < 0;
+    const bonus = !penalty && (effect.kind === "advantage" || effect.value > 0);
+    const conditions = Object.entries(effect.conditions || {}).map(([key,value]) => {
+      const row = catalogs[key]?.find((entry) => entry.id === value && (!player || !entry.hidden));
+      return (labels[key] || key)+": "+(row?.name || (catalogs[key] ? "по условию кампании" : value));
+    });
+    return '<li class="'+(penalty ? "effect-penalty" : bonus ? "effect-bonus" : "effect-condition")+'"><b>'+
+      esc(penalty ? "Ограничение" : bonus ? "Преимущество" : "Свойство")+'</b> '+esc(effect.description)+
+      (conditions.length ? '<small>'+esc(conditions.join(" · "))+'</small>' : "")+'</li>';
+  }).join("") + "</ul>" : "";
 }
 function itemDossier(x) {
   const id = x.id;
@@ -17808,7 +18121,7 @@ function itemDossier(x) {
   const sale = hero && owned(actor,hero) && tradeStock(S,x.item_id,"member:"+hero).includes(x) &&
     localMarket(S,actor).some((offer) => offer.item_id === x.item_id) ?
     visualAction("Продать","tradeDealForm("+jsid(x.item_id)+",'sell')") : "";
-  return '<article class="reader item-dossier"><div class="item-dossier-title">' +
+  return '<article class="reader item-dossier" style="--quality:'+q[2]+'"><div class="item-dossier-title">' +
       sectionArt("", "emblem", x.icon || "◆", "", stackIconSrc(x, catalog)) +
       '<div><strong style="color:' +
       q[2] +
@@ -18423,10 +18736,14 @@ function libraryIconImage(src, record, fallback = "") {
   return src ? '<img src="' + esc(src) + '" alt=""' + (ref ? ' data-catalog-icon="' + esc(ref) + '"' : "") + '>' :
     esc(record?.icon || fallback);
 }
+const professionEmblems = {
+  forage:"misc:Bag_03", mining:"trade:mining", herbalism:"trade:herbalism", fishing:"trade:fishing",
+  smithing:"trade:GrindingStone_01", alchemy:"trade:alchemy", engineering:"trade:engineering", tailor:"trade:tailoring",
+};
 function professionIcon(profession) {
   return libraryIcon(
     profession,
-    iconDefaults.professions[profession?.id],
+    professionEmblems[profession?.id] || iconDefaults.professions[profession?.id],
     "⚒",
   );
 }
@@ -18664,7 +18981,7 @@ function pickProfessionIcon(id) {
   if (!p) return;
   openIconPicker({
     category: "professions",
-    current: { ...p, defaultId: iconDefaults.professions[id] },
+    current: { ...p, defaultId: professionEmblems[id] || iconDefaults.professions[id] },
     onSave: (choice) => {
       if (player) return;
       Object.assign(p, choice);
@@ -18767,19 +19084,41 @@ document.addEventListener("error", (event) => {
 }, true);
 
 const kitActivityArt = {
-  mining: "forge",
+  mining: "dungeon",
   herbalism: "forest",
-  hunt: "camp",
+  hunt: "monster",
   fishing: "fish",
   archaeology: "ruins",
-  skinning: "forest",
+  skinning: "dragon",
+  forage: "party",
   smithing: "forge",
   alchemy: "market",
-  cooking: "market",
+  cooking: "camp",
 };
-const additionalNavIcons = { hero: "company", bags: "bank", personalAchievements: "achievements" };
+const additionalNavIcons = {hero:"company",bags:"bank",personalAchievements:"achievements"};
+const navSymbols = {
+  hero: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8v-2a7 5 0 0 1 14 0v2Z",
+  bags: "M9 8V5a3 3 0 0 1 6 0v3M5 8h14l2 12H3Zm4 5h6v4H9Z",
+  craft: "M3 5h18l-3 5h-5v4l4 4v2H7v-2l4-4v-4H7Z",
+  personalAchievements: "M12 3l2.5 5.5 6 .8-4.3 4.2 1 6-5.2-3-5.2 3 1-6-4.3-4.2 6-.8Z",
+  stay: "M12 3c3 5 0 5 2 7 1-1 2-2 2-4 3 3 4 6 4 8a8 7 0 0 1-16 0c0-3 2-5 4-7 0 4 1 4 2 4 2-3 1-4 2-8Z",
+  company: "M12 3l8 3v6c0 3-3 6-8 9-5-3-8-6-8-9V6Zm0 5v8m-4-4h8",
+  contracts: "M6 4h13v13h-5a3 3 0 1 1-3 3h7a2 2 0 0 0 2-2M6 4a3 3 0 0 0-3 3h6a3 3 0 0 0-3-3Zm3 3v13m3-10h4m-4 3h4",
+  camp: "M3 20h18L12 4Zm6 0 3-6 3 6M10 3l4 4m0-4-4 4",
+  bank: "M4 10V7l3-3h10l3 3v3M3 10h18v10H3Zm7 0h4v5h-4Z",
+  chronicle: "M5 20c4-7 5-12 15-16-1 6-3 10-10 12m-5 4h14m-9-5 4-5",
+  map: "M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3Zm6-3v15m6-12v15",
+  news: "M5 4h14v16H5Zm3 4h8m-8 4h8m-8 4h5M3 7v11",
+  factions: "M6 3v18m0-17h13l-3 4 3 4H6",
+  people: "M10 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-6 8v-2a6 4 0 0 1 12 0v2Zm12-14a3 3 0 0 1 0 6m2 3c2 0 3 1 3 3v2",
+  codex: "M4 4h4v16H4Zm5 0h4v16H9Zm5 1 4-1 4 15-4 1Z",
+  worldbook: "M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1Zm0 0v14",
+};
 let activeNavBand = 0;
 const navBandIcons = ["hero", "company", "map"];
+function navSymbol(key) {
+  return '<svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="'+navSymbols[key]+'"/></svg>';
+}
 function uiPreferences() {
   try {
     return JSON.parse(localStorage.getItem("atlas-ui:" + actor?.nick)) || {};
@@ -18817,7 +19156,7 @@ function renderNavigation() {
   return '<div class="kit-nav-switch" aria-label="Группы разделов">' +
     NAV_BANDS.map(([label], index) =>
       '<button data-group="' + index + '" aria-pressed="' + (activeNavBand === index) +
-      '" onclick="chooseNavBand(' + index + ')">' + uiIcon(navBandIcons[index]) + esc(label) + '</button>').join("") + '</div>' +
+      '" onclick="chooseNavBand(' + index + ')">' + navSymbol(navBandIcons[index]) + esc(label) + '</button>').join("") + '</div>' +
     NAV_BANDS.map(([label, items], index) =>
       '<div class="nav-band" data-group="' + index + '"><div class="nav-band-label">' + esc(label) +
       '</div><div class="nav-scroll" data-band="' + index + '" onscroll="navOffsets[' + index + ']=this.scrollLeft">' +
@@ -18993,10 +19332,9 @@ navIcon = function (key, fallback) {
   const custom = safeImage(S.settings.navIcons?.[key]);
   const chosenId = S.settings.navIconIds?.[key];
   if (custom) return '<img src="' + esc(custom) + '" alt="">';
-  const path = iconPath(chosenId) || iconPath(iconDefaults.nav[additionalNavIcons[key] || key]);
-  return path
-    ? '<img src="' + esc(path) + '" alt="">'
-    : existingNavIcon(key, fallback);
+  const path = iconPath(chosenId);
+  if (path) return '<img src="' + esc(path) + '" alt="">';
+  return navSymbols[key] ? navSymbol(key) : existingNavIcon(key, fallback);
 };
 
 function kitHomeRow(label, detail, icon, action, image = "") {
@@ -19017,6 +19355,8 @@ function renderHome() {
   const letters = visiblePortalRows("mail").filter((x) => !x.hidden && published("mail", x) && !x.read && !uxReadSet()[1].has("mail:" + x.id));
   const points = publicItems("achievements").filter((x) => !x.archived && hasGrant(x, "company")).length;
   const advances = Object.values(c.talents).filter(Boolean).length;
+  const heroes = c.members.filter((m) => m.active && (!player || !m.hidden));
+  const building = companyProjects(S).filter((row) => activeConstruction(row) && (!player || !row.hidden));
   const chronicle = publicItems("chronicle").filter((x) => !x.archived).sort(
     (a, b) => n(b.year) - n(a.year) || n(b.day) - n(a.day),
   );
@@ -19039,21 +19379,20 @@ function renderHome() {
   ];
   const data = [
     ["coins", c.gold.toLocaleString("ru-RU") + " зм", "Общая казна", "bank"],
-    ["company", c.members.filter((m) => m.active && (!player || !m.hidden)).length, "Герои", "company"],
+    ["company", heroes.length, "Герои", "company"],
     ["camp", advances, "Улучшения лагеря", "camp"],
     ["achievements", points, "Достижения", "achievements", "openCompanyAchievements()"],
   ];
   $("main").innerHTML = `<div class="atlas-kit kit-home">
     <div class="kit-home-masthead">
     <section class="kit-wideart kit-welcome" aria-labelledby="campaign-home-title">
-      <img class="kit-cover-image" src="${esc(uxPrepare().cover || kitArtUrl("hero"))}" alt="">
+      <img class="kit-cover-image" src="${esc(uxPrepare().cover || safeImage(S.settings.visual?.covers?.company) || kitArtUrl("hero"))}" alt="">
       <div class="kit-herotext">
         <div class="eyebrow">${esc(dayLabel())}</div>
         <h2 id="campaign-home-title">${esc(c.name)}</h2>
         ${place ? "<p>" + esc(place) + "</p>" : ""}
         ${p.hero ? '<div class="actions">' +
           kitLink(hero ? "Мой герой" : "Открыть карту", hero ? "switchTab('hero')" : "switchTab('map')", hero ? "company" : "map", "primary") +
-          (hero ? kitLink("Карта", "switchTab('map')", "map") : "") +
           (!player && !S.map ? visualAction("Загрузить карту", "$('mapFile').click()") : "") +
           '</div>' : ""}
       </div>
@@ -19065,8 +19404,12 @@ function renderHome() {
       '<button onclick="' + (action || "switchTab(" + jsid(target) + ")") + '">' + uiIcon(icon) +
       '<span><strong>' + esc(value) + '</strong><small>' + esc(label) + '</small></span></button>',
     ).join("") + '</div>' : ""}
+    ${p.stats ? '<div class="home-company-brief"><div class="home-company-portraits">'+heroes.slice(0,5).map((member) =>
+      '<span title="'+esc(memberName(member))+'">'+kitAvatar(member)+'</span>').join("")+'</div>'+
+      '<div>'+kitLink("Действующие задания · "+active.length,"switchTab(\'contracts\')","contracts","ghost")+'</div>'+
+      (progressionEnabled(S) ? '<div>'+kitLink("Строительство · "+building.length,"switchTab(\'camp\')","camp","ghost")+'</div>' : "")+'</div>' : ""}
     ${p.feed ? `<div class="kit-home-grid">
-      <section>
+      <section class="home-gazette">
         <div class="kit-subhead"><h3>Вести из Азерота</h3>${visualAction("Весь вестник →", "switchTab('news')", "ghost")}</div>
         <div class="kit-panel kit-feed">${stories.slice(0, 3).map(({ kind, x }) =>
           kitHomeRow(x.title, portalMeta(x) || excerpt(x.body, 115), "news",
@@ -19326,7 +19669,7 @@ function transferPersonalGold() {
     input("Зм (отрицательное — в казну)", "amt", "number", 1), "gold",
     () => ({ hero, amount: num("amt") }));
 }
-function personalSlots(hero) {
+function personalSlots(hero, workspace = false) {
   let rows = S.company.inventory.filter((x) => x.owner === "member:" + hero && canSeeStack(x) && inventoryAvailable(x));
   const query = personalInventoryQuery.trim().toLocaleLowerCase("ru");
   rows = rows.filter((x) => (!personalInventoryGroup || inventoryGroup(inventoryDefinition(S,x)) === personalInventoryGroup) &&
@@ -19334,28 +19677,38 @@ function personalSlots(hero) {
   rows.sort((a,b) => (personalInventoryOrder === "qty" ? b.qty-a.qty : personalInventoryOrder === "quality" ?
     ITEM_QUAL.findIndex(([id]) => id === b.quality)-ITEM_QUAL.findIndex(([id]) => id === a.quality) : 0) ||
     a.name.localeCompare(b.name,"ru"));
+  if (workspace && progressionEnabled(S) && !personalInventoryList && !query && !personalInventoryGroup)
+    return inventoryCellPage(rows,"member:"+hero,personalSlotPages.get(hero) || 0,"setPersonalSlotPage");
   return rows.length ? slotGrid(rows) : "";
+}
+function setPersonalSlotPage(page) {
+  const hero = chosen();
+  if (!hero) return;
+  personalSlotPages.set(hero,page);
+  $("bagRows").innerHTML = personalSlots(hero,true);
+  renderInventoryInspector();
+  $("bagRows").querySelector('.inventory-pager button:not(:disabled)')?.focus({preventScroll:true});
 }
 function personalBagContent(hero, workspace = false) {
   const owner = "member:"+hero, equipped = progressionEnabled(S);
   const capacity = equipped ? '<div id="bagCapacity">' + inventoryCapacitySummary(owner) + '</div>' : "";
   const gear = equipped ? '<div id="bagAttachments">' + inventoryAttachments(owner) + '</div>' : "";
   const contents = '<section id="bagRows" class="personal-bags' + (workspace && personalInventoryList ? " inventory-list-view" : "") + '">' +
-    (personalSlots(hero) || emptyScene("Сумки пусты")) + '</section>';
-  const controls = progressionInventoryControls(hero);
+    (personalSlots(hero,workspace) || emptyScene("Сумки пусты")) + '</section>';
+  const controls = progressionInventoryControls(hero,workspace);
   const wallet = '<div class="hero-wallet"><div><small>Личный кошелёк</small><strong>' +
     atlasMeter(hero,profile(S, hero).wallet,"gold") + '</strong></div>' + heroWalletActions(hero) +
     '</div>';
   return workspace ?
     '<aside class="inventory-sidebar" aria-label="Экипировка и сумки">' + wallet + capacity + gear + '</aside>' +
     '<div class="inventory-browser">' + controls +
-    visualAction(personalInventoryList ? "Показать ячейки" : "Показать списком","togglePersonalInventoryView()") +
     contents + '</div>' + inventoryInspectorMarkup() :
     wallet + capacity + controls + contents + gear;
 }
 function togglePersonalInventoryView() {
   personalInventoryList = !personalInventoryList;
   renderBags();
+  $("personalInventoryView")?.focus({preventScroll:true});
 }
 function bagPage() {
   const hero = chosen();
@@ -19379,10 +19732,11 @@ function renderBags() {
   if (host) registerScreenUpdate(host,atlasInventoryCommands,() => {
     if (chosen() !== hero) return false;
     const next = document.createElement("template"), grid = $("bagRows").querySelector(".inventory-slots");
-    next.innerHTML = personalSlots(hero);
+    next.innerHTML = personalSlots(hero,true);
     const proposed = next.content.firstElementChild;
     const rows = host.querySelector(".personal-bags");
     if (grid && proposed) patchAtlasRows(grid,[...proposed.children],(old,fresh) => {
+      if (!old.classList.contains("inventory-slot") || !fresh.classList.contains("inventory-slot")) return old.isEqualNode(fresh);
       if (old.getAttribute("style") !== fresh.getAttribute("style") ||
           !old.firstElementChild.isEqualNode(fresh.firstElementChild)) return false;
       refreshAtlasText(old.querySelector(".inventory-row-name"),fresh.querySelector(".inventory-row-name").textContent);
@@ -19393,6 +19747,10 @@ function renderBags() {
     });
     else if (proposed) rows.replaceChildren(proposed);
     else if (grid) rows.innerHTML = emptyScene("Сумки пусты");
+    const pager = next.content.querySelector(".inventory-pager"), oldPager = rows.querySelector(".inventory-pager");
+    if (pager && oldPager && !oldPager.isEqualNode(pager)) oldPager.replaceWith(pager);
+    else if (pager && !oldPager) rows.append(pager);
+    else if (!pager) oldPager?.remove();
     if (progressionEnabled(S)) {
       $("bagCapacity").innerHTML = inventoryCapacitySummary("member:"+hero);
       const details = inventoryAttachments("member:"+hero);
@@ -24021,7 +24379,6 @@ render = function () {
   const meters = new Map(same ? [...root.querySelectorAll("[data-atlas-meter]")].map((el) =>
     [el.dataset.atlasMeter,Number(el.dataset.value)]) : []);
   const top = same ? window.scrollY : 0;
-  const previous = lastAtlasTab;
   atlasRender();
   lastAtlasTab = actor ? tab : null;
   if (same) {
@@ -24033,7 +24390,7 @@ render = function () {
     for (const [id,y] of controls) if ($(id)) $(id).scrollTop = y;
     if (window.scrollY !== top) window.scrollTo(0,top);
     if (atlasMotion()) for (const el of root.querySelectorAll("[data-atlas-meter]")) animateAtlasMeter(el,meters);
-  } else if (previous && actor && atlasMotion()) root.firstElementChild?.classList.add("atlas-panel-in");
+  }
 };
 
 const atlasMeterFormats = {
@@ -24192,8 +24549,19 @@ function renderWorkshopCatalog(host, groups) {
   const bulk = button("Изменить выбранные",() => workshopBulkEdit(table,state.selected));
   const remove = button("Удалить выбранные",() => openCatalogRemoval({entries:entries()},() => { closeModal(); state.selected.clear(); render(); }));
   remove.className = "danger";
-  actions.append(button("Новая запись",() => { state.id = ""; state.copy = null; state.creating = true; drawEditor(); }),choose,bulk,remove,
-    button("CSV / JSON",() => workshop(table)));
+  const bulkBar = document.createElement("div");
+  bulkBar.className = "actions workshop-bulk";
+  bulkBar.hidden = true;
+  bulkBar.append(bulk,remove);
+  actions.after(bulkBar);
+  const add = button("Новая запись",() => { state.id = ""; state.copy = null; state.creating = true; drawEditor(); });
+  add.className = "primary";
+  actions.append(add,choose,button("CSV / JSON",() => workshop(table)));
+  const updateSelection = () => {
+    choose.textContent = shown.length && shown.every((id) => state.selected.has(id)) ? "Снять выделение с показанных" : "Выбрать показанные";
+    bulkBar.hidden = !state.selected.size;
+    bulk.textContent = "Изменить выбранные · "+state.selected.size;
+  };
   const contextual = {
     professions:[["Описания профессий","professionEditor()"],
       ...(!progressionEnabled(S) ? [["Включить развитие компании","progressionDialog()"]] : [])],
@@ -24216,9 +24584,7 @@ function renderWorkshopCatalog(host, groups) {
     const visible = rows.slice(0,state.limit);
     shown = visible.map((row) => row.id);
     choose.disabled = !shown.length;
-    choose.textContent = shown.length && shown.every((id) => state.selected.has(id)) ? "Снять выделение с показанных" : "Выбрать показанные";
-    bulk.disabled = remove.disabled = !state.selected.size;
-    bulk.textContent = "Изменить выбранные" + (state.selected.size ? " · "+state.selected.size : "");
+    updateSelection();
     const next = [];
     for (const row of visible) {
       const article = document.createElement("div"), check = document.createElement("input");
@@ -24229,9 +24595,7 @@ function renderWorkshopCatalog(host, groups) {
       check.setAttribute("aria-label","Выбрать "+catalogRowLabel(row));
       check.onchange = () => {
         if (check.checked) state.selected.add(row.id); else state.selected.delete(row.id);
-        choose.textContent = shown.every((id) => state.selected.has(id)) ? "Снять выделение с показанных" : "Выбрать показанные";
-        bulk.disabled = remove.disabled = !state.selected.size;
-        bulk.textContent = "Изменить выбранные" + (state.selected.size ? " · "+state.selected.size : "");
+        updateSelection();
       };
       const open = button(catalogRowLabel(row)+(row.archived ? " · архив" : ""),() => {
         state.id = row.id;
@@ -24244,8 +24608,21 @@ function renderWorkshopCatalog(host, groups) {
       open.className = "kit-listrow";
       open.dataset.record = row.id;
       open.setAttribute("aria-pressed",String(state.id === row.id));
-      if (isItem || isRecipe) open.insertAdjacentHTML("afterbegin",isItem ? itemIcon(row) : recipeIcon(row));
-      article.append(check,open);
+      article.append(check);
+      if (isItem || isRecipe || table === "professions") {
+        const label = "Выбрать иконку · "+catalogRowLabel(row);
+        const picture = button(label,() => {
+          open.click();
+          $("catalogPicture")?.click();
+        });
+        picture.className = "catalog-row-picture";
+        picture.setAttribute("aria-label",label);
+        picture.title = label;
+        picture.innerHTML = isItem ? itemIcon(row) : isRecipe ? recipeIcon(row) : professionIcon(row);
+        article.classList.add("with-picture");
+        article.append(picture);
+      }
+      article.append(open);
       next.push(article);
     }
     if (!rows.length) { list.innerHTML = emptyScene("По этим фильтрам записей нет."); return; }
@@ -24472,20 +24849,38 @@ function downloadProgressionReport() {
   if (!player) downloadText("atlas-profession-migration-report.json",JSON.stringify(progressionPlan(S).report,null,2));
 }
 let personalInventoryQuery = "", personalInventoryGroup = "", personalInventoryOrder = "name";
-function progressionInventoryControls(hero) {
-  return '<div class="visual-filters">' +
+function inventoryGroupTabs(group, choose) {
+  const icons = {gear:"armour:Shield_Naxxramas_D_01",resources:"trade:mining",consumables:"trade:alchemy",plans:"trade:Scroll",other:"misc:Bag_02"};
+  return '<div class="kit-tabs inventory-groups" aria-label="Категории предметов">'+
+    [["","Все"],...Object.entries(inventoryGroups)].map(([id,label]) => '<button class="kit-tab" aria-pressed="'+
+      (id === group)+'" onclick="'+choose+'('+jsid(id)+')">'+
+      libraryIcon(null,icons[id] || iconDefaults.nav.bank)+
+      esc(label)+'</button>').join("")+'</div>';
+}
+function setPersonalInventoryGroup(group) {
+  personalInventoryGroup = group;
+  $("bagRows").innerHTML = personalSlots(chosen(),true) || emptyScene("В этой категории нет предметов.");
+  $("main").querySelectorAll(".inventory-groups button").forEach((el,index) =>
+    el.setAttribute("aria-pressed",String(index === ["",...Object.keys(inventoryGroups)].indexOf(group))));
+  renderInventoryInspector();
+}
+function progressionInventoryControls(hero, workspace) {
+  return (workspace ? inventoryGroupTabs(personalInventoryGroup,"setPersonalInventoryGroup") : "")+
+    '<div class="visual-filters inventory-toolbar">' +
     input("Поиск по сумкам","personalInventoryQuery","search",personalInventoryQuery) +
-    pick("Группа","personalInventoryGroup",[["","Все группы"],...Object.entries(inventoryGroups)],personalInventoryGroup) +
+    (!workspace ? pick("Группа","personalInventoryGroup",[["","Все группы"],...Object.entries(inventoryGroups)],personalInventoryGroup) : "") +
     pick("Сортировка","personalInventoryOrder",[["name","По названию"],["qty","По количеству"],["quality","По редкости"]],personalInventoryOrder) +
+    (workspace ? '<button id="personalInventoryView" class="ghost" onclick="togglePersonalInventoryView()">'+
+      (personalInventoryList ? "Показать ячейки" : "Показать списком")+'</button>' : "")+
     (progressionEnabled(S) ? visualAction("Передать ресурсы","inventoryBatchDialog("+jsid(hero)+")") : "") + "</div>";
 }
 function bindProgressionInventory(hero) {
   for (const id of ["personalInventoryQuery","personalInventoryGroup","personalInventoryOrder"]) if ($(id))
     $(id).oninput = () => {
       personalInventoryQuery = val("personalInventoryQuery");
-      personalInventoryGroup = val("personalInventoryGroup");
+      if ($("personalInventoryGroup")) personalInventoryGroup = val("personalInventoryGroup");
       personalInventoryOrder = val("personalInventoryOrder");
-      const rows = personalSlots(hero);
+      const rows = personalSlots(hero,!!$("bagRows").closest(".inventory-workspace"));
       $("bagRows").innerHTML = rows || emptyScene("По выбранным фильтрам предметов нет.");
       if (!$("modalwrap").classList.contains("open")) renderInventoryInspector();
     };
@@ -24494,9 +24889,11 @@ function inventoryCapacitySummary(owner) {
   const {used,limit,attach} = inventoryTotals(S,owner);
   const installs = S.company.inventory.filter((row) => (row.owner || "") === owner &&
     row.installed?.kind === (owner ? "bag" : "wagon")).length;
-  return '<p class="' + (used > limit ? 'game-bad' : 'muted') + '">' +
-    esc("Ячейки " + used + " / " + limit + " · Свободно " + Math.max(0,limit-used) +
-      (used > limit ? " · Переполнение " + (used-limit) : "") + " · Оборудование " + installs + " / " + attach) + "</p>";
+  return '<div class="inventory-capacity'+(used > limit ? ' is-overfull' : '')+'"><div><strong>'+
+    esc(used+" / "+limit)+'</strong><span> ячеек</span></div><progress aria-label="Заполнение хранилища" max="'+
+    Math.max(1,limit)+'" value="'+Math.min(used,limit)+'"></progress><small>'+
+    esc(used > limit ? "Переполнение: "+(used-limit) : "Свободно "+(limit-used))+
+    ' · Оборудование '+esc(installs+" / "+attach)+'</small></div>';
 }
 function inventoryAttachments(owner) {
   const rows = S.company.inventory.filter((row) => (row.owner || "") === owner && canSeeStack(row));
@@ -24504,11 +24901,18 @@ function inventoryAttachments(owner) {
     .map(([kind,title]) => {
       const items = rows.filter((row) => kind === "pending" ? row.pending : row.installed?.kind === kind);
       const relevant = kind === (owner ? "bag" : "wagon");
-      if (!items.length && !relevant) return "";
-      const remaining = relevant ? Math.max(0,inventoryTotals(S,owner).attach - items.length) : 0;
-      const slots = relevant ? '<div class="inventory-slots">' + items.map(slotButton).join("") +
-        '<span class="inventory-empty-slots">' + esc("Свободных мест: "+remaining) + '</span></div>' : slotGrid(items);
-      return '<section class="inventory-attachment"><h3>'+esc(title+" · "+items.length)+'</h3>'+slots+'</section>';
+      if (!items.length && !relevant && !(owner && kind === "gear")) return "";
+      const installed = new Map(items.map((row) => [row.installed?.slot,row]));
+      const count = relevant ? inventoryTotals(S,owner).attach : 0;
+      const base = kind === "bag" ? '<span class="inventory-fitting inventory-base" title="Базовый рюкзак">'+
+        uiIcon("bank")+'<small>'+inventoryRules(S).personal+'</small></span>' : "";
+      const slots = relevant ? '<div class="inventory-slots">'+base+Array.from({length:Math.min(count,24)},(_,index) => {
+        const row = installed.get(index+1);
+        return row ? '<div class="inventory-fitting">'+slotButton(row)+'<small>+'+esc(inventoryDefinition(S,row).capacity || 0)+'</small></div>' :
+          '<span class="inventory-fitting inventory-cell-empty" title="'+esc("Свободное место "+(index+1))+'" aria-hidden="true">'+(index+1)+'</span>';
+      }).join("")+'</div>'+(count > 24 ? '<small>Всего мест: '+count+'</small>'+slotGrid(items.filter((row) => row.installed.slot > 24)) : "") :
+        items.length ? slotGrid(items) : '<small>Снаряжение можно установить из сумок.</small>';
+      return '<section class="inventory-attachment attachment-'+kind+'"><h3>'+esc(title+" · "+items.length)+'</h3>'+slots+'</section>';
     }).join("");
 }
 function inventoryItemActions(row) {
@@ -24565,6 +24969,38 @@ function inventorySettingsDialog() {
 }
 const atlasLegacyCamp = renderCampV2;
 let legacyCampDetails = false, campUpgradeSelection = "";
+const campBranchVisuals = new Map(companyBranches.map(([name],index) => [name,
+  [["contracts","dragon"],["craft","forge"],["bank","market"],["mail","city"],["camp","camp"],["achievements","history"]][index]]));
+const campUpgradeIcons = new Map(companyBranches.flatMap(([,names],index) => names.map((name,tier) => [name,[
+  ["weapons:Bow_01","armour:Shield_Naxxramas_D_01","places:Blackrock_01"],
+  ["misc:Wrench_01","trade:Elixir_01","trade:Disenchant"],
+  ["misc:Fork-Knife","trade:LeadedVial","misc:Bag_03"],
+  ["trade:Scroll","misc:Coin_01","misc:Map02"],
+  ["misc:Food_121_ButterMeat","places:ElwynnForest","places:Durotar"],
+  ["armour:GuildTabard_01","misc:Book_01","misc:Trophy_Argent"]
+][index][tier]])));
+function campUpgradeIcon(row) {
+  const icon = campUpgradeIcons.get(row.talent);
+  return libraryIcon(row.sourceRow,installedIconIds.has(icon) ? icon : iconDefaults.nav.camp);
+}
+function campMaterialsMarkup(materials, reserved) {
+  return materials.length ? '<ul class="camp-materials">'+materials.map((line) => {
+    const item = S.engine.items.find((row) => row.id === line.item_id);
+    const count = reserved?.(line);
+    return '<li>'+itemIcon(item)+'<span>'+esc(item?.name || "Материал")+'</span><b>'+
+      esc(count == null ? "×"+line.quantity : count+" / "+line.quantity)+'</b></li>';
+  }).join("")+'</ul>' : "";
+}
+function campProgress(label,complete,total,format) {
+  return '<div class="camp-progress"><span>'+esc(label)+'</span><b>'+esc(format(complete)+" / "+format(total))+
+    '</b><progress aria-label="'+esc(label)+'" max="'+Math.max(1,total)+'" value="'+complete+'"></progress></div>';
+}
+function notifyConstructionCompletion(previous,name,payload) {
+  const target = payload.facility ? payload.facility+" · "+payload.tier : payload.target;
+  const completed = companyProjects(S).find((row) => row.status === "done" && !previous.has(row.id) &&
+    (name === "campStart" ? row.target === target : row.id === payload.project));
+  if (completed) toast("Улучшение открыто: "+completed.name,"quest");
+}
 function showCompanyCamp(legacy = false) {
   legacyCampDetails = legacy;
   switchTab("camp");
@@ -24577,29 +25013,42 @@ renderCampV2 = function () {
   }
   const hero = chosen(), manager = sharedEquipmentManager(actor) && !previewReadOnly;
   const rows = companyUpgradeDefinitions(S).filter((row) => !row.hidden || !player);
-  const projects = companyProjects(S);
+  const projects = companyProjects(S).filter((row) => !row.hidden || !player);
+  const active = projects.filter(activeConstruction);
+  const finished = projects.filter((row) => !activeConstruction(row));
+  const acquired = rows.filter((row) => S.company.talents[row.talent]);
   $("main").innerHTML = '<div class="atlas-kit">' + sectionHeader("Лагерь компании","Развитие общего лагеря",
-    visualAction("Специалисты и настройки","showCompanyCamp(true)") + kitHeroSelect(hero) +
-    (!player && node(currentStay(S)?.location)?.type === "city" ? visualAction("Аренда мастерской","rentalForm()") : "")) +
-    '<section class="kit-panel"><h3>Строительство</h3><div id="companyConstruction"></div></section>' +
+    kitHeroSelect(hero) + visualMenu("Действия в лагере",visualAction("Специалисты и настройки","showCompanyCamp(true)") +
+      (!player && node(currentStay(S)?.location)?.type === "city" ? visualAction("Аренда мастерской","rentalForm()") : ""))) +
+    '<section class="camp-construction"><div class="kit-subhead"><h3>Строительство</h3><small>В работе и на паузе: '+active.length+'</small></div>'+
+    '<div id="companyConstruction"></div>'+
+    (finished.length ? '<details class="camp-construction-history"><summary>Завершённые и отменённые проекты · '+finished.length+'</summary><div id="campFinished"></div></details>' : "")+'</section>' +
     '<div class="camp-tree-layout"><div id="companyBranches"></div><aside class="kit-panel" id="companyUpgradeDetail" tabindex="-1" aria-label="Выбранное улучшение"></aside></div>' +
-    '<section class="kit-panel"><h3>Обоз и трофеи</h3>'+inventoryCapacitySummary("")+inventoryAttachments("")+
+    (acquired.length ? '<section class="camp-acquired">'+kitSubhead("Приобретённые улучшения")+
+      '<div>'+acquired.map((row) => '<span title="'+esc(row.name)+'">'+campUpgradeIcon(row)+esc(row.name)+'</span>').join("")+'</div></section>' : "")+
+    '<section class="camp-hold"><h3>Обоз и трофеи</h3>'+inventoryCapacitySummary("")+inventoryAttachments("")+
     visualAction("Открыть общий банк","switchTab(\'bank\')")+'</section>' + companyEffectPanel() + "</div>";
   bindKitHero();
   const work = $("companyConstruction");
-  if (!projects.length) work.innerHTML = emptyScene("Выберите улучшение, чтобы начать строительство.");
-  for (const project of projects.filter((row) => !row.hidden || !player).sort((a,b) => Number(activeConstruction(b))-Number(activeConstruction(a)))) {
+  if (!active.length) work.innerHTML = emptyScene("Выберите улучшение, чтобы начать строительство.");
+  for (const project of [...active,...finished]) {
     const card = document.createElement("article");
-    card.className = "card";
-    card.innerHTML = "<h4>"+esc(project.name)+"</h4><p>"+esc(({active:"В работе",paused:"Приостановлен",done:"Завершён",cancelled:"Отменён"})[project.status])+
-      " · "+esc(timeLabel(project.left))+" осталось · "+esc(goldText(project.gold || 0))+"</p><progress max='"+esc(project.hours)+"' value='"+esc(project.hours-project.left)+"'></progress>"+
-      (project.reserve ? '<p class="muted">'+esc(project.materials.map((row) =>
-        (S.engine.items.find((item) => item.id === row.item_id)?.name || "Материал")+" "+(row.quantity-constructionNeed(project,row.item_id))+"/"+row.quantity).join(" · "))+'</p>' : "");
+    card.className = "camp-project";
+    const definition = rows.find((row) => row.id === (project.facility || project.target));
+    const state = {active:"В работе",paused:"Приостановлен",done:"Завершён",cancelled:"Отменён"}[project.status];
+    card.innerHTML = '<header>'+(definition ? campUpgradeIcon(definition) : uiIcon("camp"))+
+      '<div><h4>'+esc(project.name)+'</h4><small>'+esc(state)+'</small></div></header>'+
+      (activeConstruction(project) ?
+        campProgress("Рабочие часы",project.hours-project.left,project.hours,timeLabel)+
+        campProgress("Внесено из казны",project.gold || 0,project.gold || 0,goldText)+
+        campMaterialsMarkup(project.materials,(line) => line.quantity-constructionNeed(project,line.item_id)) : "");
     const contributors = new Map();
     for (const entry of project.contributors || [])
       contributors.set(entry.hero,(contributors.get(entry.hero) || 0)+entry.hours);
-    if (contributors.size) card.insertAdjacentHTML("beforeend","<small>" + [...contributors].map(([id,hours]) =>
-      esc(memberName(S.company.members.find((row) => row.id === id)) + " · " + timeLabel(hours))).join(" · ") + "</small>");
+    if (contributors.size) card.insertAdjacentHTML("beforeend",'<div class="camp-contributors">' + [...contributors].map(([id,hours]) => {
+      const member = S.company.members.find((row) => row.id === id && (!player || !row.hidden));
+      return member ? '<span>'+kitAvatar(member)+esc(memberName(member)+" · "+timeLabel(hours))+'</span>' : "";
+    }).join("") + "</div>");
     const actions = document.createElement("div");
     actions.className = "actions";
     if (project.status === "active" && currentStay(S)) {
@@ -24616,64 +25065,77 @@ renderCampV2 = function () {
         companyProjectAction(project,"campStatus",project.status === "paused" ? "active" : "paused")),
       button("Отменить строительство",() => companyProjectAction(project,"campStatus","cancelled")));
     card.append(actions);
-    work.append(card);
+    (activeConstruction(project) ? work : $("campFinished")).append(card);
   }
   const branches = $("companyBranches"), detail = $("companyUpgradeDetail");
-  const visuals = [["contracts","dragon"],["craft","forge"],["bank","market"],
-    ["mail","city"],["camp","camp"],["achievements","history"]];
   const selected = rows.find((row) => row.id === campUpgradeSelection) || rows[0];
   const stateFor = (row) => {
     const open = !!S.company.talents[row.talent];
     const project = projects.find((j) => j.target === row.id && activeConstruction(j));
-    const blocked = (row.requires || []).some((id) => !S.company.talents[id]);
-    return {open,project,blocked,label:open ? "Приобретено" : project ? "Строится" : blocked ? "Заблокировано" : "Доступно"};
+    const reasons = [];
+    if ((row.requires || []).some((id) => !S.company.talents[id])) reasons.push("Сначала откройте нужные улучшения.");
+    if (row.conditions && !(hero && meetsConditions(S,hero,row.conditions))) reasons.push("Условия проекта для выбранного героя не выполнены.");
+    if (row.specialist && !companySpecialists(S).some((entry) => entry.id === row.specialist && specialistAvailable(S,entry)))
+      reasons.push("Нужен доступный специалист.");
+    if ((S.company.gold || 0) < (row.gold || 0)) reasons.push("Недостаточно золота в казне.");
+    if (!currentStay(S) || S.engine.phase !== "stay") reasons.push("Строительство начинается на стоянке.");
+    return {open,project,reasons,label:open ? "Приобретено" : project ?
+      (project.status === "paused" ? "Стройка на паузе" : "Строится") : reasons.length ? "Заблокировано" : "Доступно"};
   };
   function show(row) {
     campUpgradeSelection = row.id;
     for (const el of branches.querySelectorAll("[data-upgrade]"))
       el.setAttribute("aria-pressed",String(el.dataset.upgrade === row.id));
-    const {open,project,blocked,label} = stateFor(row);
-    detail.innerHTML = "<h3>"+esc(row.name)+"</h3><p>"+esc(label+" · "+goldText(row.gold || 0)+" · "+timeLabel(row.hours || 16))+"</p>" +
-      (row.requires?.length ? "<p>"+esc("Требуется: "+row.requires.join(", "))+"</p>" : "") +
-      (row.materials?.length ? "<ul>"+row.materials.map((line) => "<li>"+esc((S.engine.items.find((item) =>
-        item.id === line.item_id)?.name || "Материал")+" × "+line.quantity)+"</li>").join("")+"</ul>" : "") +
-      (row.effects || []).map((effect) => "<p>"+esc(effect.description)+"</p>").join("");
+    const {open,project,reasons,label} = stateFor(row);
+    detail.innerHTML = '<header>'+campUpgradeIcon(row)+'<div><small>'+esc(row.branch+" · "+label)+'</small><h3>'+esc(row.name)+'</h3></div></header>'+
+      (!open ? '<p>'+esc(goldText(row.gold || 0)+" · "+timeLabel(row.hours || 16))+'</p>' : "")+
+      (row.requires?.length ? kitSubhead("Требования")+'<p>'+esc(row.requires.join(", "))+'</p>' : "")+
+      (!open ? campMaterialsMarkup(row.materials || []) : "")+
+      (row.effects?.length ? kitSubhead("Эффекты")+'<ul>'+row.effects.filter((effect) => !player || !effect.hidden)
+        .map((effect) => '<li>'+esc(effect.description)+'</li>').join("")+'</ul>' : "")+
+      (!open && !project && reasons.length ? '<ul class="camp-lock-reasons">'+reasons.map((reason) => '<li>'+esc(reason)+'</li>').join("")+'</ul>' : "");
     const content = document.createElement("div");
     content.className = "actions";
-  if (!open && !project) {
-    if (manager && !blocked && currentStay(S)) content.append(button("Начать строительство",() => companyStartDialog(hero,row)));
-    if (!player) content.append(button("Открыть решением мастера",() => commandForm("Открыть улучшение",
-      "<p>"+esc(row.name)+"</p>","campUnlock",() => ({target:row.id}))));
-  }
-  if (open && manager && currentStay(S) && productionServices.includes(row.talent)) {
-    const tier = campTier(S,row.talent)+1, target = row.talent+" · "+tier;
-    if (tier <= 3 && !projects.some((j) => j.target === target && activeConstruction(j))) {
-      const prices = facilityPrices(S,row.talent);
-      content.append(button("Развить оборудование · "+tier,() => companyStartDialog(hero,{
-        name:target,facility:row.talent,tier,gold:prices["tier"+tier+"_gp"],
-        hours:prices["tier"+tier+"_hours"] || [0,0,32,64][tier],materials:prices["tier"+tier+"_materials"],
-      })));
+    if (!open && !project) {
+      if (manager && !reasons.length) {
+        const start = button("Начать строительство",() => companyStartDialog(hero,row));
+        start.className = "primary";
+        content.append(start);
+      }
+      if (!player) content.insertAdjacentHTML("beforeend",visualMenu("Управление улучшением",
+        visualAction("Открыть решением мастера","openCampUpgradeAsMaster("+jsid(row.id)+")")));
     }
-  }
+    if (open && manager && currentStay(S) && productionServices.includes(row.talent)) {
+      const tier = campTier(S,row.talent)+1, target = row.talent+" · "+tier;
+      if (tier <= 3 && !projects.some((j) => j.target === target && activeConstruction(j))) {
+        const prices = facilityPrices(S,row.talent);
+        content.append(button("Развить оборудование · "+tier,() => companyStartDialog(hero,{
+          name:target,facility:row.talent,tier,gold:prices["tier"+tier+"_gp"],
+          hours:prices["tier"+tier+"_hours"] || [0,0,32,64][tier],materials:prices["tier"+tier+"_materials"],
+        })));
+      }
+    }
     detail.append(content);
   }
-  for (const [index,name] of [...new Set(rows.map((row) => row.branch))].entries()) {
-    const [icon,art] = visuals[index] || ["camp","camp"];
+  for (const name of new Set(rows.map((row) => row.branch))) {
+    const [icon,art] = campBranchVisuals.get(name) || ["camp","ruins"];
     const group = document.createElement("section");
     group.className = "camp-branch";
     group.innerHTML = '<header><img src="'+esc(kitArtUrl(art))+'" alt="" loading="lazy">' + uiIcon(icon) +
       '<h3>'+esc(name)+'</h3></header>';
     const track = document.createElement("div");
     track.className = "camp-track";
-    for (const row of rows.filter((entry) => entry.branch === name).sort((a,b) => a.tier-b.tier)) {
+    const upgrades = rows.filter((entry) => entry.branch === name).sort((a,b) => (a.tier || 1)-(b.tier || 1));
+    for (const [index,row] of upgrades.entries()) {
       const el = button(row.name,() => {
         show(row);
         if (matchMedia("(max-width: 800px)").matches) detail.focus();
       });
-      const {open,project,blocked,label} = stateFor(row);
+      const {open,project,reasons,label} = stateFor(row);
       el.dataset.upgrade = row.id;
-      el.dataset.state = open ? "owned" : project ? "building" : blocked ? "blocked" : "ready";
-      el.innerHTML = '<span class="camp-tier">'+esc(row.tier)+'</span><span><b>'+esc(row.name)+'</b><small>'+esc(label)+'</small></span>';
+      el.dataset.state = open ? "owned" : project ? "building" : reasons.length ? "blocked" : "ready";
+      if (index && row.requires?.includes(upgrades[index-1].talent)) el.classList.add("camp-dependent");
+      el.innerHTML = campUpgradeIcon(row)+'<span><b>'+esc(row.name)+'</b><small>'+esc("Ступень "+(row.tier || 1)+" · "+label)+'</small></span>';
       track.append(el);
     }
     group.append(track);
@@ -24681,6 +25143,11 @@ renderCampV2 = function () {
   }
   if (selected) show(selected);
 };
+function openCampUpgradeAsMaster(id) {
+  if (player) return;
+  const row = companyUpgradeDefinitions(S).find((upgrade) => upgrade.id === id);
+  if (row) commandForm("Открыть улучшение","<p>"+esc(row.name)+"</p>","campUnlock",() => ({target:id}));
+}
 function companyStartDialog(hero,row) {
   const materials = (row.materials || []).map((line) => (S.engine.items.find((item) =>
     item.id === line.item_id)?.name || "Материал") + " × "+line.quantity);
@@ -24740,8 +25207,8 @@ function recipeLearningOptions(hero,recipe) {
       visualAction("Изучить чертёж","learnBlueprintDialog("+jsid(stack.id)+")") : "") +
     (owned(actor,hero) && recipeStudyOffer(S,hero,recipe) ?
       visualAction("Изучить у наставника","studyRecipeDialog("+args+")") : "") +
-    (!player ? visualAction(h.recipes.includes(recipe.id) ? "Убрать знание" : "Выдать знание",
-      "recipeKnowledgeAction("+args+")") : "") + "</div>";
+    (!player ? visualMenu("Управление знаниями",visualAction(h.recipes.includes(recipe.id) ? "Убрать знание" : "Выдать знание",
+      "recipeKnowledgeAction("+args+")")) : "") + "</div>";
 }
 function recipeKnowledgeAction(id) {
   const hero = chosen(), forget = profile(S,hero).recipes.includes(id);

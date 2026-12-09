@@ -111,7 +111,7 @@ function transferPersonalGold() {
     input("Зм (отрицательное — в казну)", "amt", "number", 1), "gold",
     () => ({ hero, amount: num("amt") }));
 }
-function personalSlots(hero) {
+function personalSlots(hero, workspace = false) {
   let rows = S.company.inventory.filter((x) => x.owner === "member:" + hero && canSeeStack(x) && inventoryAvailable(x));
   const query = personalInventoryQuery.trim().toLocaleLowerCase("ru");
   rows = rows.filter((x) => (!personalInventoryGroup || inventoryGroup(inventoryDefinition(S,x)) === personalInventoryGroup) &&
@@ -119,28 +119,38 @@ function personalSlots(hero) {
   rows.sort((a,b) => (personalInventoryOrder === "qty" ? b.qty-a.qty : personalInventoryOrder === "quality" ?
     ITEM_QUAL.findIndex(([id]) => id === b.quality)-ITEM_QUAL.findIndex(([id]) => id === a.quality) : 0) ||
     a.name.localeCompare(b.name,"ru"));
+  if (workspace && progressionEnabled(S) && !personalInventoryList && !query && !personalInventoryGroup)
+    return inventoryCellPage(rows,"member:"+hero,personalSlotPages.get(hero) || 0,"setPersonalSlotPage");
   return rows.length ? slotGrid(rows) : "";
+}
+function setPersonalSlotPage(page) {
+  const hero = chosen();
+  if (!hero) return;
+  personalSlotPages.set(hero,page);
+  $("bagRows").innerHTML = personalSlots(hero,true);
+  renderInventoryInspector();
+  $("bagRows").querySelector('.inventory-pager button:not(:disabled)')?.focus({preventScroll:true});
 }
 function personalBagContent(hero, workspace = false) {
   const owner = "member:"+hero, equipped = progressionEnabled(S);
   const capacity = equipped ? '<div id="bagCapacity">' + inventoryCapacitySummary(owner) + '</div>' : "";
   const gear = equipped ? '<div id="bagAttachments">' + inventoryAttachments(owner) + '</div>' : "";
   const contents = '<section id="bagRows" class="personal-bags' + (workspace && personalInventoryList ? " inventory-list-view" : "") + '">' +
-    (personalSlots(hero) || emptyScene("Сумки пусты")) + '</section>';
-  const controls = progressionInventoryControls(hero);
+    (personalSlots(hero,workspace) || emptyScene("Сумки пусты")) + '</section>';
+  const controls = progressionInventoryControls(hero,workspace);
   const wallet = '<div class="hero-wallet"><div><small>Личный кошелёк</small><strong>' +
     atlasMeter(hero,profile(S, hero).wallet,"gold") + '</strong></div>' + heroWalletActions(hero) +
     '</div>';
   return workspace ?
     '<aside class="inventory-sidebar" aria-label="Экипировка и сумки">' + wallet + capacity + gear + '</aside>' +
     '<div class="inventory-browser">' + controls +
-    visualAction(personalInventoryList ? "Показать ячейки" : "Показать списком","togglePersonalInventoryView()") +
     contents + '</div>' + inventoryInspectorMarkup() :
     wallet + capacity + controls + contents + gear;
 }
 function togglePersonalInventoryView() {
   personalInventoryList = !personalInventoryList;
   renderBags();
+  $("personalInventoryView")?.focus({preventScroll:true});
 }
 function bagPage() {
   const hero = chosen();
@@ -164,10 +174,11 @@ function renderBags() {
   if (host) registerScreenUpdate(host,atlasInventoryCommands,() => {
     if (chosen() !== hero) return false;
     const next = document.createElement("template"), grid = $("bagRows").querySelector(".inventory-slots");
-    next.innerHTML = personalSlots(hero);
+    next.innerHTML = personalSlots(hero,true);
     const proposed = next.content.firstElementChild;
     const rows = host.querySelector(".personal-bags");
     if (grid && proposed) patchAtlasRows(grid,[...proposed.children],(old,fresh) => {
+      if (!old.classList.contains("inventory-slot") || !fresh.classList.contains("inventory-slot")) return old.isEqualNode(fresh);
       if (old.getAttribute("style") !== fresh.getAttribute("style") ||
           !old.firstElementChild.isEqualNode(fresh.firstElementChild)) return false;
       refreshAtlasText(old.querySelector(".inventory-row-name"),fresh.querySelector(".inventory-row-name").textContent);
@@ -178,6 +189,10 @@ function renderBags() {
     });
     else if (proposed) rows.replaceChildren(proposed);
     else if (grid) rows.innerHTML = emptyScene("Сумки пусты");
+    const pager = next.content.querySelector(".inventory-pager"), oldPager = rows.querySelector(".inventory-pager");
+    if (pager && oldPager && !oldPager.isEqualNode(pager)) oldPager.replaceWith(pager);
+    else if (pager && !oldPager) rows.append(pager);
+    else if (!pager) oldPager?.remove();
     if (progressionEnabled(S)) {
       $("bagCapacity").innerHTML = inventoryCapacitySummary("member:"+hero);
       const details = inventoryAttachments("member:"+hero);

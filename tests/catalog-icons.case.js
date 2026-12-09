@@ -9,6 +9,8 @@
     make("upload","Кольцо","Магические предметы",{image:"data:image/png;base64,AAAA"}),
     make("shrouded","Неизвестный товар",TRADE_CATEGORY,{trade_product:true,stackable:true,profession_id:"smithing"}),
     make("shrouded-archived","Неизвестный архив","Прочее",{archived:true}),
+    make("tagged-armour","Доспех дозора","Броня",{properties:{tags:["chainmail"]}}),
+    make("dagger","Обрядовый кинжал","Оружие"),
   );
   assert.throws(() => applyCommand(s,{role:"player",heroes:["h"]},"matchMissingIcons",{},"unauthorized"),/прав/);
   const matched = applyCommand(s,gm,"matchMissingIcons",{},"authorized");
@@ -19,6 +21,8 @@
   assert.equal(by(matched,"upload").image,"data:image/png;base64,AAAA");
   assert.equal(by(matched,"shrouded").autoIconId,iconCatalog.itemCategories["Торговые товары"]);
   assert.equal(by(matched,"shrouded-archived").autoIconId,undefined);
+  assert.equal(by(matched,"tagged-armour").autoIconId,"armour:Mail_01");
+  assert.equal(by(matched,"dagger").autoIconId,"weapons:Shortblade_47");
   const after = applyCommand(matched,gm,"contentImport",{pack:{
     format:"atlas-content",schemaVersion:1,id:"demo.icons",name:"Иконки",description:"Проверка подбора",version:"1.0.0",
     author:"Атлас",sources:[{origin:"demo"}],dependencies:[],

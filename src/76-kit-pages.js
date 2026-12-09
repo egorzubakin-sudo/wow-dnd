@@ -16,6 +16,8 @@ function renderHome() {
   const letters = visiblePortalRows("mail").filter((x) => !x.hidden && published("mail", x) && !x.read && !uxReadSet()[1].has("mail:" + x.id));
   const points = publicItems("achievements").filter((x) => !x.archived && hasGrant(x, "company")).length;
   const advances = Object.values(c.talents).filter(Boolean).length;
+  const heroes = c.members.filter((m) => m.active && (!player || !m.hidden));
+  const building = companyProjects(S).filter((row) => activeConstruction(row) && (!player || !row.hidden));
   const chronicle = publicItems("chronicle").filter((x) => !x.archived).sort(
     (a, b) => n(b.year) - n(a.year) || n(b.day) - n(a.day),
   );
@@ -38,21 +40,20 @@ function renderHome() {
   ];
   const data = [
     ["coins", c.gold.toLocaleString("ru-RU") + " зм", "Общая казна", "bank"],
-    ["company", c.members.filter((m) => m.active && (!player || !m.hidden)).length, "Герои", "company"],
+    ["company", heroes.length, "Герои", "company"],
     ["camp", advances, "Улучшения лагеря", "camp"],
     ["achievements", points, "Достижения", "achievements", "openCompanyAchievements()"],
   ];
   $("main").innerHTML = `<div class="atlas-kit kit-home">
     <div class="kit-home-masthead">
     <section class="kit-wideart kit-welcome" aria-labelledby="campaign-home-title">
-      <img class="kit-cover-image" src="${esc(uxPrepare().cover || kitArtUrl("hero"))}" alt="">
+      <img class="kit-cover-image" src="${esc(uxPrepare().cover || safeImage(S.settings.visual?.covers?.company) || kitArtUrl("hero"))}" alt="">
       <div class="kit-herotext">
         <div class="eyebrow">${esc(dayLabel())}</div>
         <h2 id="campaign-home-title">${esc(c.name)}</h2>
         ${place ? "<p>" + esc(place) + "</p>" : ""}
         ${p.hero ? '<div class="actions">' +
           kitLink(hero ? "Мой герой" : "Открыть карту", hero ? "switchTab('hero')" : "switchTab('map')", hero ? "company" : "map", "primary") +
-          (hero ? kitLink("Карта", "switchTab('map')", "map") : "") +
           (!player && !S.map ? visualAction("Загрузить карту", "$('mapFile').click()") : "") +
           '</div>' : ""}
       </div>
@@ -64,8 +65,12 @@ function renderHome() {
       '<button onclick="' + (action || "switchTab(" + jsid(target) + ")") + '">' + uiIcon(icon) +
       '<span><strong>' + esc(value) + '</strong><small>' + esc(label) + '</small></span></button>',
     ).join("") + '</div>' : ""}
+    ${p.stats ? '<div class="home-company-brief"><div class="home-company-portraits">'+heroes.slice(0,5).map((member) =>
+      '<span title="'+esc(memberName(member))+'">'+kitAvatar(member)+'</span>').join("")+'</div>'+
+      '<div>'+kitLink("Действующие задания · "+active.length,"switchTab(\'contracts\')","contracts","ghost")+'</div>'+
+      (progressionEnabled(S) ? '<div>'+kitLink("Строительство · "+building.length,"switchTab(\'camp\')","camp","ghost")+'</div>' : "")+'</div>' : ""}
     ${p.feed ? `<div class="kit-home-grid">
-      <section>
+      <section class="home-gazette">
         <div class="kit-subhead"><h3>Вести из Азерота</h3>${visualAction("Весь вестник →", "switchTab('news')", "ghost")}</div>
         <div class="kit-panel kit-feed">${stories.slice(0, 3).map(({ kind, x }) =>
           kitHomeRow(x.title, portalMeta(x) || excerpt(x.body, 115), "news",
