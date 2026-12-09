@@ -9,7 +9,6 @@ jobs:
   checks:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    container: mcr.microsoft.com/playwright/python:v1.51.0-noble
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,9 +26,8 @@ jobs:
         run: |
           node tests/core.cjs
           node tests/online-game.mjs
-      - name: Install Playwright matching the Chromium image
-        run: python -m pip install playwright==1.51.0
-      - name: Browser scenarios
+      - name: Browser scenarios in the Playwright Chromium image
         run: |
-          python tests/browser.py
-          python tests/online-browser.py
+          docker run --rm --init --volume "$GITHUB_WORKSPACE:/atlas" --workdir /atlas \
+            mcr.microsoft.com/playwright/python:v1.51.0-noble \
+            bash -c 'python -m pip install playwright==1.51.0 && python tests/browser.py && python tests/online-browser.py'
