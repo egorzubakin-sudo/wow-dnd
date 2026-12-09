@@ -39,24 +39,27 @@ function renderHome() {
   const data = [
     ["coins", c.gold.toLocaleString("ru-RU") + " зм", "Общая казна", "bank"],
     ["company", c.members.filter((m) => m.active && (!player || !m.hidden)).length, "Герои", "company"],
-    ["camp", advances + "/12", "Улучшения лагеря", "camp"],
+    ["camp", advances, "Улучшения лагеря", "camp"],
     ["achievements", points, "Достижения", "achievements", "openCompanyAchievements()"],
   ];
   $("main").innerHTML = `<div class="atlas-kit kit-home">
-    ${homePhasePanel(hero, stay, active, phase, chronicle)}
-    <section class="kit-wideart kit-welcome">
+    <div class="kit-home-masthead">
+    <section class="kit-wideart kit-welcome" aria-labelledby="campaign-home-title">
       <img class="kit-cover-image" src="${esc(uxPrepare().cover || kitArtUrl("hero"))}" alt="">
       <div class="kit-herotext">
         <div class="eyebrow">${esc(dayLabel())}</div>
-        <h2>Дорога ждёт,<br>путешественник.</h2>
-        <p>${esc(c.name)}${place ? " · " + esc(place) : ""}</p>
+        <h2 id="campaign-home-title">${esc(c.name)}</h2>
+        ${place ? "<p>" + esc(place) + "</p>" : ""}
         ${p.hero ? '<div class="actions">' +
           kitLink(hero ? "Мой герой" : "Открыть карту", hero ? "switchTab('hero')" : "switchTab('map')", hero ? "company" : "map", "primary") +
+          (hero ? kitLink("Карта", "switchTab('map')", "map") : "") +
           (!player && !S.map ? visualAction("Загрузить карту", "$('mapFile').click()") : "") +
           '</div>' : ""}
       </div>
       <div class="kit-hero-actions">${settings}</div>
     </section>
+    ${homePhasePanel(hero, stay, active, phase, chronicle)}
+    </div>
     ${p.stats ? '<div class="kit-home-metrics">' + data.map(([icon, value, label, target, action]) =>
       '<button onclick="' + (action || "switchTab(" + jsid(target) + ")") + '">' + uiIcon(icon) +
       '<span><strong>' + esc(value) + '</strong><small>' + esc(label) + '</small></span></button>',

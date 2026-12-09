@@ -22,7 +22,7 @@ body{background:radial-gradient(ellipse at 70% 0%,#263129 0%,#141917 55%)}.nav{f
 </style><!-- ATLAS_STYLES --></head><body class="locked"><section id="gate" class="card" aria-live="polite"></section>
 <header class="header"><div id="kitTop" hidden></div><div class="sigil" aria-hidden="true">✥</div><div class="brand"><div class="eyebrow">Хроники расколотого мира</div><h1>Warcraft: Век Авантюристов</h1></div><div id="uxTools" class="ux-tools"></div><div class="head-actions"><button id="modeBtn" onclick="toggleMode()">Профиль</button><details class="visual-menu" id="atlasOperations" data-context-menu><summary aria-label="Настройки Атласа" title="Настройки Атласа">⋯</summary><div class="visual-menu-panel"><button id="navIconBtn" onclick="editNavIcons()">Иконки меню</button><button id="exportBtn" onclick="exportData()">Экспорт JSON</button><button id="importBtn" onclick="document.getElementById('importFile').click()">Импорт</button></div></details><input id="importFile" type="file" accept=".json,application/json" hidden></div></header><div id="uxAchievementPopup" class="ux-ach-popup" hidden role="status"></div>
 <nav class="nav" id="nav"></nav><div class="status" id="status"></div><main id="main"></main><footer class="footer">Warcraft: Век Авантюристов · D&D 2024 / домашние правила Вольной компании</footer>
-<div class="modalwrap" id="modalwrap" onclick="if(event.target===this)closeModal()"><div class="modal" role="dialog" aria-modal="true"><div class="modal-head"><h2 id="modalTitle"></h2><button class="ghost" onclick="closeModal()" aria-label="Закрыть">×</button></div><div id="modalBody"></div></div></div><input id="mapFile" type="file" accept="image/*" hidden><div id="toast" class="toast hidden" role="status"></div>
+<div class="modalwrap" id="modalwrap" onclick="if(event.target===this)closeModal()"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" tabindex="-1"><div class="modal-head"><h2 id="modalTitle"></h2><button class="ghost" onclick="closeModal()" aria-label="Закрыть">×</button></div><div id="modalBody"></div></div></div><input id="mapFile" type="file" accept="image/*" hidden><div id="toast" class="toast hidden" role="status"></div>
 <input id="navIconFile" type="file" accept="image/*" hidden><input id="bookImport" class="hidden" type="file" accept=".json,.html,application/json,text/html">
 <script>
 'use strict';
@@ -71,7 +71,43 @@ $('importFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';i
 function toggleMode(){if(!player){uxPopupQueue=[];clearTimeout(uxPopupTimer);uxPopupTimer=null;$('uxAchievementPopup').hidden=true}player=!player;tool='select';routeStart=null;selected=null;closeModal();render()}
 function switchTab(t){if(t!=='craft')craftCompanionContext=null;if(t==='bank'&&player)bankOwner='';if(tab!==t)window.scrollTo(0,0);if(t==='rumors'){t='news';newsFilter='rumors'}else if(t==='news')newsFilter='all';tab=t;searchText='';tool='select';routeStart=null;render()}
 function render(){const menu=$('atlasOperations').querySelector('.visual-menu-panel');for(const id of ['exportBtn','importBtn'])menu.append($(id));portalData();$('nav').innerHTML=renderNavigation();$('nav').hidden=tab==='home'&&!getHomePrefs().nav;restoreNavScroll();$('modeBtn').textContent=player?'Режим мастера':'Режим игроков';$('navIconBtn').hidden=player;$('exportBtn').hidden=player;$('importBtn').hidden=player;$('status').innerHTML=`<span>${esc(dayLabel())}</span><span>Компания: <strong>${esc(S.company.name)}</strong></span><span>Казна: <strong>${esc(S.company.gold)} зм</strong></span><span>Стоянка: <strong>${esc(S.company.location&&(!player||node(S.company.location)?.visibility!=='hidden')?nameOf(S.company.location):'Не установлена')}</strong></span>${S.journey?'<span class="tag med">Путешествие в процессе</span>':''}<span class="save" id="saveState">${player?'Просмотр игроками':db?'Локальная кампания':'Локальное хранилище'}</span>`;if(PORTAL[tab])renderPortal(tab);else ({home:renderHome,worldbook:renderWorldBook,map:renderMap,factions:renderFactions,diplomacy:renderDiplomacy,company:renderCompany,hero:renderHero,bags:renderBags,personalAchievements:renderHeroAchievements,camp:renderCampV2,stay:renderStay,craft:renderCraft,workshop:renderWorkshop,bank:renderBank,contracts:renderContracts,journal:renderJournal,help:renderHelp})[tab]();}
-function openModal(title,body){$('modalTitle').textContent=title;$('modalBody').innerHTML=body;$('modalwrap').classList.add('open');$('modalBody').querySelector('input:not([type=hidden]),textarea,select')?.focus()}function closeModal(){$('modalwrap').classList.remove('open');$('modalBody').innerHTML=''}document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('modalwrap').classList.contains('open'))closeModal();else if(tab==='map')setTool('select')}});
+let modalReturnFocus = null;
+function openModal(title,body) {
+  const wrapper = $("modalwrap");
+  if (!wrapper.classList.contains("open")) modalReturnFocus = document.activeElement;
+  $("modalTitle").textContent = title;
+  $("modalBody").innerHTML = body;
+  wrapper.classList.add("open");
+  const input = $("modalBody").querySelector("input:not([type=hidden],:disabled),textarea:not(:disabled),select:not(:disabled)");
+  (input && input.getClientRects().length ? input : wrapper.querySelector(".modal")).focus();
+}
+function closeModal() {
+  const wrapper = $("modalwrap");
+  if (!wrapper.classList.contains("open")) return;
+  wrapper.classList.remove("open");
+  $("modalBody").innerHTML = "";
+  const opener = modalReturnFocus;
+  modalReturnFocus = null;
+  if (opener?.isConnected && opener.getClientRects().length) opener.focus({preventScroll:true});
+}
+document.addEventListener("keydown", (e) => {
+  const wrapper = $("modalwrap");
+  const open = wrapper.classList.contains("open");
+  if (e.key === "Escape") {
+    if (open) closeModal();
+    else if (tab === "map") setTool("select");
+  }
+  if (!open || e.key !== "Tab" || e.defaultPrevented) return;
+  const dialog = wrapper.querySelector(".modal");
+  const controls = [...dialog.querySelectorAll("button, [href], input, select, textarea, summary, [tabindex]")]
+    .filter((el) => el.tabIndex >= 0 && !el.matches(":disabled") && el.getClientRects().length &&
+      getComputedStyle(el).visibility === "visible");
+  const first = controls[0], last = controls.at(-1), active = document.activeElement;
+  if (!controls.length || !controls.includes(active) || (e.shiftKey ? active === first : active === last)) {
+    e.preventDefault();
+    (e.shiftKey ? last || dialog : first || dialog).focus();
+  }
+});
 function field(label,id,value='',type='text',extra=''){return `<div class="field"><label for="${esc(id)}">${esc(label)}</label><input id="${esc(id)}" type="${esc(type)}" value="${esc(value)}" ${extra}></div>`}function area(label,id,value='',placeholder=''){return `<div class="field"><label for="${id}">${esc(label)}</label><textarea id="${id}" placeholder="${esc(placeholder)}">${esc(value)}</textarea></div>`}function selectField(label,id,opts,value){return `<div class="field"><label for="${id}">${esc(label)}</label><select id="${id}">${opts.map(([v,l])=>`<option value="${esc(v)}" ${String(v)===String(value)?'selected':''}>${esc(l)}</option>`).join('')}</select></div>`}function val(id){return $(id).value}function check(label,id,value){return `<label class="checkline"><input id="${id}" type="checkbox" ${value?'checked':''}> ${esc(label)}</label>`}function controls(label='Сохранить'){return `<div class="actions"><button type="button" class="ghost" onclick="closeModal()">Отмена</button><button class="primary" type="submit">${label}</button></div>`}function safeColor(c){return /^#[0-9a-f]{6}$/i.test(c||'')?c:'#a79668'}function jsid(id){return esc(JSON.stringify(String(id)))}function header(title,desc,action=''){return `<div class="pagehead"><div><div class="eyebrow">Вольная компания · Атлас</div><h2>${esc(title)}</h2><p>${esc(desc)}</p></div>${action}</div>`}
 function dims(){const image=currentMapImage();return image?{w:1000,h:1000*image.h/image.w}:{w:1000,h:650}}function resetView(){const d=dims();view={x:0,y:0,w:d.w,h:d.h}}
 function toggleLabels(){S.settings.showLabels=!S.settings.showLabels;commit()}
@@ -347,7 +383,7 @@ function uxOpen(k,id){const r=uxFind(k,id);if(!r)return;closeModal();switch(k){c
 function uxBtn(k,id,label){return `<button class="ghost ux-link" onclick="uxOpen(${jsid(k)},${jsid(id)})">${esc(label)} ↗</button>`}
 function uxFavorite(k,id){const r=uxFind(k,id);if(!r)return;const u=uxPrepare();u.favorites=u.favorites.includes(r.key)?u.favorites.filter(v=>v!==r.key):[...u.favorites,r.key];save();uxToolbar();document.querySelectorAll('[data-ux-fav]').forEach(b=>{if(b.dataset.uxFav===r.key)b.textContent=u.favorites.includes(r.key)?'★ В избранном':'☆ В избранное'});toast(u.favorites.includes(r.key)?'Добавлено в избранное':'Удалено из избранного')}
 function uxFavButton(k,id){const key=k+':'+id;return `<button class="ghost" data-ux-fav="${esc(key)}" onclick="uxFavorite(${jsid(k)},${jsid(id)})">${uxPrepare().favorites.includes(key)?'★ В избранном':'☆ В избранное'}</button>`}
-function uxSearch(){openModal('Поиск по Атласу',`<input id="uxQuery" type="search" placeholder="Имя, место, квест, предмет, текст…" autocomplete="off"><div id="uxResults" class="ux-results"></div>`);$('uxQuery').oninput=uxSearchResults;uxSearchResults()}
+function uxSearch(){openModal('Поиск по Атласу',`<input id="uxQuery" type="search" aria-label="Поиск по кампании" placeholder="Имя, место, квест, предмет, текст…" autocomplete="off"><div id="uxResults" class="ux-results"></div>`);$('uxQuery').oninput=uxSearchResults;uxSearchResults()}
 function uxSearchResults(){const q=$('uxQuery').value.trim().toLocaleLowerCase('ru'),all=uxRecords(),matches=q?all.filter(r=>(r.name+' '+r.desc+' '+UX_LABEL[r.k]).toLocaleLowerCase('ru').includes(q)).sort((a,b)=>Number(b.name.toLowerCase().includes(q))-Number(a.name.toLowerCase().includes(q))):all.filter(r=>uxPrepare().favorites.includes(r.key));$('uxResults').innerHTML=`<small>${q?'Найдено: '+matches.length:'Избранное · введите запрос для поиска по всему Атласу'}</small>`+matches.slice(0,100).map(uxResult).join('')+(matches.length>100?'<p class="muted">Уточните запрос: показаны первые 100.</p>':'')+(!matches.length?'<p class="muted">Нет результатов.</p>':'')}
 function uxResult(r){return `<div class="ux-result"><button class="ux-result-open" onclick="uxOpen(${jsid(r.k)},${jsid(r.id)})"><small>${esc(UX_LABEL[r.k]||r.k)}</small><strong>${esc(r.name)}</strong>${r.desc?`<span>${esc(r.desc.slice(0,130))}</span>`:''}</button>${uxFavButton(r.k,r.id)}</div>`}
 function uxFavorites(){openModal('Избранное',`<div class="ux-results">${uxRecords().filter(r=>uxPrepare().favorites.includes(r.key)).map(uxResult).join('')||'<p class="muted">Добавьте места, персонажей и задания кнопкой ☆.</p>'}</div>`)}
