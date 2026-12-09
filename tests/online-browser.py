@@ -1,3 +1,4 @@
+from os import getenv
 """Exercise the real browser SDK with intercepted Supabase HTTP responses."""
 import base64
 from copy import deepcopy
@@ -206,7 +207,7 @@ server = ThreadingHTTPServer(('127.0.0.1',0), partial(Local, directory=root))
 Thread(target=server.serve_forever, daemon=True).start()
 try:
     with sync_playwright() as p:
-        browser = p.chromium.launch(executable_path=which('chromium'), args=['--no-sandbox'])
+        browser = p.chromium.launch(executable_path=getenv('ATLAS_CHROMIUM') or which('chromium'), args=['--no-sandbox'])
         context = browser.new_context()
         context.route('**/*', intercept)
         context.route_web_socket('**/*', realtime_socket)

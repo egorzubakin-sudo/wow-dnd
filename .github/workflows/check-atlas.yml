@@ -26,8 +26,21 @@ jobs:
         run: |
           node tests/core.cjs
           node tests/online-game.mjs
-      - name: Browser scenarios in the Playwright Chromium image
+      - name: Set up Chromium for Playwright
         run: |
-          docker run --rm --init --volume "$GITHUB_WORKSPACE:/atlas" --workdir /atlas \
-            mcr.microsoft.com/playwright/python:v1.51.0-noble \
-            bash -c 'python -m pip install playwright==1.51.0 && python tests/browser.py && python tests/online-browser.py'
+          python -m pip install playwright==1.62.0
+          if browser=$(command -v chromium || command -v google-chrome); then
+            "$browser" --version
+            echo "ATLAS_CHROMIUM=$browser" >> "$GITHUB_ENV"
+          else
+            python -m playwright install chromium
+          fi
+      - name: Browser scenarios
+        run: |
+          for test in tests/browser.py tests/online-browser.py; do
+            if ! python "$test" 2>&1 | tee "$RUNNER_TEMP/atlas-browser.log"; then
+              tail -30 "$RUNNER_TEMP/atlas-browser.log" >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
+          done
+        shell: bash
