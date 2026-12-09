@@ -251,13 +251,32 @@ function openFactionPanel(id, selected = factionPanel) {
   $("factionPanel").innerHTML = tabs[selected]();
   uxLinkify($("factionPanel"));
 }
+const inventorySelection = new Map();
+let personalInventoryList = false;
+function inventoryInspectorMarkup() {
+  return '<aside class="inventory-inspector" id="inventoryInspector" aria-label="Выбранный предмет" tabindex="-1"></aside>';
+}
+function renderInventoryInspector() {
+  const panel = $("inventoryInspector");
+  if (!panel) return;
+  const slots = [...$("main").querySelectorAll("[data-inventory-id]")];
+  const saved = inventorySelection.get(tab);
+  const id = slots.some((slot) => slot.dataset.inventoryId === saved) ? saved : slots[0]?.dataset.inventoryId;
+  const row = S.company.inventory.find((x) => x.id === id && canSeeStack(x));
+  for (const slot of slots) slot.setAttribute("aria-pressed",String(slot.dataset.inventoryId === row?.id));
+  const html = row ? itemDossier(row) : emptyScene("Выберите предмет, чтобы посмотреть его свойства.");
+  if (panel.dataset.rendered !== html) {
+    panel.innerHTML = html;
+    panel.dataset.rendered = html;
+  }
+}
 function slotButton(x) {
   const quality = ITEM_QUAL.find((q) => q[0] === x.quality) || ITEM_QUAL[0];
   const catalog = S.engine.items.find((row) => row.id === x.item_id);
   const image = stackIconSrc(x,catalog);
   const desc = x.desc || catalog?.desc, price = x.value_gp ?? catalog?.value_gp;
   return (
-    '<button class="item-slot inventory-slot" data-row-key="' + esc(x.id) + '" style="--quality:' +
+    '<button class="item-slot inventory-slot" data-row-key="' + esc(x.id) + '" data-inventory-id="' + esc(x.id) + '" style="--quality:' +
     quality[2] +
     '" onclick="openItem(' +
     jsid(x.id) +
@@ -276,7 +295,7 @@ function slotButton(x) {
     (image
       ? '<img src="' + esc(image) + '" alt="">'
       : '<span aria-hidden="true">' + esc(x.icon || "◆") + "</span>") +
-    '<b aria-hidden="true">' +
+    '<span class="inventory-row-name" aria-hidden="true">' + esc(x.name) + '</span><b aria-hidden="true">' +
     esc(x.qty) +
     "</b></button>"
   );
@@ -306,7 +325,7 @@ function storageGroups(rows) {
         .map(
           (x) =>
             "<tr><td>" +
-            visualAction(x.name, "openItem(" + jsid(x.id) + ")", "ghost") +
+            slotButton(x) +
             "</td><td>" +
             esc(ownerLabel(x.owner)) +
             "</td><td>" +
@@ -375,12 +394,15 @@ renderBank = function () {
       .map(([owner, label, icon]) => '<button class="kit-tab" aria-pressed="' + (bankOwner === owner) +
         '" onclick="changeBankOwner(' + jsid(owner) + ')">' + uiIcon(icon) + esc(label) + '</button>')
       .join("") + '</div>' : "") +
-    '<div class="kit-bank-layout"><div class="kit-panel kit-bank-main">' +
+    '<div class="kit-bank-layout inventory-workspace"><aside class="inventory-sidebar" aria-label="Обоз и вместимость">' +
+    (progressionEnabled(S) ? inventoryCapacitySummary(bankOwner === "all" ? "" : bankOwner) +
+      inventoryAttachments(bankOwner === "all" ? "" : bankOwner) : "") +
+    kitLink("Личные сумки", "switchTab('bags')", "bank") +
+    '</aside><div class="kit-bank-main">' +
     '<div class="treasury-strip">' + uiIcon("bank") + '<div><small>' +
     esc(personalOwner && bankOwner === personalOwner ? ownerLabel(personalOwner) : "Казна компании") + '</small><strong>' +
     esc((personalOwner && bankOwner === personalOwner ? profile(S, hero).wallet : S.company.gold).toLocaleString("ru-RU")) +
     ' зм</strong></div>' +
-    (hero ? visualAction("Личные сумки", "switchTab('bags')") : "") +
     (hero && owned(actor, hero) && sharedAccess(S, actor, hero) ? visualAction("Получить из банка", "bankWithdrawal()") : "") +
     '</div>' +
     '<div class="visual-filters"><input id="bankSearch" type="search" aria-label="Поиск предметов" placeholder="Поиск предметов" value="' +
@@ -420,13 +442,10 @@ renderBank = function () {
         "</div>"
       : "") +
     "</div>" +
-    (progressionEnabled(S) ? inventoryCapacitySummary(bankOwner === "all" ? "" : bankOwner) : "") +
     (progressionEnabled(S) && bankOwner === "" && hero && owned(actor,hero) && sharedAccess(S,actor,hero) ?
       visualAction("Забрать выбранные ресурсы","inventoryBatchDialog("+jsid(hero)+",true)") : "") + storageGroups(rows) +
-    (progressionEnabled(S) && bankOwner !== "all" ? inventoryAttachments(bankOwner) : "") +
-    '</div><aside class="kit-panel kit-bank-aside"><div class="eyebrow">Имущество</div><h3>Снаряжение и ресурсы</h3>' +
-    '<p class="muted">Добытые материалы появляются в личных сумках. Оттуда их можно передать в общий банк или использовать в ремесле.</p>' +
-    kitLink("Книга рецептов", "openCraftTab('recipes')", "craft", "primary") + '</aside></div></div>';
+    '</div>' + inventoryInspectorMarkup() + '</div></div>';
+  renderInventoryInspector();
   if ($("gameHero")) $("gameHero").onchange = () => {
     const personal = personalOwner && bankOwner === personalOwner;
     activeHero = val("gameHero");
@@ -464,6 +483,21 @@ function toggleStorageView() {
 openItem = function (id) {
   const x = S.company.inventory.find((i) => i.id === id);
   if (!x || !canSeeStack(x)) return;
+  if (["bank","bags","craft"].includes(tab) && $("inventoryInspector") && !$("modalwrap").classList.contains("open")) {
+    inventorySelection.set(tab,id);
+    renderInventoryInspector();
+    if (matchMedia("(max-width: 800px)").matches) $("inventoryInspector").focus();
+    return;
+  }
+  openModal(x.name,itemDossier(x));
+};
+function itemSituationalEffects(item) {
+  const effects = progressionEnabled(S) ? (item?.effects || []).filter((effect) => !player || !effect.hidden) : [];
+  return effects.length ? "<h3>Ситуативные свойства</h3><ul>" +
+    effects.map((effect) => "<li>" + esc(effect.description) + "</li>").join("") + "</ul>" : "";
+}
+function itemDossier(x) {
+  const id = x.id;
   const q = ITEM_QUAL.find((q) => q[0] === x.quality) || ITEM_QUAL[0],
     catalog = S.engine.items.find((i) => i.id === x.item_id);
   const properties = x.properties ?? catalog?.properties;
@@ -495,9 +529,11 @@ openItem = function (id) {
             : ""),
       )
     : "";
-  openModal(
-    x.name,
-    '<article class="reader item-dossier"><div class="item-dossier-title">' +
+  const hero = chosen();
+  const sale = hero && owned(actor,hero) && tradeStock(S,x.item_id,"member:"+hero).includes(x) &&
+    localMarket(S,actor).some((offer) => offer.item_id === x.item_id) ?
+    visualAction("Продать","tradeDealForm("+jsid(x.item_id)+",'sell')") : "";
+  return '<article class="reader item-dossier"><div class="item-dossier-title">' +
       sectionArt("", "emblem", x.icon || "◆", "", stackIconSrc(x, catalog)) +
       '<div><strong style="color:' +
       q[2] +
@@ -520,11 +556,10 @@ openItem = function (id) {
         : "") +
       (details ? "<ul>" + details + "</ul>" : "") +
       equipmentDetails(x, catalog) +
-      (progressionEnabled(S) && catalog?.effects?.length ? "<h3>Ситуативные свойства</h3><ul>" +
-        catalog.effects.filter((effect) => !player || !effect.hidden).map((effect) => "<li>"+esc(effect.description)+"</li>").join("") + "</ul>" : "") +
+      itemSituationalEffects(catalog) +
       (progressionEnabled(S) ? "<p>"+esc(x.pending ? "Ожидает получения" : x.installed ? "Используется" : "")+"</p>" : "") +
       '<div class="actions">' +
-      uxFavButton("item", id) + (progressionEnabled(S) ? inventoryItemActions(x) : "") +
+      sale + uxFavButton("item", id) + (progressionEnabled(S) ? inventoryItemActions(x) : "") +
       (progressionEnabled(S) && !x.owner && inventoryAvailable(x) && catalog?.collective_use && sharedEquipmentManager(actor) ?
         visualAction("Использовать для компании","useCompanyItemDialog("+args+")") : "") +
       (inventoryAvailable(x) ? (
@@ -543,9 +578,8 @@ openItem = function (id) {
         ? visualMenu("Действия с экипировкой", visualAction("Работа со снаряжением", "gearActions(" + args + ")")) : "") +
       (!x.owner && chosen() && owned(actor, chosen()) && sharedAccess(S, actor, chosen())
         ? visualAction("Получить из банка", "bankWithdrawal(" + args + ")") : "")) : "") +
-      "</div></article>",
-  );
-};
+      "</div></article>";
+}
 function questMainActions(q) {
   const id = jsid(q.id);
   if (q.type === "delivery")

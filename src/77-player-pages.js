@@ -113,23 +113,34 @@ function transferPersonalGold() {
 }
 function personalSlots(hero) {
   let rows = S.company.inventory.filter((x) => x.owner === "member:" + hero && canSeeStack(x) && inventoryAvailable(x));
-  if (progressionEnabled(S)) {
-    const query = personalInventoryQuery.trim().toLocaleLowerCase("ru");
-    rows = rows.filter((x) => (!personalInventoryGroup || inventoryGroup(inventoryDefinition(S,x)) === personalInventoryGroup) &&
-      (!query || [x.name,x.category,x.desc].some((value) => String(value || "").toLocaleLowerCase("ru").includes(query))));
-    rows.sort((a,b) => (personalInventoryOrder === "qty" ? b.qty-a.qty : personalInventoryOrder === "quality" ?
-      ITEM_QUAL.findIndex(([id]) => id === b.quality)-ITEM_QUAL.findIndex(([id]) => id === a.quality) : 0) ||
-      a.name.localeCompare(b.name,"ru"));
-  }
+  const query = personalInventoryQuery.trim().toLocaleLowerCase("ru");
+  rows = rows.filter((x) => (!personalInventoryGroup || inventoryGroup(inventoryDefinition(S,x)) === personalInventoryGroup) &&
+    (!query || [x.name,x.category,x.desc].some((value) => String(value || "").toLocaleLowerCase("ru").includes(query))));
+  rows.sort((a,b) => (personalInventoryOrder === "qty" ? b.qty-a.qty : personalInventoryOrder === "quality" ?
+    ITEM_QUAL.findIndex(([id]) => id === b.quality)-ITEM_QUAL.findIndex(([id]) => id === a.quality) : 0) ||
+    a.name.localeCompare(b.name,"ru"));
   return rows.length ? slotGrid(rows) : "";
 }
-function personalBagContent(hero) {
-  return '<div class="hero-wallet"><div><small>Личный кошелёк</small><strong>' +
+function personalBagContent(hero, workspace = false) {
+  const owner = "member:"+hero, equipped = progressionEnabled(S);
+  const capacity = equipped ? '<div id="bagCapacity">' + inventoryCapacitySummary(owner) + '</div>' : "";
+  const gear = equipped ? '<div id="bagAttachments">' + inventoryAttachments(owner) + '</div>' : "";
+  const contents = '<section id="bagRows" class="personal-bags' + (workspace && personalInventoryList ? " inventory-list-view" : "") + '">' +
+    (personalSlots(hero) || emptyScene("Сумки пусты")) + '</section>';
+  const controls = progressionInventoryControls(hero);
+  const wallet = '<div class="hero-wallet"><div><small>Личный кошелёк</small><strong>' +
     atlasMeter(hero,profile(S, hero).wallet,"gold") + '</strong></div>' + heroWalletActions(hero) +
-    '</div>' + (progressionEnabled(S) ? '<div id="bagCapacity">' + inventoryCapacitySummary("member:"+hero) +
-      '</div>' + progressionInventoryControls(hero) : "") + '<section id="bagRows" class="personal-bags">' +
-    (personalSlots(hero) ||
-      emptyScene("Сумки пусты")) + '</section>' + (progressionEnabled(S) ? '<div id="bagAttachments">' + inventoryAttachments("member:"+hero) + "</div>" : "");
+    '</div>';
+  return workspace ?
+    '<aside class="inventory-sidebar" aria-label="Экипировка и сумки">' + wallet + capacity + gear + '</aside>' +
+    '<div class="inventory-browser">' + controls +
+    visualAction(personalInventoryList ? "Показать ячейки" : "Показать списком","togglePersonalInventoryView()") +
+    contents + '</div>' + inventoryInspectorMarkup() :
+    wallet + capacity + controls + contents + gear;
+}
+function togglePersonalInventoryView() {
+  personalInventoryList = !personalInventoryList;
+  renderBags();
 }
 function bagPage() {
   const hero = chosen();
@@ -144,20 +155,22 @@ function renderBags() {
   $("main").innerHTML = '<div class="atlas-kit">' + sectionHeader("Личные сумки",
     hero ? memberName(heroOf(S, hero)) : "Выберите героя",
     kitHeroSelect(hero) + (hero ? itemCatalogLink(hero, "Добавить из каталога") : "")) +
-    (hero ? '<div class="kit-panel hero-bags">' + personalBagContent(hero) + '</div>' :
+    (hero ? '<div class="hero-bags inventory-workspace">' + personalBagContent(hero,true) + '</div>' :
       emptyScene("Сумки доступны назначенному герою.")) + '</div>';
   bindKitHero();
   bindProgressionInventory(hero);
+  renderInventoryInspector();
   const host = $("main").querySelector(".hero-bags");
   if (host) registerScreenUpdate(host,atlasInventoryCommands,() => {
     if (chosen() !== hero) return false;
-    const next = document.createElement("template"), grid = host.querySelector(".inventory-slots");
+    const next = document.createElement("template"), grid = $("bagRows").querySelector(".inventory-slots");
     next.innerHTML = personalSlots(hero);
     const proposed = next.content.firstElementChild;
     const rows = host.querySelector(".personal-bags");
     if (grid && proposed) patchAtlasRows(grid,[...proposed.children],(old,fresh) => {
       if (old.getAttribute("style") !== fresh.getAttribute("style") ||
           !old.firstElementChild.isEqualNode(fresh.firstElementChild)) return false;
+      refreshAtlasText(old.querySelector(".inventory-row-name"),fresh.querySelector(".inventory-row-name").textContent);
       for (const attr of ["aria-label","title"]) if (old.getAttribute(attr) !== fresh.getAttribute(attr))
         old.setAttribute(attr,fresh.getAttribute(attr));
       refreshAtlasText(old.lastElementChild,fresh.lastElementChild.textContent);
@@ -173,6 +186,7 @@ function renderBags() {
         $("bagAttachments").dataset.rendered = details;
       }
     }
+    renderInventoryInspector();
     const wallet = host.querySelector("[data-atlas-meter]"), amount = profile(S,hero).wallet;
     const previous = new Map([[wallet.dataset.atlasMeter,Number(wallet.dataset.value)]]);
     if (Number(wallet.dataset.value) !== amount) {

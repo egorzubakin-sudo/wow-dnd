@@ -24,7 +24,7 @@ function progressionInventoryControls(hero) {
     input("Поиск по сумкам","personalInventoryQuery","search",personalInventoryQuery) +
     pick("Группа","personalInventoryGroup",[["","Все группы"],...Object.entries(inventoryGroups)],personalInventoryGroup) +
     pick("Сортировка","personalInventoryOrder",[["name","По названию"],["qty","По количеству"],["quality","По редкости"]],personalInventoryOrder) +
-    visualAction("Передать ресурсы","inventoryBatchDialog("+jsid(hero)+")") + "</div>";
+    (progressionEnabled(S) ? visualAction("Передать ресурсы","inventoryBatchDialog("+jsid(hero)+")") : "") + "</div>";
 }
 function bindProgressionInventory(hero) {
   for (const id of ["personalInventoryQuery","personalInventoryGroup","personalInventoryOrder"]) if ($(id))
@@ -34,6 +34,7 @@ function bindProgressionInventory(hero) {
       personalInventoryOrder = val("personalInventoryOrder");
       const rows = personalSlots(hero);
       $("bagRows").innerHTML = rows || emptyScene("По выбранным фильтрам предметов нет.");
+      if (!$("modalwrap").classList.contains("open")) renderInventoryInspector();
     };
 }
 function inventoryCapacitySummary(owner) {
@@ -46,8 +47,16 @@ function inventoryCapacitySummary(owner) {
 }
 function inventoryAttachments(owner) {
   const rows = S.company.inventory.filter((row) => (row.owner || "") === owner && canSeeStack(row));
-  return [[rows.filter((row) => row.installed),"Используемое оборудование"],[rows.filter((row) => row.pending),"Ожидает получения"]]
-    .map(([items,title]) => items.length ? '<details class="kit-panel"><summary>'+esc(title+" · "+items.length)+'</summary>'+slotGrid(items)+'</details>' : "").join("");
+  return [["gear","Экипировка"],["bag","Установленные сумки"],["wagon","Обозное оборудование"],["trophy","Трофеи"],["pending","Ожидает получения"]]
+    .map(([kind,title]) => {
+      const items = rows.filter((row) => kind === "pending" ? row.pending : row.installed?.kind === kind);
+      const relevant = kind === (owner ? "bag" : "wagon");
+      if (!items.length && !relevant) return "";
+      const remaining = relevant ? Math.max(0,inventoryTotals(S,owner).attach - items.length) : 0;
+      const slots = relevant ? '<div class="inventory-slots">' + items.map(slotButton).join("") +
+        '<span class="inventory-empty-slots">' + esc("Свободных мест: "+remaining) + '</span></div>' : slotGrid(items);
+      return '<section class="inventory-attachment"><h3>'+esc(title+" · "+items.length)+'</h3>'+slots+'</section>';
+    }).join("");
 }
 function inventoryItemActions(row) {
   const hero = row.owner?.startsWith("member:") ? row.owner.slice(7) : "";
@@ -102,7 +111,7 @@ function inventorySettingsDialog() {
     "inventorySettings",() => Object.fromEntries(Object.keys(settings).map((key) => [key,num("capacity-"+key)])));
 }
 const atlasLegacyCamp = renderCampV2;
-let legacyCampDetails = false;
+let legacyCampDetails = false, campUpgradeSelection = "";
 function showCompanyCamp(legacy = false) {
   legacyCampDetails = legacy;
   switchTab("camp");
@@ -120,19 +129,24 @@ renderCampV2 = function () {
     visualAction("Специалисты и настройки","showCompanyCamp(true)") + kitHeroSelect(hero) +
     (!player && node(currentStay(S)?.location)?.type === "city" ? visualAction("Аренда мастерской","rentalForm()") : "")) +
     '<section class="kit-panel"><h3>Строительство</h3><div id="companyConstruction"></div></section>' +
-    '<div class="kit-activitygrid" id="companyBranches"></div>' +
+    '<div class="camp-tree-layout"><div id="companyBranches"></div><aside class="kit-panel" id="companyUpgradeDetail" tabindex="-1" aria-label="Выбранное улучшение"></aside></div>' +
     '<section class="kit-panel"><h3>Обоз и трофеи</h3>'+inventoryCapacitySummary("")+inventoryAttachments("")+
     visualAction("Открыть общий банк","switchTab(\'bank\')")+'</section>' + companyEffectPanel() + "</div>";
   bindKitHero();
   const work = $("companyConstruction");
   if (!projects.length) work.innerHTML = emptyScene("Выберите улучшение, чтобы начать строительство.");
-  for (const project of projects.filter((row) => !row.hidden || !player)) {
+  for (const project of projects.filter((row) => !row.hidden || !player).sort((a,b) => Number(activeConstruction(b))-Number(activeConstruction(a)))) {
     const card = document.createElement("article");
     card.className = "card";
     card.innerHTML = "<h4>"+esc(project.name)+"</h4><p>"+esc(({active:"В работе",paused:"Приостановлен",done:"Завершён",cancelled:"Отменён"})[project.status])+
-      " · "+esc(timeLabel(project.left))+" осталось</p><progress max='"+esc(project.hours)+"' value='"+esc(project.hours-project.left)+"'></progress>"+
+      " · "+esc(timeLabel(project.left))+" осталось · "+esc(goldText(project.gold || 0))+"</p><progress max='"+esc(project.hours)+"' value='"+esc(project.hours-project.left)+"'></progress>"+
       (project.reserve ? '<p class="muted">'+esc(project.materials.map((row) =>
         (S.engine.items.find((item) => item.id === row.item_id)?.name || "Материал")+" "+(row.quantity-constructionNeed(project,row.item_id))+"/"+row.quantity).join(" · "))+'</p>' : "");
+    const contributors = new Map();
+    for (const entry of project.contributors || [])
+      contributors.set(entry.hero,(contributors.get(entry.hero) || 0)+entry.hours);
+    if (contributors.size) card.insertAdjacentHTML("beforeend","<small>" + [...contributors].map(([id,hours]) =>
+      esc(memberName(S.company.members.find((row) => row.id === id)) + " · " + timeLabel(hours))).join(" · ") + "</small>");
     const actions = document.createElement("div");
     actions.className = "actions";
     if (project.status === "active" && currentStay(S)) {
@@ -151,38 +165,68 @@ renderCampV2 = function () {
     card.append(actions);
     work.append(card);
   }
-  const branches = $("companyBranches");
-  for (const name of new Set(rows.map((row) => row.branch))) {
-    const group = document.createElement("section");
-    group.className = "kit-panel";
-    group.innerHTML = "<h3>"+esc(name)+"</h3>";
-    for (const row of rows.filter((entry) => entry.branch === name).sort((a,b) => a.tier-b.tier)) {
-      const open = !!S.company.talents[row.talent], project = projects.find((j) => j.target === row.id && activeConstruction(j));
-      const blocked = (row.requires || []).some((id) => !S.company.talents[id]);
-      const content = document.createElement("div");
-      content.className = "card";
-      content.innerHTML = "<strong>"+esc(row.name)+"</strong><p>"+esc(open ? "Открыто" : project ? "Строится" :
-        [goldText(row.gold || 0),timeLabel(row.hours || 16),blocked ? "Нужно предыдущее улучшение" : ""].filter(Boolean).join(" · "))+"</p>" +
-        (row.effects || []).map((effect) => "<small>"+esc(effect.description)+"</small>").join(" ");
-      if (!open && !project) {
-        if (manager && !blocked && currentStay(S)) content.append(button("Начать строительство",() => companyStartDialog(hero,row)));
-        if (!player) content.append(button("Открыть решением мастера",() => commandForm("Открыть улучшение",
-          "<p>"+esc(row.name)+"</p>","campUnlock",() => ({target:row.id}))));
-      }
-      if (open && manager && currentStay(S) && productionServices.includes(row.talent)) {
-        const tier = campTier(S,row.talent)+1, target = row.talent+" · "+tier;
-        if (tier <= 3 && !projects.some((j) => j.target === target && activeConstruction(j))) {
-          const prices = facilityPrices(S,row.talent);
-          content.append(button("Развить оборудование · "+tier,() => companyStartDialog(hero,{
-            name:target,facility:row.talent,tier,gold:prices["tier"+tier+"_gp"],
-            hours:prices["tier"+tier+"_hours"] || [0,0,32,64][tier],materials:prices["tier"+tier+"_materials"],
-          })));
-        }
-      }
-      group.append(content);
+  const branches = $("companyBranches"), detail = $("companyUpgradeDetail");
+  const visuals = [["contracts","dragon"],["craft","forge"],["bank","market"],
+    ["mail","city"],["camp","camp"],["achievements","history"]];
+  const selected = rows.find((row) => row.id === campUpgradeSelection) || rows[0];
+  const stateFor = (row) => {
+    const open = !!S.company.talents[row.talent];
+    const project = projects.find((j) => j.target === row.id && activeConstruction(j));
+    const blocked = (row.requires || []).some((id) => !S.company.talents[id]);
+    return {open,project,blocked,label:open ? "Приобретено" : project ? "Строится" : blocked ? "Заблокировано" : "Доступно"};
+  };
+  function show(row) {
+    campUpgradeSelection = row.id;
+    for (const el of branches.querySelectorAll("[data-upgrade]"))
+      el.setAttribute("aria-pressed",String(el.dataset.upgrade === row.id));
+    const {open,project,blocked,label} = stateFor(row);
+    detail.innerHTML = "<h3>"+esc(row.name)+"</h3><p>"+esc(label+" · "+goldText(row.gold || 0)+" · "+timeLabel(row.hours || 16))+"</p>" +
+      (row.requires?.length ? "<p>"+esc("Требуется: "+row.requires.join(", "))+"</p>" : "") +
+      (row.materials?.length ? "<ul>"+row.materials.map((line) => "<li>"+esc((S.engine.items.find((item) =>
+        item.id === line.item_id)?.name || "Материал")+" × "+line.quantity)+"</li>").join("")+"</ul>" : "") +
+      (row.effects || []).map((effect) => "<p>"+esc(effect.description)+"</p>").join("");
+    const content = document.createElement("div");
+    content.className = "actions";
+  if (!open && !project) {
+    if (manager && !blocked && currentStay(S)) content.append(button("Начать строительство",() => companyStartDialog(hero,row)));
+    if (!player) content.append(button("Открыть решением мастера",() => commandForm("Открыть улучшение",
+      "<p>"+esc(row.name)+"</p>","campUnlock",() => ({target:row.id}))));
+  }
+  if (open && manager && currentStay(S) && productionServices.includes(row.talent)) {
+    const tier = campTier(S,row.talent)+1, target = row.talent+" · "+tier;
+    if (tier <= 3 && !projects.some((j) => j.target === target && activeConstruction(j))) {
+      const prices = facilityPrices(S,row.talent);
+      content.append(button("Развить оборудование · "+tier,() => companyStartDialog(hero,{
+        name:target,facility:row.talent,tier,gold:prices["tier"+tier+"_gp"],
+        hours:prices["tier"+tier+"_hours"] || [0,0,32,64][tier],materials:prices["tier"+tier+"_materials"],
+      })));
     }
+  }
+    detail.append(content);
+  }
+  for (const [index,name] of [...new Set(rows.map((row) => row.branch))].entries()) {
+    const [icon,art] = visuals[index] || ["camp","camp"];
+    const group = document.createElement("section");
+    group.className = "camp-branch";
+    group.innerHTML = '<header><img src="'+esc(kitArtUrl(art))+'" alt="" loading="lazy">' + uiIcon(icon) +
+      '<h3>'+esc(name)+'</h3></header>';
+    const track = document.createElement("div");
+    track.className = "camp-track";
+    for (const row of rows.filter((entry) => entry.branch === name).sort((a,b) => a.tier-b.tier)) {
+      const el = button(row.name,() => {
+        show(row);
+        if (matchMedia("(max-width: 800px)").matches) detail.focus();
+      });
+      const {open,project,blocked,label} = stateFor(row);
+      el.dataset.upgrade = row.id;
+      el.dataset.state = open ? "owned" : project ? "building" : blocked ? "blocked" : "ready";
+      el.innerHTML = '<span class="camp-tier">'+esc(row.tier)+'</span><span><b>'+esc(row.name)+'</b><small>'+esc(label)+'</small></span>';
+      track.append(el);
+    }
+    group.append(track);
     branches.append(group);
   }
+  if (selected) show(selected);
 };
 function companyStartDialog(hero,row) {
   const materials = (row.materials || []).map((line) => (S.engine.items.find((item) =>

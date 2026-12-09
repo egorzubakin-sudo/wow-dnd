@@ -161,7 +161,7 @@ function renderCraft() {
       : "") +
     "</div>" +
     '<div id="craftTabs" class="kit-tabs kit-craft-views" aria-label="Виды ремесла"></div>' +
-    '<div id="craftProfessionPills" class="kit-tabs"></div><section id="craftBody"></section></div>';
+    '<section id="craftBody"></section></div>';
   bindKitHero();
   const tabs = $("craftTabs");
   for (const [id, label] of [
@@ -174,7 +174,6 @@ function renderCraft() {
   const root = $("craftBody");
   if (craftTab === "professions") renderProfessionCards(root, hero);
   if (craftTab === "recipes") {
-    drawProfessionPills();
     renderRecipeList(root, hero);
     $("craftBody").insertAdjacentHTML(
       "afterend",
@@ -187,34 +186,6 @@ function renderCraft() {
   if (craftTab === "projects") renderProjects(root, hero);
   if (craftTab === "trade") tradeView(root, hero);
   else root.insertAdjacentHTML("afterend", companionPanel("craft"));
-}
-function drawProfessionPills() {
-  const producers = new Set(S.engine.recipes.map((r) => r.profession_id));
-  const table = S.engine.professions.filter((p) => producers.has(p.id));
-  const order = ["smithing", "alchemy", "cooking"];
-  const rank = (id) => (order.includes(id) ? order.indexOf(id) : order.length);
-  table.sort((a, b) => rank(a.id) - rank(b.id));
-  const bar = $("craftProfessionPills");
-  for (const p of table) {
-    const btn = button(p.name, () => {
-      craftProfession = p.id;
-      craftRecipe = "";
-      renderCraft();
-    });
-    btn.className = "kit-tab";
-    btn.setAttribute("aria-pressed", String(craftProfession === p.id));
-    btn.innerHTML = professionIcon(p) + esc(p.name);
-    bar.append(btn);
-  }
-  const all = button("Все рецепты", () => {
-    craftProfession = "";
-    craftRecipe = "";
-    craftFilter = "";
-    renderCraft();
-  });
-  all.className = "kit-tab";
-  all.setAttribute("aria-pressed", String(!craftProfession));
-  if (table.length) bar.append(all);
 }
 let professionGroup = "gathering";
 function renderProfessionCards(root, hero) {
@@ -320,6 +291,20 @@ function selectRecipeBookEntry(recipe) {
     (knownRecipe(profile(S,hero),recipe) || recipeAccessEffect(S,hero,recipe)) ? "known" : "unlearned";
 }
 function selectRecipeKnowledgeGroup(group) { recipeKnowledgeGroup = group; renderCraft(); }
+function recipeProfessionRail() {
+  return '<aside class="recipe-professions" id="recipeProfessionRail" aria-label="Профессии"></aside>';
+}
+function recipeProfessionButtons(hero) {
+  const h = hero ? profile(S,hero) : null;
+  const rows = S.engine.professions.filter((row) => !row.archived &&
+    (row.kind !== "gathering" || S.engine.recipes.some((r) => r.profession_id === row.id && !r.archived && (!r.hidden || !player))));
+  return [["","Все рецепты",uiIcon("craft"),""],...rows.map((row) => [
+    row.id,row.name,professionIcon(row),
+    h && learnedProfession(h,row.id) ? professionRanks[professionRank(h,row.id)-2] || "Изучена" : "Не изучена"
+  ])].map(([id,name,icon,rank]) => '<button class="kit-listrow" type="button" data-row-key="' + esc(id || "all") + '" data-profession="' + esc(id) +
+    '" aria-pressed="' + (craftProfession === id) + '">' + icon + '<span class="kit-grow"><b>' + esc(name) + '</b>' +
+    (rank ? '<small>' + esc(rank) + '</small>' : "") + '</span></button>').join("");
+}
 function renderRecipeList(root, hero) {
   root.className = "";
   if (!S.engine.recipes.length) {
@@ -340,11 +325,26 @@ function renderRecipeList(root, hero) {
     inventoryAvailable(row) && !row.hidden && inventoryDefinition(S,row).blueprint_recipe_id) : [];
   if (progression && recipeKnowledgeGroup === "blueprints") {
     const rows = blueprintInventory();
-    root.innerHTML = groups + (rows.length ? slotGrid(rows) : emptyScene("В личных сумках пока нет чертежей."));
+    root.innerHTML = '<div class="kit-recipe-layout recipe-workspace">' + recipeProfessionRail() +
+      '<section class="kit-recipe-sidebar">' + groups +
+      (rows.length ? slotGrid(rows) : emptyScene("В личных сумках пока нет чертежей.")) + '</section>' +
+      inventoryInspectorMarkup() + '</div>';
+    $("recipeProfessionRail").innerHTML = recipeProfessionButtons(hero);
+    $("recipeProfessionRail").onclick = (event) => {
+      const row = event.target.closest("[data-profession]");
+      if (!row) return;
+      craftProfession = row.dataset.profession;
+      selectRecipeKnowledgeGroup("known");
+    };
+    renderInventoryInspector();
+    registerScreenUpdate(root,atlasInventoryCommands,() => {
+      renderRecipeList(root,hero);
+    });
     return;
   }
   root.innerHTML =
-    groups + '<div class="kit-recipe-layout"><div class="kit-recipe-sidebar"><div class="eyebrow">Рецепты профессии</div>' +
+    '<div class="kit-recipe-layout recipe-workspace">' + recipeProfessionRail() +
+    '<div class="kit-recipe-sidebar">' + groups +
     input(
       "Поиск рецептов",
       "recipeQuery",
@@ -388,6 +388,17 @@ function renderRecipeList(root, hero) {
       craftSort,
     ) +
     '</details><div id="recipeList" class="kit-recipe-list" aria-label="Рецепты"></div></div><article id="recipeDetail" class="kit-recipe-detail"></article></div>';
+  const rail = $("recipeProfessionRail");
+  rail.innerHTML = recipeProfessionButtons(hero);
+  rail.onclick = (event) => {
+    const row = event.target.closest("[data-profession]");
+    if (!row) return;
+    $("recipeProfession").value = row.dataset.profession;
+    if (!row.dataset.profession) $("recipeFilter").value = "";
+    craftRecipe = "";
+    limit = 40;
+    refresh();
+  };
   let items = new Map(S.engine.items.map((row) => [row.id,row]));
   const available = new Map();
   let limit = 40, mountedRecipe, updateDetail;
@@ -409,6 +420,8 @@ function renderRecipeList(root, hero) {
   function refresh(preserveDetail = false) {
     craftQuery = val("recipeQuery");
     craftProfession = val("recipeProfession");
+    for (const button of rail.querySelectorAll("[data-profession]"))
+      button.setAttribute("aria-pressed",String(button.dataset.profession === craftProfession));
     craftQuality = val("recipeQuality");
     craftFilter = val("recipeFilter");
     craftSort = val("recipeSort");
@@ -499,6 +512,9 @@ function renderRecipeList(root, hero) {
     p = hero ? profile(S,hero) : null;
     items = new Map(S.engine.items.map((row) => [row.id,row]));
     available.clear();
+    const buttons = document.createElement("template");
+    buttons.innerHTML = recipeProfessionButtons(hero);
+    patchAtlasRows(rail,[...buttons.content.children]);
     refreshAtlasText($("craftAvailableTime"),timeLabel(hero ? remaining(S,hero) : 0)+" доступно");
     refresh(true);
     renderProjects($("craftProjectRows"),hero);
@@ -558,7 +574,7 @@ function renderRecipeDetail(root, hero, r, item) {
       : "") +
     (sponsorship?.action ? '<p class="muted">' + esc(sponsorship.npc.title + " · " +
       (companionTerms(sponsorship.action) || "Ремесленная услуга")) + "</p>" : "") +
-    equipmentDetails(item, item) +
+    equipmentDetails(item, item) + itemSituationalEffects(item) +
     (progressionEnabled(S) && hero ? recipeLearningOptions(hero,r) : "") +
     '<div id="craftCosts"></div><div class="kit-recipe-actions"><div id="craftInputs"></div><div id="craftSubmit"></div></div>' +
     '<div id="craftNotice" class="kit-notice" role="status"></div>';

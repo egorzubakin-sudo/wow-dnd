@@ -119,6 +119,7 @@ function editStaffPortrait(id) {
 function campVisuals() {
   const body = $("main");
   body.querySelector(".screen")?.classList.add("visual-screen", "camp-visual");
+  if (!body.querySelector(".camp-grid")) return;
   body.querySelector(".section-cover")?.insertAdjacentHTML("afterend",
     '<section class="kit-wideart kit-camp-cover"><img class="kit-cover-image" src="' +
     esc(safeImage(S.settings.visual?.covers?.camp) || kitArtUrl("party")) +
@@ -126,7 +127,6 @@ function campVisuals() {
     '<h2>Свой уголок в мире</h2><p>Улучшения и специалисты открывают возможности в дороге и на стоянке.</p></div></section>',
   );
   const tree = body.querySelector(".camp-grid");
-  if (!tree) return;
   tree.insertAdjacentHTML("beforebegin", kitSubhead("Дерево улучшений", S.company.gold.toLocaleString("ru-RU") + " зм"));
   const stay = currentStay(S);
   if (!player && stay && node(stay.location)?.type === "city")

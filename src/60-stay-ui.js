@@ -384,19 +384,18 @@ function renderStay() {
     "</p></div>" +
     actions +
     "</section>" +
-    '<div class="kit-staylayout"><section>' +
-    kitSubhead("Местные события и поручения") +
-    stayLocalNews(stay) + '<div class="kit-panel kit-task-panel" id="stayTasks"></div>' +
-    kitSubhead("Текущие задания и проекты") +
-    '<div class="kit-panel stack" id="stayActive"></div>' +
-    kitSubhead("Занятия", "Добыча, исследование и ремесло") +
+    '<div class="stay-hero-bar"><div class="kit-toolbar">' + kitHeroSelect(hero) + "</div>" +
+    kitStayHero(hero, stay) + '</div><div class="kit-staylayout"><section>' +
+    kitSubhead("Занятия") +
     (stay.limits ? '<p class="kit-notice">' + esc(stay.limits) + "</p>" : "") +
     '<div class="actions" id="stayDailyActions"></div><div class="kit-activitygrid" id="activitiesGrid"></div>' +
+    '<details id="stayUnavailable" hidden><summary>Недоступные занятия</summary><ul></ul></details>' +
     kitSubhead("Торговля и инфраструктура") + '<div class="kit-panel kit-task-panel" id="stayServices"></div>' +
     '<details class="kit-panel"><summary>История и дополнительные действия</summary>' +
     '<div class="kit-task-panel" id="stayMore"></div>' + kitStayHistory(hero, stay, place) + "</details></section>" +
-    '<aside class="kit-sticky"><div class="kit-toolbar">' + kitHeroSelect(hero) +
-    "</div>" + kitStayHero(hero, stay) + "</aside></div></div>";
+    '<aside class="stay-journal">' + kitSubhead("Текущие задания и проекты") +
+    '<div class="kit-panel stack" id="stayActive"></div>' + kitSubhead("Местные события и поручения") +
+    stayLocalNews(stay) + '<div class="kit-panel kit-task-panel" id="stayTasks"></div></aside></div></div>';
   bindKitHero();
   const list = $("activitiesGrid");
   if (hero && owned(actor, hero)) {
@@ -427,14 +426,21 @@ function renderStay() {
         !(stay.carcasses || []).some((c) => !c.used)
       )
         continue;
+      if (state.reason) {
+        const folded = $("stayUnavailable"), row = document.createElement("li");
+        row.textContent = profession.name + " · " + state.reason;
+        folded.querySelector("ul").append(row);
+        folded.hidden = false;
+        continue;
+      }
       const rows = gatheringRows(S,stay.region,profession.id);
       list.append(
         kitActivityCard({
           name: profession.name,
           picture: kitActivityPicture(profession.id),
           icon: professionIcon(profession),
-          description: profession.summary || "Региональное занятие",
-          loot: activityLoot(rows).map((item) => item.name).join(", "),
+          description: "",
+          loot: activityLoot(rows).slice(0,3).map((item) => item.name).join(", "),
           stamp: rows.length
             ? timeLabel(profession.id === "skinning" ? 1 / 6 : rows[0].hours || (profession.id === "forage" ? 2 : 1))
             : "",
@@ -464,7 +470,7 @@ function renderStay() {
         description:"Проведите время у костра.",status:"Доступно",reason:remaining(S,hero) > 0 ? "" : "Время исчерпано",
         action:() => commandForm("Отдохнуть",input("Часы","progressionRest","number",1),"rest",
           () => ({hero,hours:num("progressionRest")}))}));
-      list.append(kitActivityCard({name:"Обустройство лагеря",picture:kitArtUrl("forge"),icon:uiIcon("camp"),
+      list.prepend(kitActivityCard({name:"Обустройство лагеря",picture:kitArtUrl("forge"),icon:uiIcon("camp"),
         description:"Вложите часы героя в общий проект.",status:"Доступно",
         reason:remaining(S,hero) > 0 && companyProjects(S).some((row) => row.status === "active" && row.left > 0) ? "" :
           "Нужны активный проект и свободное время",action:() => companyWorkDialog(hero)}));
@@ -488,6 +494,10 @@ function drawStayActive(hero,stay) {
   const projects = S.engine.projects.filter((row) => row.status === "active" && row.hero === hero);
   root.insertAdjacentHTML("beforeend",projects.slice(0,4).map((row) => kitHomeRow(row.name,"Осталось "+timeLabel(row.left),"craft",
     "openCraftTab('projects')")).join(""));
+  if (progressionEnabled(S)) root.insertAdjacentHTML("beforeend",companyProjects(S).filter((row) =>
+    activeConstruction(row) && (!row.hidden || !player)).slice(0,4).map((row) =>
+    kitHomeRow(row.name,(row.status === "paused" ? "Приостановлен" : "Строительство") + " · " +
+      timeLabel(row.left) + " осталось","camp","showCompanyCamp()")).join(""));
   if (!root.children.length) root.innerHTML = emptyScene("Пока нет текущих заданий и проектов героя.");
 }
 function kitStayHistory(hero, stay, place) {
@@ -565,7 +575,7 @@ function drawKitStayTasks(hero, stay, master) {
     );
     if (localMarket(S, actor).length)
       task("Торговля", "Местный рынок", "bank", () => openCraftTab("trade"), $("stayServices"));
-    task("Отдохнуть", "Провести время у костра", "rest", () =>
+    if (!progressionEnabled(S)) task("Отдохнуть", "Провести время у костра", "rest", () =>
       commandForm(
         "Отдых",
         input(
