@@ -355,6 +355,32 @@ assert.deepEqual([...new Uint8Array(await mediaResponse.arrayBuffer())],[7,8,9])
 
 {
   document = structuredClone(fixture);
+  const legacyTrade = [
+    ["jewelry","Мастерская","engineering","Мастерская"],
+    ["inscription","Писарь","enchanting","Зачаровательная"],
+  ];
+  for (const [from,service] of legacyTrade) {
+    const item = "trade-"+from+"-2", id = "recipe."+from+"."+item;
+    document.engine.items.push({id:item,name:item,category:"Торговые товары",quality:"common",
+      profession_id:from,trade_product:true,stackable:true,value_gp:1});
+    document.engine.recipes.push({id,name:id,profession_id:from,item_id:item,rank:2,quantity:1,hours:1,
+      service,facility_rank:1,trade_product:true});
+    document.engine.ingredients.push({id:"input-"+from,recipe_id:id,item_id:"ore",quantity:1});
+  }
+  const result = await call(master,command("progressionMigrate",{jewelry:{"recipe.jewelry.trade-jewelry-2":"engineering"}},revision));
+  assert.equal(result.status,200,result.data.error);
+  for (const [from,,to,service] of legacyTrade) {
+    const item = result.data.document.engine.items.find((row)=>row.id==="trade-"+from+"-2");
+    const recipe = result.data.document.engine.recipes.find((row)=>row.item_id===item.id);
+    assert.equal(item.profession_id,to);
+    assert.equal(recipe.profession_id,to);
+    assert.equal(recipe.service,service);
+    assert.equal(recipe.facility_rank,1);
+  }
+}
+
+{
+  document = structuredClone(fixture);
   document.company.gold = 300;
   document.company.members.push({id:"worker",name:"Строитель",active:true});
   document.engine.items.push({id:"test-bag",name:"Тестовая сумка",category:"Снаряжение",
