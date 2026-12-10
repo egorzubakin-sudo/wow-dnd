@@ -18,7 +18,13 @@ export function gameHandler(config, transport=fetch) {
   });
   const rpc = async (name,args) => {
     const result=await server("/rest/v1/rpc/"+name,{method:"POST",body:JSON.stringify(args),headers:{"Content-Type":"application/json"}});
-    if (!result.ok) throw new Error(result.status===401||result.status===403?"Доступ к кампании закрыт":"Сервер кампании не принял запрос");
+    if (!result.ok) {
+      if (result.status===401 || result.status===403) throw new Error("Доступ к кампании закрыт");
+      const problem=await result.json().catch(()=>null);
+      if (name==="atlas_game_write" && problem?.message==="Некорректный размер сохранения")
+        throw new Error("Сохранение превышает допустимый размер базы кампании (8 МиБ)");
+      throw new Error("Сервер кампании не принял запрос");
+    }
     return result.json();
   };
   const view = (access) => ({
@@ -73,26 +79,42 @@ export function gameHandler(config, transport=fetch) {
       } catch(error) {
         return response({error:access.actor.role==="master"?error.message:"Действие недоступно. Проверьте условия, время и ресурсы."},422);
       }
-      // Only images that already belonged to this import, or bytes uploaded by this request, may be referenced.
-      const previous=new Set();
-      mapBackupValues(access.document,(value)=>{if(value.startsWith(atlasStorageReference)) previous.add(value);return value;});
-      mapBackupValues(next,(value)=>{
-        if (value.startsWith(atlasStorageReference) && (!previous.has(value)||!atlasMediaName.test(value.slice(atlasStorageReference.length))))
-          throw new Error("Недоступное изображение");
-        return value;
-      });
-      const packed=await splitOnlineBackup(next,{allowReferences:true});
+      let packed;
+      try {
+        // Only images that already belonged to this import, or bytes uploaded by this request, may be referenced.
+        const previous=new Set();
+        mapBackupValues(access.document,(value)=>{if(value.startsWith(atlasStorageReference)) previous.add(value);return value;});
+        mapBackupValues(next,(value)=>{
+          if (value.startsWith(atlasStorageReference) && (!previous.has(value)||!atlasMediaName.test(value.slice(atlasStorageReference.length))))
+            throw new Error("Недоступное изображение");
+          return value;
+        });
+        packed=await splitOnlineBackup(next,{allowReferences:true});
+        validateBackup(packed.document);
+      } catch(error) {
+        return response({error:access.actor.role==="master" ?
+          "Сохранение не прошло проверку: "+error.message :
+          "Не удалось подготовить сохранение. Сообщите мастеру кампании."},422);
+      }
       for (const [name,blob] of packed.images) {
         const upload=await server("/storage/v1/object/atlas-campaign-media/"+access.prefix+name,{
           method:"POST",body:blob,headers:{"Content-Type":blob.type,"x-upsert":"true"},
         });
         if (!upload.ok) return response({error:"Не удалось сохранить изображение"},502);
       }
-      validateBackup(packed.document);
-      const saved=await rpc("atlas_game_write",{
-        ...identity,p_expected:access.revision,p_actor:access.actor,p_command:body.request,p_document:packed.document,
-      });
-      const latest=await rpc("atlas_game_read",identity);
+      let saved,latest;
+      try {
+        saved=await rpc("atlas_game_write",{
+          ...identity,p_expected:access.revision,p_actor:access.actor,p_command:body.request,p_document:packed.document,
+        });
+        latest=await rpc("atlas_game_read",identity);
+      } catch(error) {
+        if (error.message==="Доступ к кампании закрыт") throw error;
+        const message = saved ? "Ответ базы получен, но не удалось перечитать кампанию. Обновите страницу и проверьте результат." :
+          access.actor.role==="master" ? error.message+". Проверьте состояние кампании перед повтором." :
+          "Не удалось подтвердить запись кампании. Обновите страницу и проверьте результат.";
+        return response({error:message},502);
+      }
       const full = {conflict:saved.status==="conflict",...view(latest)};
       if (body.viewDelta === 1 && saved.status === "saved" && atlasDeltaCommands.has(body.name) &&
           full.revision === access.revision+1) {

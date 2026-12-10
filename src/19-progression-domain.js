@@ -67,6 +67,7 @@ function progressionPlan(state, choices = {}) {
   const next = structuredClone(state), e = economy(next), report = {changes:[],jewelry:[]};
   const jewelry = {...standardJewelry,...choices};
   e.progression = {version:progressionVersion,jewelry};
+  const legacyTradeRecipes = e.recipes.filter((row) => row.trade_product && Object.hasOwn(retiredProfessions,row.profession_id));
   const legacy = structuredClone(e.professions);
   const oldById = new Map(legacy.map((row) => [row.id,row]));
   const aliases = {tailor:["leather"],enchanting:["inscription"],smithing:["jewelry"]};
@@ -97,6 +98,22 @@ function progressionPlan(state, choices = {}) {
     const rows = arr(next,table);
     e[tables[table][1].split(".")[1]] = normalizeProgressionRows(next,table,rows,report);
   }
+  const recipesById = new Map(e.recipes.map((row) => [row.id,row]));
+  const tradeItemsById = new Map(e.items.filter((row) => row.trade_product).map((row) => [row.id,row]));
+  for (const old of legacyTradeRecipes) {
+    const recipe = recipesById.get(old.id);
+    if (recipe.profession_id === old.profession_id) continue;
+    const item = tradeItemsById.get(recipe.item_id);
+    if (item) item.profession_id = recipe.profession_id;
+    const service = TRADE_SERVICES[recipe.profession_id];
+    if (service) {
+      recipe.service = service;
+      recipe.facility_rank = recipe.rank - 1;
+    } else {
+      delete recipe.service;
+      delete recipe.facility_rank;
+    }
+  }
   for (const task of next.contracts || []) migrateProfessionReference(task,jewelry,report,"Задание");
   for (const record of next.portal?.achievements || []) migrateProfessionReference(record,jewelry,report,"Достижение");
   if (next.portal?.people) next.portal.people = normalizeProgressionRows(next,"people",next.portal.people,report);
@@ -113,6 +130,7 @@ function progressionPlan(state, choices = {}) {
 register("progressionMigrate","master",(s,p) => {
   const {next,report} = progressionPlan(s,p.jewelry);
   requireThat(!report.jewelry.length,"Назначьте профессии ювелирным рецептам: " + report.jewelry.map((row) => row.id).join(", "));
+  validateTradeCatalog(next);
   Object.assign(s,next);
 });
 function professionTraining(s, hero, id, first, companion) {
