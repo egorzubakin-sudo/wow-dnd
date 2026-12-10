@@ -17,8 +17,8 @@ const propertyKinds = {
   damage_dice: "Дополнительные кости урона", control: "Контроль",
   elemental: "Стихийный эффект", protection: "Защита", limited: "Ограниченная способность",
 };
-const sourceIds = ["phb2024", "dmg2024", "wow", "house", "demo"];
-const bookIds = sourceIds.slice(0, 3);
+const bookIds = ["phb2014", "dmg2014", "phb2024", "dmg2024", "wow"];
+const sourceIds = [...bookIds, "house", "demo"];
 const tempoDefaults = { consumable: 4, equipment: 24, common: 8, uncommon: 24, rare: 56, epic: 112 };
 const repTradeDefaults = [[3000, 0.05], [9000, 0.1], [21000, 0.15], [42000, 0.2]];
 

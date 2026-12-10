@@ -64,6 +64,35 @@
       for (const row of loot) assert(state.company.inventory.some((stack) => stack.item_id === row.item_id && stack.qty === row.qty));
     }
   }
+  const economy2014 = {
+    mining:[[0,1],[2,3],[3,4],[4,5]],
+    herbalism:[[0,1],[2,3],[3,4],[4,5]],
+    hunt:[[0,1],[2,4],[3,5],[5,7]],
+    skinning:[[0,1],[2,3],[3,4],[4,5]],
+    forage:[[0,0],[1,3],[1,3],[1,3]],
+  };
+  for (const [profession,outcomes] of Object.entries(economy2014)) for (const [tier,[min,max]] of outcomes.entries()) {
+    for (const high of [false,true]) {
+      const state = scene(profession === "forage" ? "hunt" : profession);
+      state.engine.contentPackages = [{id:"core.economy2014",version:"3.0.0"}];
+      state.engine.progression = {version:1,jewelry:{}};
+      if (profession === "skinning") {
+        profile(state,"h").professions = ["hunt"];
+        state.engine.gathering[0].dc = 10;
+      }
+      if (profession === "forage") {
+        for (const row of state.engine.loot) Object.assign(row,{activity:"forage",gathering_profile:"single"});
+      }
+      if (profession === "hunt") {
+        state.engine.loot[0].harvest_kind = "meat";
+        state.engine.loot[1].harvest_kind = "hide";
+        state.engine.loot[2].harvest_kind = "trophy";
+      }
+      const loot = harvest(state,profession,(n) => n === 20 ? [8,12,16,20][tier] : high ? n : 1);
+      assert.equal(loot.filter((row) => !row.rare).reduce((sum,row) => sum+row.qty,0),high ? max : min,profession);
+      if (["hunt","mining","herbalism"].includes(profession)) assert.equal(loot.filter((row) => row.rare).length,tier >= 2 ? 1 : 0);
+    }
+  }
   {
     const state = scene("fishing");
     state.engine.items.push({id:"treasure",name:"Клад",quality:"rare",category:"Прочее",value_gp:1});

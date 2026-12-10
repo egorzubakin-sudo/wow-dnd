@@ -57,7 +57,8 @@ function professionRank(p, id) {
   return recipeRank(S, p, id);
 }
 function sourceLabel(source) {
-  const names = { phb2024: "Книга игрока D&D 2024", dmg2024: "Руководство мастера D&D 2024", wow: "D&D: World of Warcraft" };
+  const names = { phb2014: "Книга игрока D&D 2014", dmg2014: "Руководство мастера D&D 2014",
+    phb2024: "Книга игрока D&D 2024", dmg2024: "Руководство мастера D&D 2024", wow: "D&D: World of Warcraft" };
   if (source?.book && Object.hasOwn(names, source.book))
     return names[source.book] + " · с. " + source.printed_page;
   if (source?.origin === "house") return "Домашняя механика Атласа";
@@ -607,7 +608,7 @@ function renderRecipeDetail(root, hero, r, item) {
           ],
           "",
         ) +
-        input("Стоимость ресурса, зм", "craftCredit", "number", 0, 'min="0"') +
+        input("Стоимость ресурса, зм", "craftCredit", "number", 0, 'min="0" step="0.01"') +
         "</details>"
       : "");
   const payload = () => ({

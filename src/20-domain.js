@@ -187,6 +187,17 @@ const harvestRanges = {
   skinning: [[0,1],[2,3],[3,5],[5,6]],
   archaeology: [[0,0],[1,6],[1,6],[1,6]],
 };
+const economy2014Ore = [[0,1],[2,3],[3,4,1],[4,5,1]];
+const economy2014Harvest = {
+  mining:economy2014Ore, herbalism:economy2014Ore,
+  hunt:[[0,1],[2,4],[3,5,1],[5,7,1]],
+  skinning:[[0,1],[2,3],[3,4],[4,5]],
+  forage:[[0,0],[1,3],[1,3],[1,3]],
+};
+function economy2014Active(s) {
+  return (s.engine.contentPackages || []).some((pack) =>
+    pack.id === "core.economy2014" && pack.version === "3.0.0" && !pack.archived);
+}
 function gatheredResources(entry) {
   return entry?.loot || (entry?.item_id ? [{item_id:entry.item_id,qty:entry.qty}] : []);
 }
@@ -458,9 +469,15 @@ function gather(s, p, die = dice) {
   const treasureRows = id === "fishing" && tier === 3 ? rows.filter((row) => row.treasure_id &&
     e.items.some((item) => item.id === row.treasure_id && !item.archived)) : [];
   const treasure = treasureRows.length ? weightedLoot(treasureRows,die).treasure_id : "";
+  const updatedRanges = economy2014Active(s) && Object.hasOwn(economy2014Harvest,id) && economy2014Harvest[id];
+  const modernHunt = updatedRanges && id === "hunt" && bulk;
+  const resultIsRare = (row) => row.min_margin > 0 ||
+    (modernHunt && (row.harvest_kind === "trophy" || e.items.some((item) => item.id === row.item_id && item.harvest_kind === "trophy")));
   const loot = id === "archaeology" ? archaeologyLoot(e,rows,rule,region,check,dc,bulk,die,bonuses) :
-    id === "hunt" && progressionEnabled(s) ? huntingHarvest(rows,rule,check,dc,die,e.items,bonuses) :
-    bulk ? bulkGather(rows,rule,check,dc,die,e.items,id,specialHide,undefined,bonuses) :
+    modernHunt || updatedRanges && id === "forage" ?
+      bulkGather(rows,rule,check,dc,die,e.items,id,false,updatedRanges,id === "forage" ? [] : bonuses,resultIsRare) :
+    id === "hunt" && !updatedRanges && progressionEnabled(s) ? huntingHarvest(rows,rule,check,dc,die,e.items,bonuses) :
+    bulk ? bulkGather(rows,rule,check,dc,die,e.items,id,specialHide,updatedRanges || undefined,bonuses) :
       individualGather(rows,rule,check,dc,die,specialHide,id);
   if (treasure && !loot.some((row) => row.item_id === treasure)) {
     // A separate table row for the treasure can limit its availability.
@@ -538,7 +555,7 @@ function projectQuote(s, p) {
   integer(p.qty, 1, 1000);
   const bonuses = activeProgressionEffects(s,{hero:p.hero,activity:"craft",profession:r.profession_id},["craft_time","craft_gold"]);
   const effect = campEffect(s, r),
-    cost = Math.ceil(
+    cost = tradeMoney(
       ((r.gold || 0) * p.qty * (100 - (effect.discount || 0)) * (100 - effectPercent(bonuses,"craft_gold"))) / 10000,
     ),
     work = Math.max(
@@ -547,25 +564,24 @@ function projectQuote(s, p) {
         (integer(r.hours * p.qty, 1) * (100 - (effect.speed || 0)) * (100 - effectPercent(bonuses,"craft_time"))) / 10000,
       ),
     );
-  const credit = p.credit || 0;
-  integer(credit, 0);
+  const credit = tradeMoney(p.credit ?? 0);
   requireThat(credit <= cost, "Избыток абстрактных ресурсов");
   const resource = credit ? byId(e.items, p.resource) : null;
+  let resourceQty = 0;
   if (resource) {
     requireThat(
       resource.value_gp > 0 && resource.profession_id === r.profession_id,
       "Неподходящие абстрактные ресурсы",
     );
-    requireThat(
-      Number.isInteger(credit / resource.value_gp),
-      "Нужны целые единицы ресурса",
-    );
+    const unit = Math.round(tradeMoney(resource.value_gp)*100);
+    resourceQty = Math.round(credit*100)/unit;
+    requireThat(Number.isInteger(resourceQty), "Нужны целые единицы ресурса");
   }
   const reserve = e.ingredients
     .filter((i) => i.recipe_id === r.id)
     .map((i) => ({ item: i.item_id, qty: i.quantity * p.qty }));
   if (resource)
-    reserve.push({ item: resource.id, qty: credit / resource.value_gp });
+    reserve.push({ item: resource.id, qty: resourceQty });
   const needed = new Map();
   for (const line of reserve)
     needed.set(line.item, (needed.get(line.item) || 0) + line.qty);
@@ -576,7 +592,7 @@ function projectQuote(s, p) {
       .filter((x) => x.owner === owner && x.item_id === item && inventoryAvailable(x) && !x.properties)
       .reduce((sum, x) => sum + x.qty, 0),
   }));
-  return { r, cost: cost - credit, work, reserve, materials, wallet: h.wallet, bonuses };
+  return { r, cost: tradeMoney(cost-credit), work, reserve, materials, wallet: h.wallet, bonuses };
 }
 function qualifiedProjectWorker(s,hero,project) {
   const h = profile(s,hero);
@@ -598,7 +614,7 @@ function startProject(s, p) {
     "Недостаточно материалов",
   );
   for (const line of reserve) take(s, line.item, "member:" + p.hero, line.qty);
-  profile(s, p.hero).wallet -= cost;
+  profile(s, p.hero).wallet = tradeMoney(wallet-cost);
   consumeProgressionEffects(bonuses);
   const project = {
     id: crypto.randomUUID(),
@@ -648,7 +664,9 @@ register("cancelProject", "hero", (s, p) => {
     const qty = Math.floor(l.qty * rate);
     if (qty) deposit(s, l.item, "member:" + j.hero, qty,{},true);
   }
-  profile(s, j.hero).wallet += Math.floor(j.cost * rate);
+  const h = profile(s,j.hero);
+  const refund = Math.floor(Math.round(j.cost*100)*rate)/100;
+  h.wallet = tradeMoney(h.wallet+refund);
   j.status = "cancelled";
 });
 register("demo", "master", (s) => {

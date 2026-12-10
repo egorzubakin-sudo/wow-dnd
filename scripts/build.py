@@ -54,6 +54,7 @@ for name in ("rules", "demo"):
     server = insert(server, f"/*BUNDLED_{name.upper()}*/ null", read(ROOT / "data" / f"{name}.json"))
 server += (
     "\nexport { initializeGame, gameView, mutateGame, splitOnlineBackup, mapBackupValues, "
-    "atlasStorageReference, atlasMediaName, visibleCatalogImage, validateBackup, atlasDeltaCommands, atlasViewDelta, applyAtlasViewDelta };\n"
+    "atlasStorageReference, atlasMediaName, visibleCatalogImage, validateBackup, atlasDeltaCommands, atlasViewDelta, applyAtlasViewDelta, "
+    "catalogIdentity, checkPackageGraph, contentPlan, progressionPlan, validateTradeCatalog };\n"
 )
 (ROOT / "supabase/functions/atlas-play/engine.mjs").write_text(server, encoding="utf-8")
