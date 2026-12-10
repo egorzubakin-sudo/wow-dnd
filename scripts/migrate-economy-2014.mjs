@@ -36,7 +36,8 @@ function registryDiff(control, campaign) {
   }).map((row) => row.id).concat([...baseline.keys()]).sort();
 }
 
-async function audit({campaign, migration, workbook, control, 'srd-equipment': srdFile}) {
+async function audit({campaign, migration, workbook, control, 'srd-equipment': srdFile,
+  'confirm-current': confirmedCurrent}) {
   const draft = (await readJSON(migration)).document;
   if (draft.format !== 'atlas-economy-migration' || draft.schemaVersion !== 1 ||
       draft.targetPackage?.id !== targetId || draft.targetPackage.version !== '3.0.0')
@@ -166,7 +167,8 @@ async function audit({campaign, migration, workbook, control, 'srd-equipment': s
         found_in_backup:items.has('tool.dnd.herbalism'),found_in_draft:draftItems.has('tool.dnd.herbalism')}};
   }
   return {
-    status:'blocked', mode:'dry-run', control_export:input.sha256 === baseline.sha256,
+    status:'blocked', mode:'dry-run', source_sha256:input.sha256, control_export:input.sha256 === baseline.sha256,
+    master_confirmed_current:!!confirmedCurrent,
     target_packages:targetLayout, current_packages:shape,
     registry_differences:changes, missing_retained_packages:missingRetained,
     compact_backup_bytes:Buffer.byteLength(JSON.stringify(packed.document)), assets:packed.images.size,
@@ -180,9 +182,10 @@ async function audit({campaign, migration, workbook, control, 'srd-equipment': s
     original_item_source_conflicts:sourceConflicts, srd_check:srd,
     active_projects:openProjects.map((row) => ({id:row.id,recipe_id:row.recipe?.id,left:row.left})),
     blockers:[
-      ...(input.sha256 === baseline.sha256 ? ['Для переноса нужен свежий экспорт кампании'] : []),
+      ...(input.sha256 === baseline.sha256 && !confirmedCurrent ? ['Для переноса нужен свежий экспорт кампании'] : []),
       ...(changes.length ? ['Реестр отличается от контрольного экспорта. Перепроверьте владение записями'] : []),
-      'Утвердите пересчёт остатков и судьбу дробного остатка',
+      ...(balances.some((row) => row.remainder_gp == null || row.remainder_gp > 0) ?
+        ['Утвердите дробные остатки или оцените позиции без цены'] : []),
       'Утвердите замену наград со ссылками на старые предметы и рецепты',
       'Утвердите новые партии, остатки рынков и различающиеся условия скупки',
       'Сверьте книжные свойства и завершите перенос всех зависимостей',
@@ -190,14 +193,35 @@ async function audit({campaign, migration, workbook, control, 'srd-equipment': s
   };
 }
 
+function decisionTemplate(report) {
+  return {
+    format:'atlas-economy-decisions',schemaVersion:1,campaign_sha256:report.source_sha256,
+    inventory:{conversion:'preserve_value',remainders:report.inventory_proposals.filter((row) => row.remainder_gp !== 0)
+      .map(({owner,item_id,remainder_gp}) => ({owner,item_id,remainder_gp,decision:null}))},
+    rewards:report.remap_rewards.map((row) => ({
+      reward_id:row.id,old_item_id:row.item_id,old_recipe_id:row.recipe_id,old_quantity:row.quantity,
+      suggested_item_id:row.material_candidate,suggested_recipe_ids:row.recipe_candidates,
+      item_id:null,recipe_id:null,quantity:null,
+    })),
+    market_terms:report.market_conflicts.map(({node_id,item_id,rows}) => ({
+      node_id,item_id,candidate_offer_ids:rows.map((row) => row.id),chosen_terms_from:null,
+      stock:null,demand:null,budget:null,
+    })),
+    jewelry:report.progression_review?.jewelry.map(({id,name}) => ({id,name,profession_id:null})) || [],
+  };
+}
+
 try {
   const { values } = parseArgs({options:{campaign:{type:'string'}, migration:{type:'string'}, workbook:{type:'string'},
-    control:{type:'string'}, report:{type:'string'}, 'srd-equipment':{type:'string'}, 'dry-run':{type:'boolean'}, help:{type:'boolean'}}});
-  const usage = 'node scripts/migrate-economy-2014.mjs --dry-run --campaign EXPORT.json --migration DRAFT.json --workbook SOURCE.xlsx [--control CONTROL.json] [--srd-equipment SRD.json] [--report NEW-REPORT.json]';
+    control:{type:'string'}, report:{type:'string'}, 'srd-equipment':{type:'string'}, 'dry-run':{type:'boolean'},
+    'confirm-current':{type:'boolean'}, 'decision-template':{type:'string'}, help:{type:'boolean'}}});
+  const usage = 'node scripts/migrate-economy-2014.mjs --dry-run --campaign EXPORT.json --migration DRAFT.json --workbook SOURCE.xlsx [--control CONTROL.json] [--confirm-current] [--decision-template DECISIONS.json] [--srd-equipment SRD.json] [--report NEW-REPORT.json]';
   if (values.help) console.log(usage);
   else {
     if (!values['dry-run'] || !values.campaign || !values.migration || !values.workbook) throw new Error(usage);
     const report = await audit(values);
+    if (values['decision-template'])
+      await writeFile(values['decision-template'],JSON.stringify(decisionTemplate(report),null,2)+'\n',{flag:'wx',mode:0o600});
     if (values.report) {
       await writeFile(values.report, JSON.stringify(report,null,2)+'\n',{flag:'wx',mode:0o600});
       console.log(JSON.stringify({status:report.status,report:values.report,blockers:report.blockers}));
