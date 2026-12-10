@@ -23,10 +23,15 @@ page.evaluate("""async () => {
   await execute('stay',{location:'demo-prog-camp',days:1,hours:8});
   switchTab('stay');
 }""")
-page.get_by_role('button',name='Собирательство',exact=False).first.click()
+forage = page.locator('#stayCommonActivities').get_by_role('button',name='Собирательство',exact=False)
+assert 'Попыток использовано: 0' in forage.inner_text()
+assert 'Осталось по лимиту: 2' in forage.inner_text()
+assert 'Осталось времени: 8 ч.' in forage.inner_text()
+forage.click()
 btn('Отправиться на вылазку')
 page.wait_for_function("currentStay(S).history.some(row=>row.activity==='forage')")
 assert page.locator('#modalTitle').inner_text() == 'Собирательство'
+assert 'День 1' in page.locator('#modalBody').inner_text()
 page.evaluate("""async () => {
   closeModal();
   await execute('grantCatalogItem',{hero:chosen(),item:'demo-prog-satchel',qty:1});

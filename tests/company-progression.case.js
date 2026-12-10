@@ -53,6 +53,25 @@
   assert.equal(pack.next.engine.recipes.at(-1).profession_id,"tailor");
 }
 {
+  const master = {role:"master",nick:"gm"}, hero = "legacy";
+  const s = migrate({version:1,nodes:[],routes:[],factions:[],contracts:[],portal:{},journal:[],
+    company:{gold:0,members:[{id:hero}],inventory:[],talents:{}}});
+  const old = profile(s,hero);
+  Object.assign(old,{professions:["leather","hunt","fishing","mining"],tools:["Инструменты каменщика"],
+    trained:{leather:4},recipes:["old-recipe"]});
+  const imported = JSON.parse(JSON.stringify(s));
+  validateBackup(imported);
+  const unchanged = applyCommand(imported,master,"profile",{hero,value:{...old,race:"Дворф"}},"edit-old");
+  assert.equal(profile(unchanged,hero).professionsLimited,false);
+  assert(eligibleProfession(unchanged,profile(unchanged,hero),"hunt"));
+  const migrated = applyCommand(unchanged,master,"progressionMigrate",{jewelry:{}},"move-old");
+  const result = profile(migrated,hero);
+  assert.equal(result.professions.join(","),"tailor,hunt,fishing,mining,smithing");
+  assert.equal(result.trained.tailor,4);
+  assert.equal(result.recipes[0],"old-recipe");
+  validateBackup(JSON.parse(JSON.stringify(migrated)));
+}
+{
   const gm = {role:"master",nick:"gm"}, captain = {role:"captain",nick:"cap",heroes:["smith"],travel:false};
   const weaver = {role:"player",nick:"other",heroes:["weaver"]};
   const id = (suffix) => "demo-prog-"+suffix;

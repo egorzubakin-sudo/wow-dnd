@@ -148,6 +148,7 @@ function gameView(state, access) {
   const regionIds = new Set(openRegions.map((row) => row.id));
   const activeStay = currentStay(state);
   const t = locations.has(activeStay?.location) ? activeStay : null;
+  const gatherActivities = new Set(["forage", "skinning", ...publicRows(e.professions).map((row) => row.id)]);
   const stay = t ? {
     ...projectFields(t, "id name location regionMode days hours start services description limits showDC"),
     region: regionIds.has(t.region) ? t.region : "",
@@ -157,11 +158,13 @@ function gameView(state, access) {
     rentals: Object.fromEntries(Object.entries(t.rentals || {}).filter(([id,row]) =>
       productionServices.includes(id) && row.node_id === t.location).map(([id,row]) => [id,projectFields(row,"node_id tier")])),
     history: (t.history || []).filter((row) => mine.has(row.hero)).slice(-160)
-      .map((row) => ({...projectFields(row, "hero hours activity qty day result"),
+      .map((row) => ({...projectFields(row, "hero hours activity qty day gatherDay result"),
         ...(visibleItem.has(row.item_id) ? {item_id:row.item_id} : {}),
         ...(row.loot ? {loot:row.loot.filter((line) => visibleItem.has(line.item_id))
           .map((line) => projectFields(line,"item_id qty rare"))} : {}),
       })),
+    gatherAttemptUsage: gatherAttemptUsage((t.history || []).filter((row) =>
+      mine.has(row.hero) && gatherActivities.has(row.activity)),t.start || state.company.day),
     plans: (t.plans || []).filter((row) => mine.has(row.hero)).map((row) => projectFields(row, "id hero activity hours done")),
     carcasses: publicRows(t.carcasses).map((row) => projectFields(row, "id name kind used" + (t.showDC === false ? "" : " cr"))),
   } : null;

@@ -452,12 +452,13 @@ register("profile", "hero", (s, p, actor) => {
     );
   const professions = [...new Set(v.professions)];
   const existingProfessions = new Set(h.professions);
+  const sameProfessions = professions.length === existingProfessions.size &&
+    professions.every((id) => existingProfessions.has(id));
   if (progressionEnabled(s)) {
-    if (!master && h.professionSetup) requireThat(professions.length === existingProfessions.size &&
-      professions.every((id) => existingProfessions.has(id)), "Новая профессия изучается у наставника или выдаётся мастером");
-    if (!h.professionSetup) requireThat(professions.length <= 2,"Выберите до двух стартовых профессий");
+    if (!master && h.professionSetup) requireThat(sameProfessions, "Новая профессия изучается у наставника или выдаётся мастером");
+    if (!h.professionSetup) requireThat(sameProfessions || professions.length <= 2,"Выберите до двух стартовых профессий");
   } else requireThat(
-    professions.length <= 2 ||
+    sameProfessions || professions.length <= 2 ||
       (!h.professionsLimited &&
         professions.every((id) => existingProfessions.has(id))),
     "Выберите не больше двух профессий",
@@ -494,7 +495,8 @@ register("profile", "hero", (s, p, actor) => {
     tools: v.tools,
     professions,
     recipes: master ? [...new Set(v.recipes)] : h.recipes,
-    professionsLimited: progressionEnabled(s) || professions.length <= 2,
+    professionsLimited: progressionEnabled(s) || (!p.create && sameProfessions ?
+      h.professionsLimited === true : professions.length <= 2),
     ...(progressionEnabled(s) ? {professionSetup:true} : {}),
     bonus: master ? v.bonus : h.bonus,
     proficiency: master ? v.proficiency : h.proficiency,
@@ -1008,7 +1010,6 @@ function progressionPlan(state, choices = {}) {
     requireThat(validId(id) && jewelryProfessions.includes(profession),"Некорректное назначение ювелирного рецепта");
   const next = structuredClone(state), e = economy(next), report = {changes:[],jewelry:[]};
   const jewelry = {...standardJewelry,...choices};
-  e.progression = {version:progressionVersion,jewelry};
   const legacyTradeRecipes = e.recipes.filter((row) => row.trade_product && Object.hasOwn(retiredProfessions,row.profession_id));
   const legacy = structuredClone(e.professions);
   const oldById = new Map(legacy.map((row) => [row.id,row]));
@@ -1036,6 +1037,7 @@ function progressionPlan(state, choices = {}) {
     }
     h.trained = trained;
   }
+  e.progression = {version:progressionVersion,jewelry};
   for (const table of ["items","recipes","loot","services","campUpgrades","craftProperties","solutions","rewards"]) {
     const rows = arr(next,table);
     e[tables[table][1].split(".")[1]] = normalizeProgressionRows(next,table,rows,report);
@@ -2885,7 +2887,8 @@ function archaeologyLoot(e, rows, rule, region, check, dc, bulk, die, effects = 
   }
   return loot;
 }
-const forageActivity = {id:"forage",name:"Собирательство",summary:"Древесина, волокна и другие доступные материалы."};
+const forageActivity = {id:"forage",name:"Собирательство",
+  summary:"Общедоступный сбор древесины, волокон и других материалов из региональной таблицы. Профессия не нужна."};
 function gatheringRows(s, region, id) {
   return s.engine.loot.filter((row) => row.region_id === region && !row.archived && !row.hidden &&
     (progressionEnabled(s) ? id === "forage" ? row.activity === "forage" :
@@ -2913,66 +2916,101 @@ function huntingHarvest(rows,rule,check,dc,die,items,effects) {
   return [...catchAll,...bulkGather(rows.filter((row) => kind(row) === "trophy" || row.min_margin > 0),rule,
     check,dc,die,items,"hunt",false,[[0,0],[0,0],[0,0,1],[0,0,2]],effects.filter((e) => e.kind !== "loot"),() => true)];
 }
-function gatheringDetails(s, p) {
-  const h = profile(s, p.hero),
-    t = currentStay(s),
-    e = economy(s),
-    id = p.profession;
-  requireThat(t && s.engine.phase === "stay", "Нужна активная стоянка");
-  requireThat(t.region, "Регион стоянки не определён");
-  const effectsOn = progressionEnabled(s);
-  const carcassAction = effectsOn && id === "skinning", forage = effectsOn && id === "forage";
-  const prof = forage ? forageActivity : carcassAction ? e.professions.find((row) => row.id === id) ||
-    byId(rulebook.professions,id) : byId(e.professions,id);
-  if (!forage) {
-    requireThat(learnedProfession(h,carcassAction ? "hunt" : id), "Профессия не изучена");
-    requireThat(carcassAction ? (prof.tools || []).some((tool) => h.tools.includes(tool)) :
-      eligibleProfession(s,h,id), "Нужны подходящие владения");
+function gatherAttemptUsage(history, start) {
+  const counts = new Map();
+  for (const row of history) {
+    const recorded = Number(row.gatherDay ?? row.day ?? start);
+    const day = Number.isSafeInteger(recorded) && recorded > 0 ? recorded : start;
+    const key = JSON.stringify([row.hero,row.activity,day]);
+    const entry = counts.get(key) || {hero:row.hero,activity:row.activity,day,count:0};
+    entry.count++;
+    counts.set(key,entry);
   }
-  const table = gatheringRows(s,t.region,id), region = byId(e.regions,t.region);
-  requireThat(!table.length || !table.every((row) => row.requires_unlock) ||
-    hasProgressionUnlock(s,{hero:p.hero,activity:id,profession:id},"unlock_activity",id),"Занятие ещё не открыто");
-  requireThat(table.length, "В регионе нет таблицы этого занятия");
-  const unlocked = !table.some((row) => row.requires_unlock) || hasProgressionUnlock(s,{hero:p.hero,activity:id,profession:id},"unlock_activity",id);
-  const supported = table.filter((row) => (!row.requires_unlock || unlocked) && (!row.required_tool_id || s.company.inventory.some((item) =>
-    item.item_id === row.required_tool_id && item.owner === "member:"+p.hero && item.qty > 0 && !item.hidden && !item.pending && (!item.installed || item.installed.kind === "gear"))));
-  requireThat(supported.length, "Нужно оборудование");
-  const rule = supported[0], rows = supported.filter((row) => row.stock == null || row.stock > 0);
-  requireThat(rows.length, "Запасы ресурсов исчерпаны");
-  const count = t.history.filter(
-    (x) => x.hero === p.hero && x.activity === id,
-  ).length;
-  const attempts = rule.attempts ?? (forage ? 2 : null);
-  if (attempts != null) requireThat(count < attempts, "Попытки исчерпаны");
-  let hours = rule.hours || (forage ? 2 : 1),
-    dc = rule.dc ?? region.dc;
-  let carcass;
+  return [...counts.values()];
+}
+function gatheringAttempts(stay, hero, activity, limit, currentDay, usage) {
+  const start = stay.start || currentDay || 1;
+  const last = start + stay.days - 1;
+  const first = Math.max(start,currentDay ?? start);
+  const counts = new Map((usage ?? gatherAttemptUsage(stay.history || [],start))
+    .filter((row) => row.hero === hero && row.activity === activity).map((row) => [row.day,row.count]));
+  const used = [...counts.values()].reduce((total,count) => total+count,0);
+  let day = first, available = null;
+  if (limit != null) {
+    day = null;
+    available = 0;
+    for (let date=first; date<=last; date++) {
+      const left = Math.max(0,limit-(counts.get(date) || 0));
+      available += left;
+      if (left && day == null) day = date;
+    }
+  }
+  return {used,available,limit,day,dayUsed:counts.get(day) || 0};
+}
+function gatheringAvailability(s, p, usage) {
+  const t = currentStay(s), e = economy(s), id = p.profession;
+  if (!t || e.phase !== "stay") return {reason:"Нужна активная стоянка"};
+  const time = remaining(s,p.hero);
+  if (!t.region) return {time,reason:"Регион стоянки не определён"};
+  const h = profile(s,p.hero), region = byId(e.regions,t.region);
+  const carcassAction = progressionEnabled(s) && id === "skinning";
+  const forage = progressionEnabled(s) && id === "forage";
+  const prof = forage ? forageActivity : (e.professions.find((row) => row.id === id) ||
+    (carcassAction ? byId(rulebook.professions,id) : null));
+  if (!prof || prof.archived && !carcassAction) return {time,reason:"Профессия отсутствует или архивирована"};
+  const table = gatheringRows(s,t.region,id);
+  const unlocked = !table.some((row) => row.requires_unlock) ||
+    hasProgressionUnlock(s,{hero:p.hero,activity:id,profession:id},"unlock_activity",id);
+  const canOpen = table.filter((row) => !row.requires_unlock || unlocked);
+  const supported = canOpen.filter((row) => !row.required_tool_id || s.company.inventory.some((item) =>
+    item.item_id === row.required_tool_id && item.owner === "member:"+p.hero && item.qty > 0 && !item.hidden && !item.pending &&
+    (!item.installed || item.installed.kind === "gear")));
+  const pool = supported.length ? supported : table;
+  const limits = pool.map((row) => row.attempts ?? (forage ? 2 : Infinity));
+  const limit = limits.length ? Math.min(...limits) : (forage ? 2 : Infinity);
+  const attempts = gatheringAttempts(t,p.hero,id,Number.isFinite(limit) ? limit : null,s.company.day,usage);
+  const defaultHours = forage ? 2 : 1;
+  const costs = pool.map((row) => row.hours || defaultHours);
+  const hours = id === "skinning" ? 1/6 : costs.length ? Math.max(...costs) : defaultHours;
+  const mixed = new Set(limits).size > 1 || id !== "skinning" && new Set(costs).size > 1;
+  const status = {time,attempts,hours,mixed};
+  const learnedId = carcassAction ? "hunt" : id;
+  if (!forage && !learnedProfession(h,learnedId)) return {...status,reason:"Изучите профессию «"+
+    (e.professions.find((row) => row.id === learnedId)?.name || prof.name)+"»"};
+  if (!forage && !carcassAction && prof.skill && !h.skills[prof.skill])
+    return {...status,reason:"Нужно владение навыком «"+prof.skill+"»"};
+  if (!forage && (carcassAction || prof.tools?.length) && !prof.tools?.some((tool) => h.tools.includes(tool)))
+    return {...status,reason:prof.tools?.length ? "Нужно владение инструментом: "+prof.tools.join(" или ") :
+      "Мастер должен указать необходимый инструмент для разделки"};
+  if (!table.length) return {...status,reason:"В регионе нет таблицы этого занятия"};
+  if (!canOpen.length) return {...status,reason:"Нужен эффект, открывающий это занятие"};
+  if (!supported.length) {
+    const names = [...new Set(canOpen.map((row) => e.items.find((item) => item.id === row.required_tool_id && !item.hidden)?.name).filter(Boolean))];
+    return {...status,reason:names.length ? "Нужно иметь в личных сумках или экипировать: "+names.join(" или ") : "Нужно подходящее снаряжение"};
+  }
+  const rows = supported.filter((row) => row.stock == null || row.stock > 0);
+  if (!rows.length) return {...status,reason:"Запасы ресурсов исчерпаны"};
+  if (attempts.day == null) return {...status,reason:"Попытки исчерпаны на оставшиеся дни стоянки"};
+  let carcass, dc = supported[0].dc ?? region.dc;
   if (id === "skinning") {
-    carcass = byId(t.carcasses || [], p.carcass);
-    requireThat(
-      !carcass.used &&
-        (carcassAction ? recipeRank(s,h,"hunt") : bv(h)) >=
-          (carcass.kind === "dragon" ? 5 : carcass.kind === "fiend" ? 3 : 2),
-      "Туша недоступна или недостаточный ранг",
-    );
-    dc =
-      e.gathering[
-        carcass.cr > 20
-          ? 4
-          : carcass.cr >= 17
-            ? 3
-            : carcass.cr >= 11
-              ? 2
-              : carcass.cr >= 5
-                ? 1
-                : 0
-      ].dc;
-    hours = 1 / 6;
+    const choices = (t.carcasses || []).filter((row) => !row.used);
+    if (!choices.length) return {...status,reason:"Туша недоступна. Мастер может зарегистрировать новую"};
+    const rank = carcassAction ? recipeRank(s,h,"hunt") : bv(h);
+    const carcasses = choices.filter((row) => rank >= (row.kind === "dragon" ? 5 : row.kind === "fiend" ? 3 : 2));
+    if (!carcasses.length) return {...status,reason:"Для этих туш нужен ранг охоты "+Math.min(...choices.map((row) => row.kind === "dragon" ? 5 : row.kind === "fiend" ? 3 : 2))};
+    carcass = p.carcass ? carcasses.find((row) => row.id === p.carcass) : carcasses[0];
+    if (!carcass) return {...status,reason:"Выберите доступную тушу"};
+    status.carcasses = carcasses;
+    dc = e.gathering[carcass.cr > 20 ? 4 : carcass.cr >= 17 ? 3 : carcass.cr >= 11 ? 2 : carcass.cr >= 5 ? 1 : 0].dc;
   }
-  requireThat(
-    s.engine.phase === "stay" && remaining(s, p.hero) >= roundedHours(hours),
-    "Недостаточно времени стоянки",
-  );
+  if (time < roundedHours(hours)) return {...status,reason:"Недостаточно времени стоянки"};
+  return {...status,t,e,h,region,prof,supported,rows,rule:supported[0],carcass,carcassAction,dc};
+}
+function gatheringDetails(s, p, usage) {
+  const details = gatheringAvailability(s,p,usage);
+  requireThat(!details.reason,details.reason);
+  requireThat(p.profession !== "skinning" || p.carcass,"Выберите тушу");
+  const {h,rule,prof,dc,carcassAction} = details, id = p.profession;
   const effects = activeEffects(s).filter((e) => e.profession === id);
   const heroProfile = {
     ...h,
@@ -2990,25 +3028,12 @@ function gatheringDetails(s, p) {
   const bonuses = activeProgressionEffects(s,{hero:p.hero,activity:id,profession:carcassAction ? "hunt" : id,
     stat:modifiers.stat,skill:modifiers.skill},["check","advantage","disadvantage","loot","rare_chance","rare_quantity"]);
   const adjusted = progressionCheck(heroProfile,modifiers,bonuses);
-  return {
-    bonuses, t,
-    e,
-    rows,
-    supported,
-    rule,
-    prof,
-    region,
-    hours,
-    dc,
-    carcass,
-    modifiers:adjusted.modifiers,
-    heroProfile:adjusted.actor,
-  };
+  return {...details,bonuses,modifiers:adjusted.modifiers,heroProfile:adjusted.actor};
 }
 function gather(s, p, die = dice) {
   const id = p.profession;
   const {
-    bonuses, t,
+    bonuses, t, attempts,
     e,
     rows,
     supported,
@@ -3052,7 +3077,7 @@ function gather(s, p, die = dice) {
   }
   for (const row of loot) deposit(s,row.item_id,"member:"+p.hero,row.qty,{},true);
   consumeProgressionEffects(bonuses);
-  Object.assign(t.history.at(-1),{loot,...(!loot.length && rule.fail_text ? {result:rule.fail_text} : {})});
+  Object.assign(t.history.at(-1),{gatherDay:attempts.day,loot,...(!loot.length && rule.fail_text ? {result:rule.fail_text} : {})});
 }
 register("gather", "hero", (s, p) => gather(s, p));
 function facilities(s, r) {
@@ -6754,6 +6779,7 @@ function gameView(state, access) {
   const regionIds = new Set(openRegions.map((row) => row.id));
   const activeStay = currentStay(state);
   const t = locations.has(activeStay?.location) ? activeStay : null;
+  const gatherActivities = new Set(["forage", "skinning", ...publicRows(e.professions).map((row) => row.id)]);
   const stay = t ? {
     ...projectFields(t, "id name location regionMode days hours start services description limits showDC"),
     region: regionIds.has(t.region) ? t.region : "",
@@ -6763,11 +6789,13 @@ function gameView(state, access) {
     rentals: Object.fromEntries(Object.entries(t.rentals || {}).filter(([id,row]) =>
       productionServices.includes(id) && row.node_id === t.location).map(([id,row]) => [id,projectFields(row,"node_id tier")])),
     history: (t.history || []).filter((row) => mine.has(row.hero)).slice(-160)
-      .map((row) => ({...projectFields(row, "hero hours activity qty day result"),
+      .map((row) => ({...projectFields(row, "hero hours activity qty day gatherDay result"),
         ...(visibleItem.has(row.item_id) ? {item_id:row.item_id} : {}),
         ...(row.loot ? {loot:row.loot.filter((line) => visibleItem.has(line.item_id))
           .map((line) => projectFields(line,"item_id qty rare"))} : {}),
       })),
+    gatherAttemptUsage: gatherAttemptUsage((t.history || []).filter((row) =>
+      mine.has(row.hero) && gatherActivities.has(row.activity)),t.start || state.company.day),
     plans: (t.plans || []).filter((row) => mine.has(row.hero)).map((row) => projectFields(row, "id hero activity hours done")),
     carcasses: publicRows(t.carcasses).map((row) => projectFields(row, "id name kind used" + (t.showDC === false ? "" : " cr"))),
   } : null;

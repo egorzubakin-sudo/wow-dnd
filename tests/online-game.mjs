@@ -355,6 +355,32 @@ assert.deepEqual([...new Uint8Array(await mediaResponse.arrayBuffer())],[7,8,9])
 
 {
   document = structuredClone(fixture);
+  const stay = document.engine.stays[0];
+  const hero = document.engine.profiles.hero;
+  Object.assign(stay,{days:4,hours:12,spent:{hero:12}});
+  Object.assign(hero,{professions:["hunt","fishing"],professionsLimited:true});
+  document.engine.loot = ["hunt","fishing"].map((profession) => ({
+    ...fixture.engine.loot[0],id:"multi-"+profession,profession_id:profession,attempts:2,stock:100,
+    hours:profession==="hunt" ? 4 : 2,
+  }));
+  stay.history = document.engine.loot.flatMap((row) => Array.from({length:2},()=>({
+    hero:"hero",activity:row.profession_id,day:1,hours:row.hours,loot:[],
+  }))).concat(Array.from({length:161},()=>({hero:"hero",activity:"Отдых",day:1,hours:0})));
+  stay.history.push({hero:"other",activity:"fishing",day:1,hours:2});
+  for (const profession of ["hunt","fishing"]) {
+    const result = await call(player,command("gather",{hero:"hero",profession},revision));
+    assert.equal(result.status,200,result.data.error);
+    const projected = result.data.document.engine.stays[0];
+    assert.equal(projected.history.at(-1).gatherDay,2);
+    assert.deepEqual(projected.gatherAttemptUsage.filter((row)=>row.activity===profession).map((row)=>[row.day,row.count]),[[1,2],[2,1]]);
+    assert(!projected.gatherAttemptUsage.some((row)=>row.hero==="other"));
+  }
+  assert.equal(document.company.day,1);
+  assert.equal(document.engine.stays[0].spent.hero,18);
+}
+
+{
+  document = structuredClone(fixture);
   const legacyTrade = [
     ["jewelry","Мастерская","engineering","Мастерская"],
     ["inscription","Писарь","enchanting","Зачаровательная"],
