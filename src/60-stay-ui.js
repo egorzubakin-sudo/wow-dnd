@@ -109,26 +109,23 @@ function stayAdmin() {
     );
 }
 function activityState(hero, profession, stay) {
-  const payload = { hero, profession: profession.id };
-  if (profession.id === "skinning") {
-    const carcasses = (stay.carcasses || []).filter((c) => !c.used);
-    if (!carcasses.length) return { reason: "Нет подходящей туши" };
-    const eligible = carcasses.filter(
-      (c) =>
-        (progressionEnabled(S) ? recipeRank(S,profile(S,hero),"hunt") : bv(profile(S, hero))) >=
-        (c.kind === "dragon" ? 5 : c.kind === "fiend" ? 3 : 2),
-    );
-    if (!eligible.length)
-      return { reason: "Недостаточный ранг для доступных туш" };
-    payload.carcass = eligible[0].id;
-    payload.carcasses = eligible;
+  const payload = {hero,profession:profession.id};
+  const details = gatheringAvailability(S,payload,stay.gatherAttemptUsage);
+  if (details.carcass) payload.carcass = details.carcass.id;
+  return {payload,details,reason:details.reason};
+}
+function activityBudgetText(details,stay) {
+  const {attempts,time} = details;
+  if (!attempts) return time == null ? "" : "Осталось времени: " + timeLabel(time);
+  const parts = ["Попыток использовано: "+attempts.used];
+  if (attempts.limit == null) parts.push("Без лимита попыток");
+  else {
+    parts.push("Осталось по лимиту: "+attempts.available);
+    if (attempts.day != null) parts.push("День стоянки "+(attempts.day-(stay.start || S.company.day)+1)+" из "+stay.days+
+      " · Доступно в этот день: "+(attempts.limit-attempts.dayUsed)+" из "+attempts.limit);
   }
-  try {
-    const details = gatheringDetails(S, payload);
-    return { payload, details };
-  } catch (error) {
-    return { reason: error.message };
-  }
+  parts.push("Осталось времени: "+timeLabel(time));
+  return parts.join(" · ");
 }
 function activityLoot(rows) {
   return [...new Set(rows.flatMap((r) => [r.item_id, r.treasure_id]))]
@@ -138,7 +135,7 @@ function activityLoot(rows) {
 function activityDialog(hero, profession, stay, companion = null, terms = "") {
   const state = activityState(hero, profession, stay);
   const { payload, details, reason } = state;
-  const ids = gatheringRows(S,stay.region,profession.id);
+  const ids = details.rows || gatheringRows(S,stay.region,profession.id);
   const loot = activityLoot(ids)
     .map((item) => itemIcon(item) + " " + esc(item.name))
     .join(" · ");
@@ -155,6 +152,8 @@ function activityDialog(hero, profession, stay, companion = null, terms = "") {
     '<p class="muted">' +
     esc(professionRequirements(profession)) +
     "</p>" +
+    (details.time != null ? '<p class="activity-budget">' + esc(activityBudgetText(details,stay)) + "</p>" : "") +
+    (!player && details.mixed ? '<p class="kit-notice">У строк добычи разные часы или лимиты. Действуют наибольшее время и наименьший дневной лимит среди подходящих строк.</p>' : "") +
     (loot ? "<p>Возможная добыча · " + loot + "</p>" : "");
   if (reason) {
     openModal(
@@ -163,7 +162,7 @@ function activityDialog(hero, profession, stay, companion = null, terms = "") {
     );
     return;
   }
-  const choice = payload.carcasses?.map((c) => [c.id, c.name]);
+  const choice = details.carcasses?.map((c) => [c.id, c.name]);
   const key = crypto.randomUUID();
   form(
     profession.name,
@@ -192,7 +191,7 @@ function activityDialog(hero, profession, stay, companion = null, terms = "") {
       }).join("");
       openModal(profession.name,rollCard(roll,true) +
         (loot ? '<ul class="atlas-gather-loot">'+loot+"</ul>" : "<p>"+esc(result?.result || "Добычи не оказалось.")+"</p>")+
-        "<p>Потрачено "+timeLabel(result?.hours)+"</p>");
+        "<p>Потрачено "+timeLabel(result?.hours)+(result?.gatherDay != null ? " · День "+esc(result.gatherDay) : "")+"</p>");
       const actions = document.createElement("div");
       actions.className = "actions atlas-gather-actions";
       actions.append(button("Открыть сумки",bagPage),button("К занятиям",closeModal));
@@ -202,9 +201,7 @@ function activityDialog(hero, profession, stay, companion = null, terms = "") {
     "Отправиться на вылазку",
   );
   const show = () => {
-    const info = choice
-      ? gatheringDetails(S, { ...payload, carcass: val("activityCarcass") })
-      : details;
+    const info = gatheringDetails(S,{...payload,carcass:choice ? val("activityCarcass") : undefined},stay.gatherAttemptUsage);
     const { mod, raw } = ability(info.heroProfile, info.modifiers, () => 1);
     $("activityCheck").innerHTML =
       '<div class="activity-check-summary"><span class="activity-d20" aria-hidden="true">d20</span><div><b>' +
@@ -400,9 +397,10 @@ function renderStay() {
   bindKitHero();
   const list = $("activitiesGrid");
   const common = $("stayCommonActivities");
-  function foldActivity(name,reason) {
+  function foldActivity(name,reason,description,open) {
     const folded = $("stayUnavailable"), row = document.createElement("li");
-    row.textContent = name + " · " + reason;
+    if (open) row.append(button(name,open),document.createTextNode(" · "+reason+(description ? " · "+description : "")));
+    else row.textContent = name + " · " + reason;
     folded.querySelector("ul").append(row);
     folded.hidden = false;
   }
@@ -429,22 +427,17 @@ function renderStay() {
     const activities = professions.map((profession) => [profession,activityState(hero,profession,stay)]);
     activities.sort(([a,sa],[b,sb]) => Number(!!sa.reason)-Number(!!sb.reason) || rank(a.id)-rank(b.id));
     for (const [profession,state] of activities) {
-      if (
-        profession.id === "skinning" &&
-        !(stay.carcasses || []).some((c) => !c.used)
-      )
-        continue;
       if (state.reason) {
-        foldActivity(profession.name,state.reason);
+        foldActivity(profession.name,state.reason,activityBudgetText(state.details,stay),() => activityDialog(hero,profession,stay));
         continue;
       }
-      const rows = gatheringRows(S,stay.region,profession.id);
+      const rows = state.details.rows;
       (profession.id === "forage" ? common : list).append(
         kitActivityCard({
           name: profession.name,
           picture: kitActivityPicture(profession.id),
           icon: professionIcon(profession),
-          description: "",
+          description: activityBudgetText(state.details,stay),
           loot: activityLoot(rows).slice(0,3).map((item) => item.name).join(", "),
           stamp: timeLabel(state.details.hours),
           status: profession.id === "forage" ? "Без профессии" : "Начать занятие",
@@ -518,9 +511,9 @@ function kitStayHistory(hero, stay, place) {
             '<p class="kit-listrow"><small>' +
             esc(
               "День " +
-                row.day +
+                (row.gatherDay ?? row.day) +
                 " · " +
-                (S.engine.professions.find((p) => p.id === row.activity)
+                (row.activity === "forage" ? forageActivity.name : S.engine.professions.find((p) => p.id === row.activity)
                   ?.name || row.activity) +
                 " · " +
                 timeLabel(row.hours) +

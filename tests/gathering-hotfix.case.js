@@ -103,4 +103,31 @@
     assert.equal(loot[0].qty,3);
     assert.throws(() => applyCommand(state,player,"gather",{hero:"h",profession:"fishing"},"repeat"), /Попытки исчерпаны/);
   }
+  {
+    let state = scene("fishing");
+    const args = {hero:"h",profession:"fishing"};
+    currentStay(state).days = 4;
+    for (const [i,row] of state.engine.loot.entries())
+      Object.assign(row,{hours:i === 1 ? 2 : 1,attempts:i === 1 ? 2 : 3,stock:null});
+    const before = JSON.stringify(state.engine.loot);
+    currentStay(state).history.push({hero:"h",activity:"fishing",day:1,hours:2},{hero:"h",activity:"fishing",hours:2});
+    currentStay(state).spent.h = 4;
+    for (const reverse of [false,true]) {
+      if (reverse) state.engine.loot.reverse();
+      const {attempts,hours,mixed} = gatheringAvailability(state,args);
+      assert.equal(hours,2);
+      assert.equal(attempts.limit,2);
+      assert.equal(attempts.used,2);
+      assert.equal(attempts.available,6);
+      assert.equal(attempts.day,2);
+      assert.equal(mixed,true);
+    }
+    state.engine.loot.reverse();
+    assert.equal(JSON.stringify(state.engine.loot),before);
+    for (let i=0; i<6; i++) state = applyCommand(state,player,"gather",args,"four-day-"+i);
+    assert.equal(remaining(state,"h"),32);
+    assert.equal(state.company.day,1);
+    assert.equal(currentStay(state).history.slice(2).map((row) => row.gatherDay).join(","),"2,2,3,3,4,4");
+    assert.throws(() => applyCommand(state,player,"gather",args,"one-too-many"),/Попытки исчерпаны/);
+  }
 }

@@ -114,12 +114,13 @@ register("profile", "hero", (s, p, actor) => {
     );
   const professions = [...new Set(v.professions)];
   const existingProfessions = new Set(h.professions);
+  const sameProfessions = professions.length === existingProfessions.size &&
+    professions.every((id) => existingProfessions.has(id));
   if (progressionEnabled(s)) {
-    if (!master && h.professionSetup) requireThat(professions.length === existingProfessions.size &&
-      professions.every((id) => existingProfessions.has(id)), "Новая профессия изучается у наставника или выдаётся мастером");
-    if (!h.professionSetup) requireThat(professions.length <= 2,"Выберите до двух стартовых профессий");
+    if (!master && h.professionSetup) requireThat(sameProfessions, "Новая профессия изучается у наставника или выдаётся мастером");
+    if (!h.professionSetup) requireThat(sameProfessions || professions.length <= 2,"Выберите до двух стартовых профессий");
   } else requireThat(
-    professions.length <= 2 ||
+    sameProfessions || professions.length <= 2 ||
       (!h.professionsLimited &&
         professions.every((id) => existingProfessions.has(id))),
     "Выберите не больше двух профессий",
@@ -156,7 +157,8 @@ register("profile", "hero", (s, p, actor) => {
     tools: v.tools,
     professions,
     recipes: master ? [...new Set(v.recipes)] : h.recipes,
-    professionsLimited: progressionEnabled(s) || professions.length <= 2,
+    professionsLimited: progressionEnabled(s) || (!p.create && sameProfessions ?
+      h.professionsLimited === true : professions.length <= 2),
     ...(progressionEnabled(s) ? {professionSetup:true} : {}),
     bonus: master ? v.bonus : h.bonus,
     proficiency: master ? v.proficiency : h.proficiency,

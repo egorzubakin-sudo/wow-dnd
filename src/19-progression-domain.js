@@ -66,7 +66,6 @@ function progressionPlan(state, choices = {}) {
     requireThat(validId(id) && jewelryProfessions.includes(profession),"Некорректное назначение ювелирного рецепта");
   const next = structuredClone(state), e = economy(next), report = {changes:[],jewelry:[]};
   const jewelry = {...standardJewelry,...choices};
-  e.progression = {version:progressionVersion,jewelry};
   const legacyTradeRecipes = e.recipes.filter((row) => row.trade_product && Object.hasOwn(retiredProfessions,row.profession_id));
   const legacy = structuredClone(e.professions);
   const oldById = new Map(legacy.map((row) => [row.id,row]));
@@ -94,6 +93,7 @@ function progressionPlan(state, choices = {}) {
     }
     h.trained = trained;
   }
+  e.progression = {version:progressionVersion,jewelry};
   for (const table of ["items","recipes","loot","services","campUpgrades","craftProperties","solutions","rewards"]) {
     const rows = arr(next,table);
     e[tables[table][1].split(".")[1]] = normalizeProgressionRows(next,table,rows,report);
