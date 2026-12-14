@@ -4177,6 +4177,30 @@ button[aria-busy="true"]::after { content: " …"; margin-inline-start: .2rem; }
   .kit-stay .kit-card-content .kit-iconbox { width: 23px; height: 23px; }
   .kit-stay .kit-card-content h3 { font-size: 16px; }
 }
+
+/* Campaign layout, shared by players and the GM's hero preview. */
+.layout-groups { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:12px; align-items:start }
+.layout-editor label { display:flex; align-items:center; gap:9px; min-height:38px; margin:0; cursor:pointer; color:var(--kit-text) }
+.layout-editor input[type=checkbox] { width:19px; height:19px; margin:0; accent-color:#d6aa61 }
+.layout-children { margin-left:9px; padding-left:19px; border-left:1px solid var(--atlas-bronze); font-size:.94em }
+.layout-children label { color:#bdbbaa }
+.layout-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(120px,170px) 44px 44px; align-items:center; gap:6px; border-bottom:1px solid var(--kit-line); padding:7px 0 }
+.layout-row :is(select,button) { min-width:0; min-height:44px }
+.layout-editor .actions { margin-top:16px }
+.player-home-grid,.player-home-pair { display:grid; gap:16px; grid-template-columns:minmax(0,1fr) }
+.player-home-pair:has(> :nth-child(2)) { grid-template-columns:repeat(2,minmax(0,1fr)) }
+.player-home-grid .kit-hero-actions:first-child { position:static; justify-self:end }
+.player-home-grid .kit-welcome { min-height:280px }
+.player-home-grid .kit-home-metrics { grid-template-columns:repeat(auto-fit,minmax(min(100%,136px),1fr)) }
+.player-home-grid [data-home] { min-width:0; overflow-wrap:anywhere }
+.atlas-kit [data-panel][hidden],.layout-children[hidden],.trade-production[hidden] { display:none!important }
+.kit-staylayout:not(:has(.stay-journal)),.company-summary:has(> [hidden]) { grid-template-columns:minmax(0,1fr) }
+@media(max-width:760px) {
+  .player-home-pair:has(> :nth-child(2)) { grid-template-columns:minmax(0,1fr) }
+  .layout-row { grid-template-columns:minmax(0,1fr) 44px 44px }
+  .layout-row label { grid-column:1/-1 }
+}
+.hero-form details[hidden] { display:none!important }
 </style></head><body class="locked"><section id="gate" class="card" aria-live="polite"></section>
 <header class="header"><div id="kitTop" hidden></div><div class="sigil" aria-hidden="true">✥</div><div class="brand"><div class="eyebrow">Хроники расколотого мира</div><h1>Warcraft: Век Авантюристов</h1></div><div id="uxTools" class="ux-tools"></div><div class="head-actions"><button id="modeBtn" onclick="toggleMode()">Профиль</button><details class="visual-menu" id="atlasOperations" data-context-menu><summary aria-label="Настройки Атласа" title="Настройки Атласа">⋯</summary><div class="visual-menu-panel"><button id="navIconBtn" onclick="editNavIcons()">Иконки меню</button><button id="exportBtn" onclick="exportData()">Экспорт JSON</button><button id="importBtn" onclick="document.getElementById('importFile').click()">Импорт</button></div></details><input id="importFile" type="file" accept=".json,application/json" hidden></div></header><div id="uxAchievementPopup" class="ux-ach-popup" hidden role="status"></div>
 <nav class="nav" id="nav"></nav><div class="status" id="status"></div><main id="main"></main><footer class="footer">Warcraft: Век Авантюристов · D&D 2024 / домашние правила Вольной компании</footer>
@@ -4228,7 +4252,7 @@ function exportData(){if(player)return;const blob=new Blob([JSON.stringify(S,nul
 $('importFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||player)return;if(sharedGame)return sharedGame.settings('data');try{const raw=normalize(JSON.parse(await f.text()));if(!confirm('Заменить текущую кампанию данными из файла? Сначала экспортируйте текущую кампанию, если нужно.'))return;S=raw;selected=null;view=null;routeStart=null;tool='select';tab='home';adventure(S);commit();toast('Кампания загружена')}catch(err){alert('Не удалось импортировать: '+err.message)}};
 function toggleMode(){if(!player){uxPopupQueue=[];clearTimeout(uxPopupTimer);uxPopupTimer=null;$('uxAchievementPopup').hidden=true}player=!player;tool='select';routeStart=null;selected=null;closeModal();render()}
 function switchTab(t){if(t!=='craft')craftCompanionContext=null;if(t==='bank'&&player)bankOwner='';if(tab!==t)window.scrollTo(0,0);if(t==='rumors'){t='news';newsFilter='rumors'}else if(t==='news')newsFilter='all';tab=t;searchText='';tool='select';routeStart=null;render()}
-function render(){const menu=$('atlasOperations').querySelector('.visual-menu-panel');for(const id of ['exportBtn','importBtn'])menu.append($(id));portalData();$('nav').innerHTML=renderNavigation();$('nav').hidden=tab==='home'&&!getHomePrefs().nav;restoreNavScroll();$('modeBtn').textContent=player?'Режим мастера':'Режим игроков';$('navIconBtn').hidden=player;$('exportBtn').hidden=player;$('importBtn').hidden=player;$('status').innerHTML=`<span>${esc(dayLabel())}</span><span>Компания: <strong>${esc(S.company.name)}</strong></span><span>Казна: <strong>${esc(S.company.gold)} зм</strong></span><span>Стоянка: <strong>${esc(S.company.location&&(!player||node(S.company.location)?.visibility!=='hidden')?nameOf(S.company.location):'Не установлена')}</strong></span>${S.journey?'<span class="tag med">Путешествие в процессе</span>':''}<span class="save" id="saveState">${player?'Просмотр игроками':db?'Локальная кампания':'Локальное хранилище'}</span>`;if(PORTAL[tab])renderPortal(tab);else ({home:renderHome,worldbook:renderWorldBook,map:renderMap,factions:renderFactions,diplomacy:renderDiplomacy,company:renderCompany,hero:renderHero,bags:renderBags,personalAchievements:renderHeroAchievements,camp:renderCampV2,stay:renderStay,craft:renderCraft,workshop:renderWorkshop,bank:renderBank,contracts:renderContracts,journal:renderJournal,help:renderHelp})[tab]();}
+function render(){const menu=$('atlasOperations').querySelector('.visual-menu-panel');for(const id of ['exportBtn','importBtn'])menu.append($(id));portalData();$('nav').innerHTML=renderNavigation();$('nav').hidden=!$('nav').childElementCount||tab==='home'&&!getHomePrefs().nav;restoreNavScroll();$('modeBtn').textContent=player?'Режим мастера':'Режим игроков';$('navIconBtn').hidden=player;$('exportBtn').hidden=player;$('importBtn').hidden=player;$('status').innerHTML=`<span>${esc(dayLabel())}</span><span>Компания: <strong>${esc(S.company.name)}</strong></span><span>Казна: <strong>${esc(S.company.gold)} зм</strong></span><span>Стоянка: <strong>${esc(S.company.location&&(!player||node(S.company.location)?.visibility!=='hidden')?nameOf(S.company.location):'Не установлена')}</strong></span>${S.journey?'<span class="tag med">Путешествие в процессе</span>':''}<span class="save" id="saveState">${player?'Просмотр игроками':db?'Локальная кампания':'Локальное хранилище'}</span>`;if(PORTAL[tab])renderPortal(tab);else ({home:renderHome,worldbook:renderWorldBook,map:renderMap,factions:renderFactions,diplomacy:renderDiplomacy,company:renderCompany,hero:renderHero,bags:renderBags,personalAchievements:renderHeroAchievements,camp:renderCampV2,stay:renderStay,craft:renderCraft,workshop:renderWorkshop,bank:renderBank,contracts:renderContracts,journal:renderJournal,help:renderHelp})[tab]();}
 let modalReturnFocus = null;
 function openModal(title,body) {
   const wrapper = $("modalwrap");
@@ -4534,7 +4558,7 @@ const UX_LABEL={node:'Место',route:'Маршрут',faction:'Фракция
 let uxLast=null,uxUndo=[],uxRedo=[],uxRead={},uxPopupQueue=[],uxPopupTimer=null;
 const uxClone=x=>typeof structuredClone==='function'?structuredClone(x):JSON.parse(JSON.stringify(x));
 function uxPrepare(){S.settings??={};S.settings.ux??={};const u=S.settings.ux;u.id??=uid();u.favorites=Array.isArray(u.favorites)?u.favorites:[];u.audit=Array.isArray(u.audit)?u.audit.slice(0,100):[];u.cover= storedImage(u.cover)||'';for(const c of S.worldBook.chapters)c.uxid??=uid();return u}
-function uxRecords(includeArchived=false){const rows=[];const add=(k,x,name,desc='',allowed=true,id=x.id)=>{if(!allowed||(!includeArchived&&x.archived)||player&&x.archived||typeof id!=='string')return;rows.push({k,id,x,name:String(name||'Без названия'),desc:String(desc||''),key:k+':'+id})};
+function uxRecords(includeArchived=false){const rows=[];const add=(k,x,name,desc='',allowed=true,id=x.id)=>{if(!allowed||!recordVisible(k,x)||(!includeArchived&&x.archived)||player&&x.archived||typeof id!=='string')return;rows.push({k,id,x,name:String(name||'Без названия'),desc:String(desc||''),key:k+':'+id})};
  S.nodes.forEach(x=>add('node',x,x.name,x.desc,visibleNode(x)));S.routes.forEach(x=>add('route',x,routeLabel(x),x.desc,visibleRoute(x)));S.factions.forEach(x=>add('faction',x,x.name,x.desc,visibleFaction(x)));S.company.members.forEach(x=>add('hero',x,memberName(x),x.bio,!player||!x.hidden));allCharacters().filter(x=>x.kind==='staff').forEach(({record:x})=>add('staff',x,x.name,x.desc,!player||!x.hidden));for(const [k,list] of Object.entries(portalData()))if(Array.isArray(list))list.forEach(x=>add(k,x,x.title,k==='achievements'&&achievementTitleOnly(x)?'':[x.body,x.source,x.category].filter(Boolean).join(' · '),!player||published(k,x)));S.contracts.forEach(x=>add('contract',x,x.title,[x.desc,questGiver(x)].join(' · '),!player||!x.hidden));S.company.inventory.forEach(x=>add('item',x,x.name,x.desc,canSeeStack(x)));S.worldBook.chapters.forEach(x=>add('chapter',x,x.title,x.text,true,x.uxid));S.journal.forEach(x=>add('journal',x,x.title,achievementJournalText(x),!player||!x.hidden));S.diplomacy.forEach(x=>add('diplomacy',x,(faction(x.a)?.name||'')+' ↔ '+(faction(x.b)?.name||''),x.desc,visibleDiplomacy(x)));return rows}
 function uxFind(k,id,arch=false){return uxRecords(arch).find(r=>r.k===k&&r.id===id)}
 function uxOpen(k,id){const r=uxFind(k,id);if(!r)return;closeModal();switch(k){case'node':focusMapPlace(id);break;case'route':selected={type:'route',id};switchTab('map');break;case'faction':focusFaction(id);break;case'hero':case'staff':openAffPerson(k,id);uxDetailExtras(k,id);break;case'contract':openMapQuest(id);break;case'item':openItem(id);uxDetailExtras(k,id);break;case'chapter':bookPage=S.worldBook.chapters.findIndex(x=>x.uxid===id);switchTab('worldbook');break;case'journal':openModal(r.name,`<p class="muted">${esc(portalDate(r.x))}</p><p class="record-body">${esc(r.desc)}</p>`);break;case'diplomacy':openDiplomacy(id);break;default:openPortalRecord(k,id)}}
@@ -5328,6 +5352,50 @@ function applyAtlasViewDelta(current, response) {
   return {...current,revision,document};
 }
 
+// Only these presentation keys may cross the player projection boundary.
+const playerPanels = {
+  hero: {stats:"Характеристики", bio:"Биография", professions:"Профессии", wallet:"Кошелёк"},
+  craft: {professions:"Профессии", recipes:"Книга рецептов", projects:"Проекты", trade:"Торговля"},
+  stay: {common:"Общие занятия", gathering:"Профессиональные занятия", services:"Торговля и инфраструктура",
+    history:"История и расписание", active:"Задания и проекты", local:"События и поручения"},
+  company: {charter:"Хартия", treasury:"Казна", heroes:"Герои", companions:"Спутники", staff:"Специалисты",
+    letters:"Верительные грамоты", awards:"Коллективные достижения"},
+  camp: {construction:"Строительство", tree:"Дерево улучшений", acquired:"Полученные улучшения", cargo:"Обоз и трофеи", staff:"Специалисты и настройки"},
+  news: {news:"Новости", rumors:"Слухи"},
+  factions: {people:"Представители", places:"Территории", diplomacy:"Дипломатия", quests:"Задания", reputation:"Репутация и привилегии"},
+};
+const homePanels = {
+  welcome:"Обложка и приветствие", phase:"Сейчас в кампании", metrics:"Показатели компании",
+  brief:"Состав и текущие дела", news:"Вести из Азерота", inbox:"Письма и достижения",
+  shortcuts:"Быстрые ссылки", footer:"Ссылки на мир и журнал",
+};
+const layoutKeys = new Set([
+  ..."hero bags craft personalAchievements stay company contracts camp bank chronicle map news factions people codex worldbook diplomacy mail achievements journal help".split(" "),
+  ...Object.entries(playerPanels).flatMap(([page,parts]) => Object.keys(parts).map(id => page+"."+id)),
+  ...Object.keys(homePanels).map(id => "home."+id),
+]);
+function playerLayout(value) {
+  const keys = Object.keys(homePanels);
+  const known = (list,allowed) => Array.isArray(list) ? [...new Set(list.filter(id => allowed.has(id)))] : [];
+  const order = known(value?.order,new Set(keys));
+  return {
+    hidden:known(value?.hidden,layoutKeys),
+    order:order.concat(keys.filter(id => !order.includes(id))),
+    half:known(value?.half ?? ["welcome","phase","news","inbox"],new Set(keys)),
+  };
+}
+register("playerLayout","master",(s,p) => {
+  s.settings ??= {};
+  if (p.reset === true) delete s.settings.playerLayout;
+  else {
+    const layout = playerLayout(p);
+    for (const key of ["hidden","order","half"])
+      requireThat(JSON.stringify(layout[key]) === JSON.stringify(p[key]),"Проверьте список блоков");
+    requireThat(layout.order.some(id => !layout.hidden.includes("home."+id)),"Оставьте хотя бы один блок главной страницы");
+    s.settings.playerLayout = layout;
+  }
+});
+
 const stats = {
   str: "Сила",
   dex: "Ловкость",
@@ -5968,7 +6036,7 @@ function editMember(id, focusSection) {
               Object.keys(skills).map((k, i) => [k, num("sk" + i)]),
             ),
             tools: checklist("heroTool"),
-            professions: checklist("heroProfession"),
+            professions: panelVisible("hero.professions") ? checklist("heroProfession") : p.professions,
             ...(master ? { recipes:p.recipes } : {}),
             bonus: master ? num("bonus") : p.bonus,
             proficiency: master
@@ -5986,6 +6054,11 @@ function editMember(id, focusSection) {
     id ? "Сохранить героя" : "Создать героя",
   );
   if (master) bindAffiliation("maff", "mrank");
+  // Keep the existing fields mounted so a hidden section retains its values on submit.
+  for (const [section,part] of Object.entries({heroProfessions:"professions",heroStatsSection:"stats",
+    heroSkills:"stats",heroPortrait:"bio"})) {
+    if (!panelVisible("hero."+part)) $(section).hidden = true;
+  }
   const checks = [
     ...$("heroProfessions").querySelectorAll('input[type="checkbox"]'),
   ];
@@ -6005,7 +6078,7 @@ function editMember(id, focusSection) {
   };
   for (const el of checks) el.onchange = sync;
   sync();
-  if (focusSection && $(focusSection)) {
+  if (focusSection && $(focusSection) && !$(focusSection).hidden) {
     $(focusSection).open = true;
     $(focusSection).scrollIntoView({ block: "nearest" });
   }
@@ -12786,7 +12859,8 @@ openAffPerson = function (kind, id) {
     activeHero = id;
     const links = document.createElement("div");
     links.className = "hero-shortcuts";
-    links.append(
+    const keys = ["hero.stats","bags","craft.professions","craft.recipes","stay","personalAchievements"];
+    links.append(...[
       button("Характеристики", heroStats),
       button("Сумки", bagPage),
       button("Профессии", () => openCraftTab("professions")),
@@ -12796,7 +12870,7 @@ openAffPerson = function (kind, id) {
         switchTab("stay");
       }),
       button("Достижения", () => openPersonalAchievements("hero:" + id)),
-    );
+    ].filter((_,i) => panelVisible(keys[i])));
     $("modalBody").append(links);
   }
 };
@@ -12804,6 +12878,7 @@ const legacyRecords = uxRecords;
 uxRecords = function (arch) {
   const rows = legacyRecords(arch);
   for (const k of ["recipes", "regions", "professions"]) {
+    if (!panelVisible(k === "regions" ? "map" : "craft."+k)) continue;
     for (const x of S.engine?.[k] || []) {
       if (player && x.hidden) continue;
       rows.push({
@@ -12910,7 +12985,7 @@ const baseAccountMenu = accountMenu;
 accountMenu = function () {
   baseAccountMenu();
   if (previewReadOnly) return;
-  if (heroRows().length || actor.role === "master")
+  if (heroRows().length && panelVisible("hero") || actor.role === "master")
     $("accountActions").append(
       button(actor.role === "master" ? "Герои компании" : "Мои герои", () => {
         closeModal();
@@ -13106,6 +13181,7 @@ function journalPanel() {
     facilityRental: "Арендована мастерская",
     deliverGoods: "Выполнена поставка",
     deliveryContract: "Настроена поставка",
+    playerLayout: "Настроен интерфейс игроков",
     craftTempo: "Изменён темп ремесла",
     contentImport: "Импорт пакета контента",
     catalogRemove: "Удаление записей каталога",
@@ -13738,7 +13814,7 @@ function renderStay() {
       "</div>" +
       "<h2>Стоянка</h2><p>Добыча, отдых и местные поручения станут доступны, когда компания разобьёт стоянку.</p></div>" +
       '<div class="kit-hero-actions" id="stayActions"></div></section></div>';
-    $("stayActions").append(button("Открыть карту", () => switchTab("map")));
+    if (panelVisible("map")) $("stayActions").append(button("Открыть карту", () => switchTab("map")));
     if (master && !S.journey)
       $("stayActions").append(
         button(
@@ -13791,15 +13867,15 @@ function renderStay() {
     "</section>" +
     '<div class="stay-hero-bar">' + kitStayHero(hero, stay) + '</div><div class="kit-staylayout"><section>' +
     (stay.limits ? '<p class="kit-notice">' + esc(stay.limits) + "</p>" : "") +
-    kitSubhead("Общедоступные занятия") + '<div class="kit-activitygrid" id="stayCommonActivities"></div><div class="actions" id="stayDailyActions"></div>'+
-    kitSubhead("Профессиональные занятия") + '<div class="kit-activitygrid" id="activitiesGrid"></div>' +
-    '<details id="stayUnavailable" hidden><summary>Недоступные занятия</summary><ul></ul></details>' +
-    kitSubhead("Торговля и инфраструктура") + '<div class="kit-panel kit-task-panel" id="stayServices"></div>' +
-    '<details class="kit-panel"><summary>История и дополнительные действия</summary>' +
+    '<div data-panel="stay.common">'+kitSubhead("Общедоступные занятия") + '<div class="kit-activitygrid" id="stayCommonActivities"></div><div class="actions" id="stayDailyActions"></div>'+
+    '</div><div data-panel="stay.gathering">'+kitSubhead("Профессиональные занятия") + '<div class="kit-activitygrid" id="activitiesGrid"></div>' +
+    '</div><details id="stayUnavailable" hidden><summary>Недоступные занятия</summary><ul></ul></details>' +
+    '<div data-panel="stay.services">'+kitSubhead("Торговля и инфраструктура") + '<div class="kit-panel kit-task-panel" id="stayServices"></div>' +
+    '</div><details data-panel="stay.history" class="kit-panel"><summary>История и дополнительные действия</summary>' +
     '<div class="kit-task-panel" id="stayMore"></div>' + kitStayHistory(hero, stay, place) + "</details></section>" +
-    '<aside class="stay-journal">' + kitSubhead("Текущие задания и проекты") +
-    '<div class="kit-panel stack" id="stayActive"></div>' + kitSubhead("Местные события и поручения") +
-    stayLocalNews(stay) + '<div class="kit-panel kit-task-panel" id="stayTasks"></div></aside></div></div>';
+    '<aside class="stay-journal"><div data-panel="stay.active">' + kitSubhead("Текущие задания и проекты") +
+    '<div class="kit-panel stack" id="stayActive"></div></div><div data-panel="stay.local">' + kitSubhead("Местные события и поручения") +
+    stayLocalNews(stay) + '<div class="kit-panel kit-task-panel" id="stayTasks"></div></div></aside></div></div>';
   bindKitHero();
   const list = $("activitiesGrid");
   const common = $("stayCommonActivities");
@@ -13833,6 +13909,7 @@ function renderStay() {
     const activities = professions.map((profession) => [profession,activityState(hero,profession,stay)]);
     activities.sort(([a,sa],[b,sb]) => Number(!!sa.reason)-Number(!!sb.reason) || rank(a.id)-rank(b.id));
     for (const [profession,state] of activities) {
+      if (!panelVisible(profession.id === "forage" ? "stay.common" : "stay.gathering")) continue;
       if (state.reason) {
         foldActivity(profession.name,state.reason,activityBudgetText(state.details,stay),() => activityDialog(hero,profession,stay));
         continue;
@@ -13852,7 +13929,7 @@ function renderStay() {
         }),
       );
     }
-    list.append(
+    if (panelVisible("craft.recipes")) list.append(
       kitActivityCard({
         name: "Ремесло",
         picture: kitArtUrl("forge"),
@@ -13867,16 +13944,16 @@ function renderStay() {
   if (!list.children.length)
     list.innerHTML = emptyScene("Выберите героя, чтобы увидеть занятия.");
   if (progressionEnabled(S)) {
-    if (hero && owned(actor,hero)) {
+    if (panelVisible("stay.common") && hero && owned(actor,hero)) {
       if (remaining(S,hero) > 0) common.append(kitActivityCard({name:"Отдых",picture:kitArtUrl("camp"),icon:uiIcon("rest"),
         description:"Проведите время у костра.",status:"Отдохнуть",
         action:() => commandForm("Отдохнуть",input("Часы","progressionRest","number",1),"rest",
           () => ({hero,hours:num("progressionRest")}))}));
       else foldActivity("Отдых","Время исчерпано");
-      if (remaining(S,hero) > 0 && companyProjects(S).some((row) => row.status === "active" && row.left > 0 && !row.hidden))
+      if (panelVisible("camp.construction") && remaining(S,hero) > 0 && companyProjects(S).some((row) => row.status === "active" && row.left > 0 && !row.hidden))
         common.append(kitActivityCard({name:"Обустройство лагеря",picture:kitArtUrl("city"),icon:uiIcon("camp"),
           description:"Вложите часы героя в общий проект.",status:"Помочь",action:() => companyWorkDialog(hero)}));
-      else foldActivity("Обустройство лагеря","Нужны активный проект и свободное время");
+      else if (panelVisible("camp.construction")) foldActivity("Обустройство лагеря","Нужны активный проект и свободное время");
     }
     $("stayServices").parentElement.insertAdjacentHTML("beforeend",companyEffectPanel());
   }
@@ -13884,9 +13961,10 @@ function renderStay() {
   if (!common.children.length && !$("stayDailyActions").children.length)
     common.innerHTML = emptyScene("Сейчас общедоступных занятий нет.");
   drawStayActive(hero,stay);
+  filterPlayerPanels(root);
 }
 function stayLocalNews(stay) {
-  return ["news","rumors"].flatMap((kind) => publicItems(kind).filter((row) => !row.archived &&
+  return ["news","rumors"].filter(kind => panelVisible("news."+kind)).flatMap((kind) => publicItems(kind).filter((row) => !row.archived &&
     (row.location === stay.location || stay.region && row.region_id === stay.region)).map((row) => ({kind,row}))).slice(0,4)
     .map(({kind,row}) => kitHomeRow(row.title,portalMeta(row),"news","openPortalRecord("+jsid(kind)+","+jsid(row.id)+")")).join("");
 }
@@ -13946,6 +14024,7 @@ function kitStayHistory(hero, stay, place) {
 function drawKitStayTasks(hero, stay, master) {
   const box = $("stayTasks");
   function task(name, detail, icon, action, destination = box) {
+    if (["camp","contracts"].includes(icon) && !panelVisible(icon)) return;
     const control = button(name, action);
     control.className = "kit-listrow";
     control.setAttribute("aria-label", name);
@@ -13978,7 +14057,7 @@ function drawKitStayTasks(hero, stay, master) {
       "contracts",
       () => localBoard(),
     );
-    if (localMarket(S, actor).length)
+    if (panelVisible("stay.services") && panelVisible("craft.trade") && localMarket(S, actor).length)
       task("Торговля", "Местный рынок", "bank", () => openCraftTab("trade"), $("stayServices"));
     if (!progressionEnabled(S)) task("Отдохнуть", "Провести время у костра", "rest", () =>
       commandForm(
@@ -14065,6 +14144,7 @@ const professionRanks = [
   "Мастер",
 ];
 function openCraftTab(section, profession = "", companion = null) {
+  if (!panelVisible("craft."+section)) return;
   loadCraftPreferences();
   craftCompanionContext = companion;
   craftTab = section;
@@ -14187,24 +14267,21 @@ function renderCraft() {
     '<section id="craftBody"></section></div>';
   bindKitHero();
   const tabs = $("craftTabs");
-  for (const [id, label] of [
-    ["professions", "Профессии"],
-    ["recipes", "Книга рецептов"],
-    ["projects", "Проекты"],
-    ["trade", "Торговля"],
-  ])
+  const choices = Object.entries(playerPanels.craft).filter(([id]) => panelVisible("craft."+id));
+  if (!choices.some(([id]) => id === craftTab)) craftTab = choices[0]?.[0];
+  for (const [id, label] of choices)
     craftTabButton(label, id, tabs);
   const root = $("craftBody");
   if (craftTab === "professions") renderProfessionCards(root, hero);
   if (craftTab === "recipes") {
     renderRecipeList(root, hero);
-    $("craftBody").insertAdjacentHTML(
+    if (panelVisible("craft.projects")) $("craftBody").insertAdjacentHTML(
       "afterend",
       '<section id="craftProjectsPreview">' +
         kitSubhead("Производственные проекты") +
         '<div id="craftProjectRows" class="kit-panel"></div></section>',
     );
-    renderProjects($("craftProjectRows"), hero);
+    if ($("craftProjectRows")) renderProjects($("craftProjectRows"), hero);
   }
   if (craftTab === "projects") renderProjects(root, hero);
   if (craftTab === "trade") tradeView(root, hero);
@@ -14288,9 +14365,9 @@ function renderProfessionCards(root, hero) {
       controls.append(
         button("Иконка профессии", () => pickProfessionIcon(profession.id)),
       );
-    if (profession.kind === "gathering")
-      controls.append(button("К занятиям", () => switchTab("stay")));
-    else
+    if (profession.kind === "gathering") {
+      if (panelVisible("stay.gathering")) controls.append(button("К занятиям", () => switchTab("stay")));
+    } else if (panelVisible("craft.recipes"))
       controls.append(
         button("Рецепты", () => openCraftTab("recipes", profession.id)),
       );
@@ -14539,7 +14616,7 @@ function renderRecipeList(root, hero) {
     patchAtlasRows(rail,[...buttons.content.children]);
     refreshAtlasText($("craftAvailableTime"),timeLabel(hero ? remaining(S,hero) : 0)+" доступно");
     refresh(true);
-    renderProjects($("craftProjectRows"),hero);
+    if ($("craftProjectRows")) renderProjects($("craftProjectRows"),hero);
   });
 }
 function renderRecipeDetail(root, hero, r, item) {
@@ -14910,7 +14987,7 @@ function renderProjects(root, hero) {
     root.append(section);
   }
   if (root.id === "craftProjectRows") root.parentElement.hidden = !root.children.length;
-  if (!S.engine.projects.length && root.id !== "craftProjectRows")
+  if (panelVisible("craft.recipes") && !S.engine.projects.length && root.id !== "craftProjectRows")
     root.append(
       button("Открыть книгу рецептов", () => openCraftTab("recipes")),
     );
@@ -15846,7 +15923,7 @@ function tradeView(root, hero) {
         <p class="muted">Казна компании · ${esc(goldText(S.company.gold))}</p>
         ${!player && stay && node(stay.location)?.type === "city" ? visualAction("Арендовать мастерскую", "rentalForm()") : ""}
       </section>
-      <section class="trade-production">${kitSubhead("Торговое производство")}
+      <section class="trade-production" ${panelVisible("craft.recipes") ? "" : "hidden"}>${kitSubhead("Торговое производство")}
       <div class="kit-panel kit-feed">${recipes.map((r) => kitHomeRow(r.name,
         timeLabel(r.hours) + (r.service ? " · " + r.service + ", ступень " + r.facility_rank : ""),
         "craft", "openTradeRecipe(" + jsid(r.id) + ")")).join("") ||
@@ -16771,6 +16848,7 @@ function visualMenu(label, controls) {
   );
 }
 function visualAction(label, action, style = "") {
+  if (!playerLinkVisible(action)) return "";
   return (
     '<button type="button" class="' +
     esc(style) +
@@ -17435,7 +17513,8 @@ function renderGazette() {
           place.name
       : "";
   };
-  const all = ["news", "rumors"].flatMap((k) =>
+  if (newsFilter !== "all" && !panelVisible("news."+newsFilter)) newsFilter = "all";
+  const all = ["news", "rumors"].filter(k => panelVisible("news."+k)).flatMap((k) =>
     visiblePortalRows(k).map((x) => ({ k, x, region: issueRegion(x) })),
   );
   const regions = [
@@ -17467,7 +17546,7 @@ function renderGazette() {
       ["all", "Всё"],
       ["news", "Новости"],
       ["rumors", "Слухи"],
-    ]
+    ].filter(([k]) => panelVisible("news."+k))
       .map(
         ([k, l]) =>
           '<button aria-pressed="' +
@@ -17718,7 +17797,6 @@ focusFaction = function (id) {
 function openFactionPanel(id, selected = factionPanel) {
   const f = faction(id);
   if (!f || !visibleFaction(f)) return;
-  factionPanel = selected;
   const panels = [
     ["overview", "Обзор"],
     ["people", "Представители"],
@@ -17726,7 +17804,9 @@ function openFactionPanel(id, selected = factionPanel) {
     ["diplomacy", "Дипломатия"],
     ["quests", "Задания"],
     ["reputation", "Репутация и привилегии"],
-  ];
+  ].filter(([id]) => panelVisible("factions."+id) && panelVisible(({people:"people",places:"map",quests:"contracts",diplomacy:"diplomacy"})[id] || "home"));
+  if (!panels.some(([id]) => id === selected)) selected = "overview";
+  factionPanel = selected;
   const region = REGIONS.find(([key]) => key === f.region)?.[1];
   openModal(
     f.name,
@@ -18499,6 +18579,7 @@ switchTab = function (section) {
   document.querySelectorAll("[data-context-menu][open]").forEach((menu) => {
     menu.open = false;
   });
+  if (!panelVisible(section === "rumors" ? "news.rumors" : section)) section = "home";
   rememberNavPage(section);
   return existingSwitchTab(section);
 };
@@ -19198,8 +19279,8 @@ function uiScaleDialog() {
   });
 }
 function chooseNavBand(index) {
-  const items = NAV_BANDS[index]?.[1];
-  if (!items) return;
+  const items = visibleBand(index);
+  if (!items.length) return;
   const last = uiPreferences().pages?.[index];
   switchTab(items.some(([id]) => id === last) ? last : items[0][0]);
 }
@@ -19207,15 +19288,17 @@ function renderNavigation() {
   const group = navGroup(tab);
   const preferences = uiPreferences();
   activeNavBand = group >= 0 ? group : NAV_BANDS[preferences.group] ? preferences.group : 0;
+  if (!visibleBand(activeNavBand).length) activeNavBand = NAV_BANDS.findIndex((_,i) => visibleBand(i).length);
+  if (activeNavBand < 0) return "";
   $("nav").dataset.band = activeNavBand;
   return '<div class="kit-nav-switch" aria-label="Группы разделов">' +
-    NAV_BANDS.map(([label], index) =>
+    NAV_BANDS.map(([label], index) => !visibleBand(index).length ? "" :
       '<button data-group="' + index + '" aria-pressed="' + (activeNavBand === index) +
       '" onclick="chooseNavBand(' + index + ')">' + navSymbol(navBandIcons[index]) + esc(label) + '</button>').join("") + '</div>' +
-    NAV_BANDS.map(([label, items], index) =>
+    NAV_BANDS.map(([label], index) => !visibleBand(index).length ? "" :
       '<div class="nav-band" data-group="' + index + '"><div class="nav-band-label">' + esc(label) +
       '</div><div class="nav-scroll" data-band="' + index + '" onscroll="navOffsets[' + index + ']=this.scrollLeft">' +
-      items.map(([id, name, fallback]) =>
+      visibleBand(index).map(([id, name, fallback]) =>
         '<button class="nav-tab ' + (tab === id ? "active" : "") + '" aria-label="' + esc(name) +
         '"' + (tab === id ? ' aria-current="page"' : '') + ' onclick="switchTab(' + jsid(id) +
         ')"><span class="menu-icon">' + navIcon(id, fallback) + '</span><span>' + esc(name) +
@@ -19272,6 +19355,7 @@ function bindKitHero() {
     };
 }
 function kitLink(label, action, icon, className = "") {
+  if (!playerLinkVisible(action)) return "";
   return (
     '<button type="button" class="' +
     className +
@@ -19322,9 +19406,9 @@ function updateKitOperationMenu(operations) {
     '<div class="kit-operations-extra">' +
       visualAction("Избранное", "uxFavorites()") +
       visualAction("Масштаб интерфейса", "uiScaleDialog()") +
-      visualAction("Дипломатия", "switchTab('diplomacy')") +
-      visualAction("Правила", "switchTab('help')") +
-      visualAction("Журнал", "switchTab('journal')") +
+      (panelVisible("diplomacy") ? visualAction("Дипломатия", "switchTab('diplomacy')") : "") +
+      (panelVisible("help") ? visualAction("Правила", "switchTab('help')") : "") +
+      (panelVisible("journal") ? visualAction("Журнал", "switchTab('journal')") : "") +
       (!player
         ? visualAction("Мастерская", "switchTab('workshop')") +
           visualAction("Архив", "uxArchiveView()") +
@@ -19363,7 +19447,7 @@ function kitUpdateNavigation() {
     esc(phase) +
     (here ? " · <b>" + esc(here) + "</b>" : "") +
     "</span>" +
-    '<button class="kit-topicon" onclick="switchTab(\'mail\')" aria-label="Почта">' + uiIcon("mail") + "</button>" +
+    (panelVisible("mail") ? '<button class="kit-topicon" onclick="switchTab(\'mail\')" aria-label="Почта">' + uiIcon("mail") + "</button>" : "") +
     '<button class="kit-topicon" onclick="uxSearch()" aria-label="Поиск">' +
     uiIcon("search") +
     "</button>" +
@@ -19393,6 +19477,7 @@ navIcon = function (key, fallback) {
 };
 
 function kitHomeRow(label, detail, icon, action, image = "") {
+  if (!playerLinkVisible(action)) return "";
   return (
     '<button class="kit-listrow" onclick="' + action + '">' +
     (image ? '<img class="kit-feed-thumb" src="' + esc(image) + '" alt="" loading="lazy">' : uiIcon(icon)) +
@@ -19415,10 +19500,11 @@ function renderHome() {
   const chronicle = publicItems("chronicle").filter((x) => !x.archived).sort(
     (a, b) => n(b.year) - n(a.year) || n(b.day) - n(a.day),
   );
-  const stories = ["news", "rumors"].flatMap((kind) =>
+  const stories = ["news", "rumors"].filter(k => panelVisible("news."+k)).flatMap((kind) =>
     publicItems(kind).filter((x) => !x.archived).map((x) => ({ kind, x })),
   ).sort((a, b) => n(b.x.year) - n(a.x.year) || n(b.x.day) - n(a.x.day));
   const settings = visualMenu("Главная страница",
+    (!player ? visualAction("Интерфейс игроков", "workshopSection='layout';switchTab('workshop')") : "") +
     visualAction("Настроить блоки", "openHomeAppearance()") +
     (!player ? visualAction("Изменить обложку", "uxCover()") : ""),
   );
@@ -19440,7 +19526,7 @@ function renderHome() {
   ];
   $("main").innerHTML = `<div class="atlas-kit kit-home">
     <div class="kit-home-masthead">
-    <section class="kit-wideart kit-welcome" aria-labelledby="campaign-home-title">
+    <section data-home="welcome" class="kit-wideart kit-welcome" aria-labelledby="campaign-home-title">
       <img class="kit-cover-image" src="${esc(uxPrepare().cover || safeImage(S.settings.visual?.covers?.company) || kitArtUrl("hero"))}" alt="">
       <div class="kit-herotext">
         <div class="eyebrow">${esc(dayLabel())}</div>
@@ -19455,42 +19541,45 @@ function renderHome() {
     </section>
     ${homePhasePanel(hero, stay, active, phase, chronicle)}
     </div>
-    ${p.stats ? '<div class="kit-home-metrics">' + data.map(([icon, value, label, target, action]) =>
+    ${p.stats ? '<div data-home="metrics" class="kit-home-metrics">' + data.filter(([,,,target]) => panelVisible(target)).map(([icon, value, label, target, action]) =>
       '<button onclick="' + (action || "switchTab(" + jsid(target) + ")") + '">' + uiIcon(icon) +
       '<span><strong>' + esc(value) + '</strong><small>' + esc(label) + '</small></span></button>',
     ).join("") + '</div>' : ""}
-    ${p.stats ? '<div class="home-company-brief"><div class="home-company-portraits">'+heroes.slice(0,5).map((member) =>
+    ${p.stats ? '<div data-home="brief" class="home-company-brief"><div class="home-company-portraits" data-panel="company.heroes">'+heroes.slice(0,5).map((member) =>
       '<span title="'+esc(memberName(member))+'">'+kitAvatar(member)+'</span>').join("")+'</div>'+
-      '<div>'+kitLink("Действующие задания · "+active.length,"switchTab(\'contracts\')","contracts","ghost")+'</div>'+
-      (progressionEnabled(S) ? '<div>'+kitLink("Строительство · "+building.length,"switchTab(\'camp\')","camp","ghost")+'</div>' : "")+'</div>' : ""}
+      '<div data-panel="contracts">'+kitLink("Действующие задания · "+active.length,"switchTab(\'contracts\')","contracts","ghost")+'</div>'+
+      (progressionEnabled(S) && panelVisible("camp.construction") ? '<div>'+kitLink("Строительство · "+building.length,"switchTab(\'camp\')","camp","ghost")+'</div>' : "")+'</div>' : ""}
     ${p.feed ? `<div class="kit-home-grid">
-      <section class="home-gazette">
+      <section class="home-gazette" data-home="news">
         <div class="kit-subhead"><h3>Вести из Азерота</h3>${visualAction("Весь вестник →", "switchTab('news')", "ghost")}</div>
         <div class="kit-panel kit-feed">${stories.slice(0, 3).map(({ kind, x }) =>
           kitHomeRow(x.title, portalMeta(x) || excerpt(x.body, 115), "news",
           "switchTab('news');openPortalRecord(" + jsid(kind) + "," + jsid(x.id) + ")",
           safeImage(x.image) || kitArtUrl(kind === "rumors" ? "market" : "news")),
         ).join("") || emptyScene("Вестник ждёт первых сообщений.")}</div>
-      </section><aside>
-        ${kitSubhead("Письма и достижения")}
+      </section><aside data-home="inbox">
+        ${kitSubhead(!panelVisible("mail") ? "Достижения" : panelVisible("achievements") || panelVisible("personalAchievements") ? "Письма и достижения" : "Письма")}
         <div class="kit-panel kit-feed">
           ${kitHomeRow(letters[0]?.title || "Почта", letters.length + " новых", "mail", "switchTab('mail')")}
           ${homeAchievements(hero)}
         </div>
       </aside>
     </div>` : ""}
-    ${p.shortcuts ? '<details><summary>Быстрые ссылки</summary><div class="kit-home-shortcuts">' + links.filter(([id]) => p.tiles[id] !== false)
+    ${p.shortcuts ? '<details data-home="shortcuts"><summary>Быстрые ссылки</summary><div class="kit-home-shortcuts">' + links.filter(([id]) => panelVisible(id) && p.tiles[id] !== false)
       .map(([id, label, detail, action]) => kitHomeRow(label, detail, id, action || "switchTab(" + jsid(id) + ")")).join("") + '</div></details>' : ""}
-    ${p.footer ? '<div class="actions kit-home-footer">' +
+    ${p.footer ? '<div data-home="footer" class="actions kit-home-footer">' +
       kitLink("Книга знакомств", "switchTab('people')", "people") +
       kitLink("Фракции", "switchTab('factions')", "factions") +
       kitLink("Кодекс", "switchTab('codex')", "codex") +
       kitLink("Журнал приключений", "switchTab('journal')", "journal") + '</div>' : ""}
   </div>`;
+  const root = $("main").firstElementChild;
+  filterPlayerPanels(root);
+  arrangePlayerHome(root);
 }
 
 function homeAchievements(hero) {
-  const personal = hero ? "hero:" + hero : "", grants = ["company", personal].filter(Boolean);
+  const personal = hero ? "hero:" + hero : "", grants = [panelVisible("achievements") && "company", panelVisible("personalAchievements") && personal].filter(Boolean);
   const recent = publicItems("achievements").filter((a) => !a.archived && grants.some((key) => hasGrant(a, key)))
     .sort((a, b) => (b.grants?.filter((g) => grants.includes(g.recipient)).at(-1)?.date || "")
       .localeCompare(a.grants?.filter((g) => grants.includes(g.recipient)).at(-1)?.date || "", "ru", { numeric: true }));
@@ -19506,21 +19595,21 @@ function homePhasePanel(hero, stay, active, phase, chronicle) {
   if (stayPhase) {
     title = locLabel(stay.location) || stay.name || "Стоянка";
     detail = hero ? timeLabel(remaining(S, hero)) + " доступно герою" : "Выберите героя";
-    const activities = hero && owned(actor, hero) ? S.engine.professions.filter((p) =>
+    const activities = panelVisible("stay.gathering") && hero && owned(actor, hero) ? S.engine.professions.filter((p) =>
       p.kind === "gathering" && !activityState(hero, p, stay).reason) : [];
     const errands = hero && owned(actor, hero) ? S.contracts.filter((q) => q.type === "local" && questAvailable(S, q, hero)) : [];
     const projects = S.engine.projects.filter((p) => p.status === "active" && p.hero === hero);
-    controls = kitLink("Открыть стоянку", "switchTab('stay')", "stay", "primary") +
+    controls = !panelVisible("stay") ? "" : kitLink("Открыть стоянку", "switchTab('stay')", "stay", "primary") +
 
       activities.slice(0, 3).map((p) => kitHomeRow(p.name, "Доступное занятие", "stay",
         "openHomeActivity(" + jsid(p.id) + ")")).join("") +
-      companionRows("stay").filter((entry) => !entry.reason).slice(0, 2).map(({npc, action}) =>
+      companionRows("stay").filter(() => panelVisible("stay.local")).filter((entry) => !entry.reason).slice(0, 2).map(({npc, action}) =>
         kitHomeRow(action.name, npc.title, actionIcons[action.kind], "openCompanionAction(" + jsid(npc.id) + "," + jsid(action.id) + ")")).join("") +
       errands.slice(0, 2).map((q) => kitHomeRow(q.title, "Местное поручение", "contracts",
         "localBoard(" + jsid(q.id) + ")")).join("") +
       projects.slice(0, 2).map((p) => kitHomeRow(p.name, timeLabel(p.left) + " осталось", "craft",
         "openCraftTab('projects')")).join("") +
-      (hero && stay.history.some((r) => r.hero === hero) ? '<div class="home-last-activity" id="homeActivity"></div>' : "");
+      (panelVisible("stay.history") && hero && stay.history.some((r) => r.hero === hero) ? '<div class="home-last-activity" id="homeActivity"></div>' : "");
   } else if (phase === "travel") {
     const journey = S.journey, routeRecord = journey && route(journey.routeId), allowed = routeRecord && visibleRoute(routeRecord);
     title = allowed ? routeLabel(routeRecord) : journey ? "Компания в пути" : "Подготовка к пути";
@@ -19534,7 +19623,7 @@ function homePhasePanel(hero, stay, active, phase, chronicle) {
       (!journey && canTravel() ? visualAction("Выбрать маршрут", "choosePartyRoute()") : "");
   } else {
     title = locLabel(S.company.location) || "Приключение";
-    detail = active.length ? "Действующих заданий · " + active.length : "Компания готовится к следующему делу.";
+    detail = panelVisible("contracts") && active.length ? "Действующих заданий · " + active.length : "Компания готовится к следующему делу.";
     const events = S.journal.filter((e) => !e.hidden && ["contract", "story", "session", "travel", "event"].includes(e.kind));
     controls = kitLink("Задания", "switchTab('contracts')", "contracts", "primary") +
       kitLink("Карта", "switchTab('map')", "map") + kitLink("Журнал", "switchTab('journal')", "journal") +
@@ -19543,10 +19632,10 @@ function homePhasePanel(hero, stay, active, phase, chronicle) {
         "openMapQuest(" + jsid(q.id) + ")")).join("") +
       chronicle.slice(0, 1).map((row) => kitHomeRow(row.title, "Летопись компании", "chronicle",
         "openPortalRecord('chronicle'," + jsid(row.id) + ")")).join("") +
-      events.slice(0, 2).map((row) => kitHomeRow(row.title, portalDate(row), "journal",
+      events.filter(() => panelVisible("journal")).slice(0, 2).map((row) => kitHomeRow(row.title, portalDate(row), "journal",
         "uxOpen('journal'," + jsid(row.id) + ")")).join("");
   }
-  return '<section class="kit-panel kit-today home-phase"><div class="eyebrow">Сейчас · ' +
+  return '<section data-home="phase" class="kit-panel kit-today home-phase"><div class="eyebrow">Сейчас · ' +
     esc(phases[phase] || "") + '</div><h3>' + esc(title) + '</h3><p class="muted">' + esc(detail) +
     '</p><div class="actions home-phase-actions">' +
     (!player && pendingErrands(S).length ? kitHomeRow("Рассмотреть поручения","На рассмотрении · "+pendingErrands(S).length,
@@ -19651,7 +19740,8 @@ function renderHero() {
     return;
   }
   const member = heroOf(S, hero), p = profile(S, hero), canAct = owned(actor, hero);
-  const profileTabs = [["stats","Характеристики"],["bio","Биография"],["professions","Профессии"]];
+  const profileTabs = Object.entries(playerPanels.hero).filter(([id]) => id !== "wallet" && panelVisible("hero."+id));
+  if (!profileTabs.some(([id]) => id === heroProfileTab)) heroProfileTab = profileTabs[0]?.[0];
   const options = (canAct ? visualAction("Редактировать профиль", "editMember(" + jsid(hero) + ")") : "") +
     (!player ? visualAction("Изученные рецепты", "recipeKnowledgeDialog(" + jsid(hero) + ")") +
       visualAction("Посмотреть от лица героя", "previewHero(" + jsid(hero) + ")") : "");
@@ -19664,23 +19754,24 @@ function renderHero() {
         ${sectionArt(member.image, "portrait", "", "", iconPath(iconDefaults.components.hero))}
         <div class="eyebrow">${esc(member.role || "Участник компании")}</div>
         ${affiliationBadge(member)}
-        <div class="hero-wallet"><div><small>Личный кошелёк</small><strong>${atlasMeter(hero,p.wallet,"gold")}</strong></div>${heroWalletActions(hero)}</div>
+        <div data-panel="hero.wallet" class="hero-wallet"><div><small>Личный кошелёк</small><strong>${atlasMeter(hero,p.wallet,"gold")}</strong></div>${heroWalletActions(hero)}</div>
         <div class="kit-quick">
           ${kitLink("Сумки", "switchTab('bags')", "bank")}
           ${kitLink("Рецепты", "openCraftTab('recipes')", "craft")}
           ${kitLink("Достижения", "switchTab('personalAchievements')", "achievements")}
         </div>
       </section>
-      <section class="kit-panel hero-details">
+      ${profileTabs.length ? `<section class="kit-panel hero-details">
         <div class="kit-tabs" id="heroProfileTabs" aria-label="Разделы профиля">${profileTabs.map(([id, label]) =>
           '<button class="kit-tab" aria-pressed="' + (id === heroProfileTab) + '" onclick="selectHeroProfileTab(' +
           jsid(id) + ')">' + label + '</button>').join("")}</div>
         ${heroProfileTab === "stats" ? renderHeroChecks(p, canAct) :
           heroProfileTab === "bio" ? '<h3>Биография</h3><p class="record-body">' + esc(member.bio || "Биография пока не записана.") + '</p>' :
           renderHeroProfessions(p)}
-      </section>
+      </section>` : ""}
     </div>
   </div>`;
+  filterPlayerPanels(root);
   bindKitHero();
 }
 function renderHeroChecks(p, canAct) {
@@ -19766,6 +19857,7 @@ function togglePersonalInventoryView() {
   $("personalInventoryView")?.focus({preventScroll:true});
 }
 function bagPage() {
+  if (!panelVisible("bags")) return;
   const hero = chosen();
   if (!hero) return;
   openModal("Сумки · " + memberName(heroOf(S, hero)), personalBagContent(hero) +
@@ -19839,6 +19931,8 @@ function openCompanyAchievements() {
   switchTab("achievements");
 }
 function companyRosterSection(title, cards, id = "", action = "") {
+  const part = {companyHeroes:"heroes",companyCompanions:"companions",companyStaff:"staff"}[id];
+  if (part && !panelVisible("company."+part)) return "";
   return '<section' + (id ? ' id="' + id + '"' : "") + '>' + '<div class="kit-subhead"><h3>' + esc(title) + '</h3>' + action + '</div>' +
     (cards.length ? '<div class="company-roster">' + cards.join("") + '</div>' :
       '<p class="company-roster-empty">В этой группе пока никого нет.</p>') + '</section>';
@@ -19857,7 +19951,7 @@ function renderCompany() {
       visualAction("Переименовать", "renameHero(" + id + ")") +
       visualAction("Удалить", "removeMember(" + id + ")", "danger")) : "";
     return companyCard(memberName(m), m.role || "Герой", m,
-      owned(actor, m.id) ? "openHeroProfile(" + id + ")" : "openAffPerson('hero'," + id + ")",
+      owned(actor, m.id) && panelVisible("hero") ? "openHeroProfile(" + id + ")" : "openAffPerson('hero'," + id + ")",
       details, 'data-hero="' + esc(m.id) + '"');
   });
   const allCompanions = visiblePortalRows("people").filter((npc) => npc.participation?.companion);
@@ -19885,25 +19979,26 @@ function renderCompany() {
       <p>${esc(locLabel(c.location))}</p></div><div class="kit-hero-actions">${admin}</div>
     </section>
     <div class="company-summary">
-      <section class="kit-panel"><h3>Хартия</h3><p class="record-body">${esc(c.notes || "Хартия пока не заполнена.")}</p></section>
-      <section class="kit-panel"><h3>Общая казна</h3><div class="hero-wallet"><strong>${atlasMeter("company",c.gold,"gold")}</strong>
+      <section data-panel="company.charter" class="kit-panel"><h3>Хартия</h3><p class="record-body">${esc(c.notes || "Хартия пока не заполнена.")}</p></section>
+      <section data-panel="company.treasury" class="kit-panel"><h3>Общая казна</h3><div class="hero-wallet"><strong>${atlasMeter("company",c.gold,"gold")}</strong>
         ${!player ? visualMenu("Управление казной", visualAction("Операция с казной", "treasury()") + visualAction("Установить остаток", "setGold()")) : ""}
       </div><div class="actions">${kitLink("Общий банк", "switchTab('bank')", "bank")}${kitLink("Лагерь", "switchTab('camp')", "camp")}</div></section>
     </div>
     ${companyRosterSection("Герои", roster, "companyHeroes")}
     ${companyRosterSection("Спутники", companions, "companyCompanions", !player ? kitLink("Пригласить спутника", "chooseCompanyNpc(true)", "people", "primary") : "")}
-    ${departed.length ? '<details class="kit-panel"><summary>Бывшие спутники</summary><div class="company-roster">' + departed.join("") + '</div></details>' : ""}
-    ${companyRosterSection("Специалисты", staff)}
+    ${panelVisible("company.companions") && departed.length ? '<details class="kit-panel"><summary>Бывшие спутники</summary><div class="company-roster">' + departed.join("") + '</div></details>' : ""}
+    ${companyRosterSection("Специалисты", staff, "companyStaff")}
     <div class="company-summary">
-      <section class="kit-panel"><div class="kit-subhead"><h3>Верительные грамоты</h3>
+      <section data-panel="company.letters" class="kit-panel"><div class="kit-subhead"><h3>Верительные грамоты</h3>
         ${!player ? kitLink("Выдать грамоту", "charterDialog()", "contracts", "primary") : ""}</div>
         ${charterCollection(charters)}</section>
-      <section class="kit-panel"><h3>Коллективные достижения</h3>${achievements.slice(0, 3).map((a) =>
+      <section data-panel="company.awards" class="kit-panel"><h3>Коллективные достижения</h3>${achievements.slice(0, 3).map((a) =>
         kitHomeRow(a.title, "", "achievements", "openPortalRecord('achievements'," + jsid(a.id) + ")")).join("")}
         ${visualAction("Все достижения компании", "openCompanyAchievements()")}
       </section>
     </div>
   </div>`;
+  filterPlayerPanels($("main"));
 }
 
 const companionSurfaces = {
@@ -19964,7 +20059,9 @@ function companionRows(surface, onlyNpc) {
   return visiblePortalRows("people").filter((npc) => !onlyNpc || npc.id === onlyNpc)
     .flatMap((npc) => {
       if (!npc.participation?.companion && !npc.participation?.specialist) return [];
-      return (npc.participation?.actions || []).filter((a) => !allowed || allowed.includes(a.kind)).map((a) => {
+      return (npc.participation?.actions || []).filter((a) => (!allowed || allowed.includes(a.kind)) &&
+        panelVisible(({craft:"craft.recipes",recipe:"craft.recipes",mentor:"craft.professions",trade:"craft.trade",
+          quest:"contracts",errand:"contracts",gather:"stay.gathering"})[a.kind] || "home")).map((a) => {
         const ref = { npc: npc.id, action: a.id };
         return companionAvailability(hero, ref);
       });
@@ -24424,6 +24521,7 @@ const atlasMotion = () => !document.documentElement.classList.contains("atlas-no
 let lastAtlasTab = null;
 const atlasRender = render;
 render = function () {
+  if (actor && !panelVisible(tab)) tab = "home";
   const same = actor && lastAtlasTab === tab;
   const root = $("main");
   const controls = same ? ["recipeList","boardQuestList","bankRows","bagRows"]
@@ -24493,7 +24591,7 @@ const workshopGroups = [
     ["factions","Фракции",["factions","diplomacy"]],
     ["chronicle","Хроники",["codex","news","achievements"]],
   ]],
-  ["Оформление",[["icons","Библиотека иконок"],["images","Изображения"],["covers","Обложки"]]],
+  ["Оформление",[["layout","Интерфейс игроков"],["icons","Библиотека иконок"],["images","Изображения"],["covers","Обложки"]]],
   ["Система",[["packages","Пакеты контента"],["import","Импорт и экспорт"],
     ["backups","Резервные копии"],["history","История и архив"],["tools","Дополнительные инструменты"]]],
 ];
@@ -24525,6 +24623,7 @@ function renderWorkshopWorkspace() {
     $("main").querySelector(".workshop-nav").scrollLeft = scroll;
   };
   const host = $("workshopWorkarea");
+  if (workshopSection === "layout") return layoutWorkshop(host);
   if (catalog) return renderWorkshopCatalog(host,catalog);
   if (workshopSection === "packages") return contentWorkshop(host);
   const pages = {
@@ -25061,7 +25160,7 @@ function showCompanyCamp(legacy = false) {
   switchTab("camp");
 }
 renderCampV2 = function () {
-  if (!progressionEnabled(S) || legacyCampDetails) {
+  if (!progressionEnabled(S) || legacyCampDetails && panelVisible("camp.staff")) {
     atlasLegacyCamp();
     if (progressionEnabled(S)) $("main").firstElementChild?.prepend(button("Проекты компании",() => showCompanyCamp()));
     return;
@@ -25073,17 +25172,18 @@ renderCampV2 = function () {
   const finished = projects.filter((row) => !activeConstruction(row));
   const acquired = rows.filter((row) => S.company.talents[row.talent]);
   $("main").innerHTML = '<div class="atlas-kit">' + sectionHeader("Лагерь компании","Развитие общего лагеря",
-    kitHeroSelect(hero) + visualMenu("Действия в лагере",visualAction("Специалисты и настройки","showCompanyCamp(true)") +
+    kitHeroSelect(hero) + visualMenu("Действия в лагере",(panelVisible("camp.staff") ? visualAction("Специалисты и настройки","showCompanyCamp(true)") : "") +
       (!player && node(currentStay(S)?.location)?.type === "city" ? visualAction("Аренда мастерской","rentalForm()") : ""))) +
-    '<section class="camp-construction"><div class="kit-subhead"><h3>Строительство</h3><small>В работе и на паузе: '+active.length+'</small></div>'+
+    '<section data-panel="camp.construction" class="camp-construction"><div class="kit-subhead"><h3>Строительство</h3><small>В работе и на паузе: '+active.length+'</small></div>'+
     '<div id="companyConstruction"></div>'+
     (finished.length ? '<details class="camp-construction-history"><summary>Завершённые и отменённые проекты · '+finished.length+'</summary><div id="campFinished"></div></details>' : "")+'</section>' +
-    '<div class="camp-tree-layout"><div id="companyBranches"></div><aside class="kit-panel" id="companyUpgradeDetail" tabindex="-1" aria-label="Выбранное улучшение"></aside></div>' +
-    (acquired.length ? '<section class="camp-acquired">'+kitSubhead("Приобретённые улучшения")+
+    '<div data-panel="camp.tree" class="camp-tree-layout"><div id="companyBranches"></div><aside class="kit-panel" id="companyUpgradeDetail" tabindex="-1" aria-label="Выбранное улучшение"></aside></div>' +
+    (acquired.length ? '<section data-panel="camp.acquired" class="camp-acquired">'+kitSubhead("Приобретённые улучшения")+
       '<div>'+acquired.map((row) => '<span title="'+esc(row.name)+'">'+campUpgradeIcon(row)+esc(row.name)+'</span>').join("")+'</div></section>' : "")+
-    '<section class="camp-hold"><h3>Обоз и трофеи</h3>'+inventoryCapacitySummary("")+inventoryAttachments("")+
+    '<section data-panel="camp.cargo" class="camp-hold"><h3>Обоз и трофеи</h3>'+inventoryCapacitySummary("")+inventoryAttachments("")+
     visualAction("Открыть общий банк","switchTab(\'bank\')")+'</section>' + companyEffectPanel() + "</div>";
   bindKitHero();
+  filterPlayerPanels($("main"));
   const work = $("companyConstruction");
   if (!active.length) work.innerHTML = emptyScene("Выберите улучшение, чтобы начать строительство.");
   for (const project of [...active,...finished]) {
@@ -25282,6 +25382,143 @@ function resourceReportDialog() {
     (rows.length ? "<ul>"+rows.map((row) => "<li>"+esc(row.name+" · "+row.recipes.join(", "))+"</li>").join("")+"</ul>" :
       "<p>Для всех ингредиентов найден источник в справочниках.</p>")+"<div class='actions' id='resourceReportActions'></div>");
   $("resourceReportActions").append(button("Скачать отчёт",() => downloadText("atlas-resource-sources.json",JSON.stringify(rows,null,2))));
+}
+
+// Presentation only. Existing permissions and game commands still govern access.
+function panelVisible(key) {
+  const hidden = player && S?.settings?.playerLayout?.hidden;
+  if (!Array.isArray(hidden) || !hidden.length) return true;
+  const page = key.split(".")[0];
+  if (hidden.includes(page) || hidden.includes(key)) return false;
+  if (page === "craft" || page === "news")
+    return Object.keys(playerPanels[page]).some(id => !hidden.includes(page+"."+id));
+  return true;
+}
+function recordVisible(kind,row) {
+  if (kind === "item") return panelVisible(row?.owner ? "bags" : "bank");
+  return panelVisible(({node:"map",route:"map",faction:"factions",hero:"company.heroes",staff:"company.staff",
+    contract:"contracts",chapter:"worldbook",news:"news.news",rumors:"news.rumors"})[kind] || kind);
+}
+function visibleBand(index) {
+  return NAV_BANDS[index]?.[1].filter(([id]) => panelVisible(id)) || [];
+}
+function layoutWorkshop(host) {
+  if (player || actor?.role !== "master" || previewReadOnly) return;
+  const draft = playerLayout(S.settings.playerLayout);
+  const toggle = (id,name) => '<label><input type="checkbox" data-part="'+id+'" '+
+    (draft.hidden.includes(id) ? "" : "checked")+'>'+esc(name)+'</label>';
+  host.innerHTML = '<div class="layout-editor"><p>Отметьте, что видят игроки, капитаны и наблюдатели. Мастер видит всё. Скрытие сохраняет данные и игровые права.</p>'+
+    '<div class="layout-groups">'+iconBands.map(([group,items]) =>
+      '<section class="kit-panel"><h3>'+esc(group)+'</h3>'+items.filter(([id]) => layoutKeys.has(id)).map(([id,label]) =>
+        '<div>'+toggle(id,label)+(playerPanels[id] ? '<div class="layout-children">'+Object.entries(playerPanels[id])
+          .map(([part,title]) => toggle(id+"."+part,title)).join("")+'</div>' : "")+'</div>').join("")+'</section>').join("")+
+    '</div><h3>Главная игроков</h3><p>Два соседних блока половинной ширины встанут рядом. На телефоне блоки идут друг за другом. Личные настройки могут скрыть дополнительные блоки.</p>'+
+    '<div id="layoutOrder">'+draft.order.map(id => '<div class="layout-row" data-block="'+id+'">'+toggle("home."+id,homePanels[id])+
+      '<select aria-label="Ширина · '+homePanels[id]+'"><option value="full">Вся строка</option><option value="half" '+
+      (draft.half.includes(id) ? "selected" : "")+'>Половина</option></select>'+
+      ['Вверх','Вниз'].map((name,i) => '<button data-move="'+(i ? 1 : -1)+'" aria-label="'+name+' · '+homePanels[id]+'">'+(i ? "↓" : "↑")+'</button>').join("")+'</div>').join("")+
+    '</div><div class="actions"><button class="primary" id="layoutApply">Сохранить для игроков</button>'+
+    (chosen() ? '<button id="layoutPreview">Сохранить и посмотреть за героя · '+esc(memberName(heroOf(S,chosen())))+'</button>' : "")+
+    '<button id="layoutReset">Вернуть стандартный вид</button></div><p role="status" id="layoutStatus"></p></div>';
+  const list = $("layoutOrder");
+  function sync() {
+    for (const group of host.querySelectorAll(".layout-children"))
+      group.hidden = !group.previousElementSibling.querySelector("input").checked;
+    for (const row of list.children) {
+      row.querySelector('[data-move="-1"]').disabled = !row.previousElementSibling;
+      row.querySelector('[data-move="1"]').disabled = !row.nextElementSibling;
+    }
+  }
+  sync();
+  host.onchange = sync;
+  list.onclick = e => {
+    const control = e.target.closest("[data-move]");
+    if (!control) return;
+    const row = control.parentElement, up = control.dataset.move === "-1";
+    if (up) list.insertBefore(row,row.previousElementSibling);
+    else list.insertBefore(row.nextElementSibling,row);
+    sync();
+    (control.disabled ? row.querySelector("button:enabled") : control).focus();
+  };
+  async function apply(reset,preview = "") {
+    if (reset && !confirm("Вернуть все разделы и стандартный порядок главной для игроков?")) return;
+    const rows = [...list.children];
+    try {
+      await execute("playerLayout",reset ? {reset:true} : {
+        hidden:[...host.querySelectorAll("[data-part]:not(:checked)")].map(el => el.dataset.part),
+        order:rows.map(row => row.dataset.block),
+        half:rows.filter(row => row.querySelector("select").value === "half").map(row => row.dataset.block),
+      });
+      if (preview) {
+        previewHero(preview);
+        switchTab("home");
+      }
+      toast("Интерфейс игроков обновлён","success");
+    } catch (error) {
+      if (host.isConnected) $("layoutStatus").textContent = error.message;
+      else toast(error.message,"error");
+    }
+  }
+  $("layoutApply").onclick = () => apply(false);
+  if ($("layoutPreview")) $("layoutPreview").onclick = () => apply(false,chosen());
+  $("layoutReset").onclick = () => apply(true);
+}
+
+function arrangePlayerHome(root) {
+  if (!player || !S.settings.playerLayout) return;
+  const layout = playerLayout(S.settings.playerLayout);
+  const standard = playerLayout();
+  if (!layout.hidden.some(key => key.startsWith("home.") || ["mail","news","achievements","personalAchievements"].includes(key))
+      && layout.order.join() === standard.order.join() && layout.half.join() === standard.half.join()) return;
+  const blocks = new Map([...root.querySelectorAll("[data-home]")].map(el => [el.dataset.home,el]));
+  const grid = document.createElement("div");
+  grid.className = "player-home-grid";
+  let pair;
+  for (const id of layout.order) {
+    const el = blocks.get(id);
+    if (!el || !panelVisible("home."+id) || (id === "news" && !panelVisible("news")) ||
+      (id === "inbox" && !panelVisible("mail") && !panelVisible("achievements") && !panelVisible("personalAchievements"))) continue;
+    if (layout.half.includes(id)) {
+      if (pair) {
+        pair.append(el);
+        pair = null;
+      } else {
+        pair = document.createElement("div");
+        pair.className = "player-home-pair";
+        pair.append(el);
+        grid.append(pair);
+      }
+    } else {
+      pair = null;
+      grid.append(el);
+    }
+  }
+  if (!grid.querySelector(".kit-welcome")) grid.prepend(root.querySelector(".kit-hero-actions"));
+  if (!grid.querySelector("[data-home]")) grid.insertAdjacentHTML("beforeend",emptyScene("Выберите раздел меню или настройте личные блоки."));
+  root.replaceChildren(grid);
+}
+function filterPlayerPanels(root) {
+  if (!player || !S.settings.playerLayout) return;
+  for (const panel of root.querySelectorAll("[data-panel]"))
+    if (!panelVisible(panel.dataset.panel)) panel.hidden = true;
+  for (const group of root.querySelectorAll(".company-summary,.stay-journal,.kit-quick,.kit-home-metrics,.kit-home-footer,.kit-home-shortcuts,.home-company-brief"))
+    if (!group.querySelector(":scope > :not([hidden])")) (group.closest("details") || group).remove();
+}
+
+// Resolve the existing shared button helpers' navigation actions before rendering.
+function playerLinkVisible(action) {
+  if (!player || !S.settings.playerLayout || typeof action !== "string") return true;
+  const target = action.match(/^(?:closeModal\(\);)?(switchTab|openCraftTab|openPortalRecord)\((?:'|&quot;)(\w+)/);
+  if (target) {
+    const [,fn,id] = target;
+    if (fn === "openCraftTab") return panelVisible("craft."+id);
+    if (fn === "openPortalRecord" && id === "achievements") return panelVisible(id) || panelVisible("personalAchievements");
+    return fn === "switchTab" ? panelVisible(id) : recordVisible(id);
+  }
+  const route = {bagPage:"bags",openHeroProfile:"hero",openCompanyAchievements:"achievements",openHomeActivity:"stay.gathering",
+    openMapQuest:"contracts",localBoard:"contracts",showCompanyCamp:"camp",openTradeRecipe:"craft.recipes",
+    openRecipeEntry:"craft.recipes",choosePartyRoute:"map",rollJourney:"map"};
+  return panelVisible(route[action.split("(")[0]] || "home");
 }
 
 if (atlasOnlineMode()) bootOnline();

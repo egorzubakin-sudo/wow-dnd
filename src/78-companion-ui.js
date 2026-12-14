@@ -56,7 +56,9 @@ function companionRows(surface, onlyNpc) {
   return visiblePortalRows("people").filter((npc) => !onlyNpc || npc.id === onlyNpc)
     .flatMap((npc) => {
       if (!npc.participation?.companion && !npc.participation?.specialist) return [];
-      return (npc.participation?.actions || []).filter((a) => !allowed || allowed.includes(a.kind)).map((a) => {
+      return (npc.participation?.actions || []).filter((a) => (!allowed || allowed.includes(a.kind)) &&
+        panelVisible(({craft:"craft.recipes",recipe:"craft.recipes",mentor:"craft.professions",trade:"craft.trade",
+          quest:"contracts",errand:"contracts",gather:"stay.gathering"})[a.kind] || "home")).map((a) => {
         const ref = { npc: npc.id, action: a.id };
         return companionAvailability(hero, ref);
       });

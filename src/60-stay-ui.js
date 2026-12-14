@@ -332,7 +332,7 @@ function renderStay() {
       "</div>" +
       "<h2>Стоянка</h2><p>Добыча, отдых и местные поручения станут доступны, когда компания разобьёт стоянку.</p></div>" +
       '<div class="kit-hero-actions" id="stayActions"></div></section></div>';
-    $("stayActions").append(button("Открыть карту", () => switchTab("map")));
+    if (panelVisible("map")) $("stayActions").append(button("Открыть карту", () => switchTab("map")));
     if (master && !S.journey)
       $("stayActions").append(
         button(
@@ -385,15 +385,15 @@ function renderStay() {
     "</section>" +
     '<div class="stay-hero-bar">' + kitStayHero(hero, stay) + '</div><div class="kit-staylayout"><section>' +
     (stay.limits ? '<p class="kit-notice">' + esc(stay.limits) + "</p>" : "") +
-    kitSubhead("Общедоступные занятия") + '<div class="kit-activitygrid" id="stayCommonActivities"></div><div class="actions" id="stayDailyActions"></div>'+
-    kitSubhead("Профессиональные занятия") + '<div class="kit-activitygrid" id="activitiesGrid"></div>' +
-    '<details id="stayUnavailable" hidden><summary>Недоступные занятия</summary><ul></ul></details>' +
-    kitSubhead("Торговля и инфраструктура") + '<div class="kit-panel kit-task-panel" id="stayServices"></div>' +
-    '<details class="kit-panel"><summary>История и дополнительные действия</summary>' +
+    '<div data-panel="stay.common">'+kitSubhead("Общедоступные занятия") + '<div class="kit-activitygrid" id="stayCommonActivities"></div><div class="actions" id="stayDailyActions"></div>'+
+    '</div><div data-panel="stay.gathering">'+kitSubhead("Профессиональные занятия") + '<div class="kit-activitygrid" id="activitiesGrid"></div>' +
+    '</div><details id="stayUnavailable" hidden><summary>Недоступные занятия</summary><ul></ul></details>' +
+    '<div data-panel="stay.services">'+kitSubhead("Торговля и инфраструктура") + '<div class="kit-panel kit-task-panel" id="stayServices"></div>' +
+    '</div><details data-panel="stay.history" class="kit-panel"><summary>История и дополнительные действия</summary>' +
     '<div class="kit-task-panel" id="stayMore"></div>' + kitStayHistory(hero, stay, place) + "</details></section>" +
-    '<aside class="stay-journal">' + kitSubhead("Текущие задания и проекты") +
-    '<div class="kit-panel stack" id="stayActive"></div>' + kitSubhead("Местные события и поручения") +
-    stayLocalNews(stay) + '<div class="kit-panel kit-task-panel" id="stayTasks"></div></aside></div></div>';
+    '<aside class="stay-journal"><div data-panel="stay.active">' + kitSubhead("Текущие задания и проекты") +
+    '<div class="kit-panel stack" id="stayActive"></div></div><div data-panel="stay.local">' + kitSubhead("Местные события и поручения") +
+    stayLocalNews(stay) + '<div class="kit-panel kit-task-panel" id="stayTasks"></div></div></aside></div></div>';
   bindKitHero();
   const list = $("activitiesGrid");
   const common = $("stayCommonActivities");
@@ -427,6 +427,7 @@ function renderStay() {
     const activities = professions.map((profession) => [profession,activityState(hero,profession,stay)]);
     activities.sort(([a,sa],[b,sb]) => Number(!!sa.reason)-Number(!!sb.reason) || rank(a.id)-rank(b.id));
     for (const [profession,state] of activities) {
+      if (!panelVisible(profession.id === "forage" ? "stay.common" : "stay.gathering")) continue;
       if (state.reason) {
         foldActivity(profession.name,state.reason,activityBudgetText(state.details,stay),() => activityDialog(hero,profession,stay));
         continue;
@@ -446,7 +447,7 @@ function renderStay() {
         }),
       );
     }
-    list.append(
+    if (panelVisible("craft.recipes")) list.append(
       kitActivityCard({
         name: "Ремесло",
         picture: kitArtUrl("forge"),
@@ -461,16 +462,16 @@ function renderStay() {
   if (!list.children.length)
     list.innerHTML = emptyScene("Выберите героя, чтобы увидеть занятия.");
   if (progressionEnabled(S)) {
-    if (hero && owned(actor,hero)) {
+    if (panelVisible("stay.common") && hero && owned(actor,hero)) {
       if (remaining(S,hero) > 0) common.append(kitActivityCard({name:"Отдых",picture:kitArtUrl("camp"),icon:uiIcon("rest"),
         description:"Проведите время у костра.",status:"Отдохнуть",
         action:() => commandForm("Отдохнуть",input("Часы","progressionRest","number",1),"rest",
           () => ({hero,hours:num("progressionRest")}))}));
       else foldActivity("Отдых","Время исчерпано");
-      if (remaining(S,hero) > 0 && companyProjects(S).some((row) => row.status === "active" && row.left > 0 && !row.hidden))
+      if (panelVisible("camp.construction") && remaining(S,hero) > 0 && companyProjects(S).some((row) => row.status === "active" && row.left > 0 && !row.hidden))
         common.append(kitActivityCard({name:"Обустройство лагеря",picture:kitArtUrl("city"),icon:uiIcon("camp"),
           description:"Вложите часы героя в общий проект.",status:"Помочь",action:() => companyWorkDialog(hero)}));
-      else foldActivity("Обустройство лагеря","Нужны активный проект и свободное время");
+      else if (panelVisible("camp.construction")) foldActivity("Обустройство лагеря","Нужны активный проект и свободное время");
     }
     $("stayServices").parentElement.insertAdjacentHTML("beforeend",companyEffectPanel());
   }
@@ -478,9 +479,10 @@ function renderStay() {
   if (!common.children.length && !$("stayDailyActions").children.length)
     common.innerHTML = emptyScene("Сейчас общедоступных занятий нет.");
   drawStayActive(hero,stay);
+  filterPlayerPanels(root);
 }
 function stayLocalNews(stay) {
-  return ["news","rumors"].flatMap((kind) => publicItems(kind).filter((row) => !row.archived &&
+  return ["news","rumors"].filter(kind => panelVisible("news."+kind)).flatMap((kind) => publicItems(kind).filter((row) => !row.archived &&
     (row.location === stay.location || stay.region && row.region_id === stay.region)).map((row) => ({kind,row}))).slice(0,4)
     .map(({kind,row}) => kitHomeRow(row.title,portalMeta(row),"news","openPortalRecord("+jsid(kind)+","+jsid(row.id)+")")).join("");
 }
@@ -540,6 +542,7 @@ function kitStayHistory(hero, stay, place) {
 function drawKitStayTasks(hero, stay, master) {
   const box = $("stayTasks");
   function task(name, detail, icon, action, destination = box) {
+    if (["camp","contracts"].includes(icon) && !panelVisible(icon)) return;
     const control = button(name, action);
     control.className = "kit-listrow";
     control.setAttribute("aria-label", name);
@@ -572,7 +575,7 @@ function drawKitStayTasks(hero, stay, master) {
       "contracts",
       () => localBoard(),
     );
-    if (localMarket(S, actor).length)
+    if (panelVisible("stay.services") && panelVisible("craft.trade") && localMarket(S, actor).length)
       task("Торговля", "Местный рынок", "bank", () => openCraftTab("trade"), $("stayServices"));
     if (!progressionEnabled(S)) task("Отдохнуть", "Провести время у костра", "rest", () =>
       commandForm(

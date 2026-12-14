@@ -49,7 +49,7 @@ function tradeView(root, hero) {
         <p class="muted">Казна компании · ${esc(goldText(S.company.gold))}</p>
         ${!player && stay && node(stay.location)?.type === "city" ? visualAction("Арендовать мастерскую", "rentalForm()") : ""}
       </section>
-      <section class="trade-production">${kitSubhead("Торговое производство")}
+      <section class="trade-production" ${panelVisible("craft.recipes") ? "" : "hidden"}>${kitSubhead("Торговое производство")}
       <div class="kit-panel kit-feed">${recipes.map((r) => kitHomeRow(r.name,
         timeLabel(r.hours) + (r.service ? " · " + r.service + ", ступень " + r.facility_rank : ""),
         "craft", "openTradeRecipe(" + jsid(r.id) + ")")).join("") ||

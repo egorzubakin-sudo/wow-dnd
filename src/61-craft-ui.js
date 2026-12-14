@@ -43,6 +43,7 @@ const professionRanks = [
   "Мастер",
 ];
 function openCraftTab(section, profession = "", companion = null) {
+  if (!panelVisible("craft."+section)) return;
   loadCraftPreferences();
   craftCompanionContext = companion;
   craftTab = section;
@@ -165,24 +166,21 @@ function renderCraft() {
     '<section id="craftBody"></section></div>';
   bindKitHero();
   const tabs = $("craftTabs");
-  for (const [id, label] of [
-    ["professions", "Профессии"],
-    ["recipes", "Книга рецептов"],
-    ["projects", "Проекты"],
-    ["trade", "Торговля"],
-  ])
+  const choices = Object.entries(playerPanels.craft).filter(([id]) => panelVisible("craft."+id));
+  if (!choices.some(([id]) => id === craftTab)) craftTab = choices[0]?.[0];
+  for (const [id, label] of choices)
     craftTabButton(label, id, tabs);
   const root = $("craftBody");
   if (craftTab === "professions") renderProfessionCards(root, hero);
   if (craftTab === "recipes") {
     renderRecipeList(root, hero);
-    $("craftBody").insertAdjacentHTML(
+    if (panelVisible("craft.projects")) $("craftBody").insertAdjacentHTML(
       "afterend",
       '<section id="craftProjectsPreview">' +
         kitSubhead("Производственные проекты") +
         '<div id="craftProjectRows" class="kit-panel"></div></section>',
     );
-    renderProjects($("craftProjectRows"), hero);
+    if ($("craftProjectRows")) renderProjects($("craftProjectRows"), hero);
   }
   if (craftTab === "projects") renderProjects(root, hero);
   if (craftTab === "trade") tradeView(root, hero);
@@ -266,9 +264,9 @@ function renderProfessionCards(root, hero) {
       controls.append(
         button("Иконка профессии", () => pickProfessionIcon(profession.id)),
       );
-    if (profession.kind === "gathering")
-      controls.append(button("К занятиям", () => switchTab("stay")));
-    else
+    if (profession.kind === "gathering") {
+      if (panelVisible("stay.gathering")) controls.append(button("К занятиям", () => switchTab("stay")));
+    } else if (panelVisible("craft.recipes"))
       controls.append(
         button("Рецепты", () => openCraftTab("recipes", profession.id)),
       );
@@ -517,7 +515,7 @@ function renderRecipeList(root, hero) {
     patchAtlasRows(rail,[...buttons.content.children]);
     refreshAtlasText($("craftAvailableTime"),timeLabel(hero ? remaining(S,hero) : 0)+" доступно");
     refresh(true);
-    renderProjects($("craftProjectRows"),hero);
+    if ($("craftProjectRows")) renderProjects($("craftProjectRows"),hero);
   });
 }
 function renderRecipeDetail(root, hero, r, item) {
@@ -888,7 +886,7 @@ function renderProjects(root, hero) {
     root.append(section);
   }
   if (root.id === "craftProjectRows") root.parentElement.hidden = !root.children.length;
-  if (!S.engine.projects.length && root.id !== "craftProjectRows")
+  if (panelVisible("craft.recipes") && !S.engine.projects.length && root.id !== "craftProjectRows")
     root.append(
       button("Открыть книгу рецептов", () => openCraftTab("recipes")),
     );

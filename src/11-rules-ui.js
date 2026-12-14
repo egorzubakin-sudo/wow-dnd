@@ -278,7 +278,7 @@ function editMember(id, focusSection) {
               Object.keys(skills).map((k, i) => [k, num("sk" + i)]),
             ),
             tools: checklist("heroTool"),
-            professions: checklist("heroProfession"),
+            professions: panelVisible("hero.professions") ? checklist("heroProfession") : p.professions,
             ...(master ? { recipes:p.recipes } : {}),
             bonus: master ? num("bonus") : p.bonus,
             proficiency: master
@@ -296,6 +296,11 @@ function editMember(id, focusSection) {
     id ? "Сохранить героя" : "Создать героя",
   );
   if (master) bindAffiliation("maff", "mrank");
+  // Keep the existing fields mounted so a hidden section retains its values on submit.
+  for (const [section,part] of Object.entries({heroProfessions:"professions",heroStatsSection:"stats",
+    heroSkills:"stats",heroPortrait:"bio"})) {
+    if (!panelVisible("hero."+part)) $(section).hidden = true;
+  }
   const checks = [
     ...$("heroProfessions").querySelectorAll('input[type="checkbox"]'),
   ];
@@ -315,7 +320,7 @@ function editMember(id, focusSection) {
   };
   for (const el of checks) el.onchange = sync;
   sync();
-  if (focusSection && $(focusSection)) {
+  if (focusSection && $(focusSection) && !$(focusSection).hidden) {
     $(focusSection).open = true;
     $(focusSection).scrollIntoView({ block: "nearest" });
   }

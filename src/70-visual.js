@@ -11,6 +11,7 @@ function visualMenu(label, controls) {
   );
 }
 function visualAction(label, action, style = "") {
+  if (!playerLinkVisible(action)) return "";
   return (
     '<button type="button" class="' +
     esc(style) +

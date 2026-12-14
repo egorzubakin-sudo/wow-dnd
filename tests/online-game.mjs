@@ -445,3 +445,22 @@ assert.deepEqual([...new Uint8Array(await mediaResponse.arrayBuffer())],[7,8,9])
   actors[player].role = "player";
   console.log("Company progression and captain permissions passed");
 }
+
+{
+  document = initializeGame(fixture);
+  const layout = {hidden:["bags","craft.recipes","home.inbox"],half:["welcome","phase"],
+    order:["phase","welcome","metrics","brief","news","inbox","shortcuts","footer"]};
+  const save = (user,payload) => call(user,command("playerLayout",payload,revision));
+  assert.equal((await save(player,layout)).status,422);
+  assert.equal((await save(master,{...layout,hidden:["private"]})).status,422);
+  const saved = await save(master,layout);
+  assert.equal(saved.status,200,saved.bodyText);
+  const view = await call(player,{action:"state"});
+  assert.deepEqual(view.data.document.settings.playerLayout,layout);
+  assert(!view.bodyText.includes("PRIVATE_SETTINGS"));
+  assert.deepEqual(document.company.inventory,fixture.company.inventory);
+  assert.deepEqual(document.engine.recipes,fixture.engine.recipes);
+  assert.equal((await save(master,{reset:true})).status,200);
+  assert.equal(document.settings.playerLayout,undefined);
+  console.log("Player layout access, projection and reset passed");
+}

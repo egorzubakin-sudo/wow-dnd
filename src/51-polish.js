@@ -203,7 +203,8 @@ openAffPerson = function (kind, id) {
     activeHero = id;
     const links = document.createElement("div");
     links.className = "hero-shortcuts";
-    links.append(
+    const keys = ["hero.stats","bags","craft.professions","craft.recipes","stay","personalAchievements"];
+    links.append(...[
       button("Характеристики", heroStats),
       button("Сумки", bagPage),
       button("Профессии", () => openCraftTab("professions")),
@@ -213,7 +214,7 @@ openAffPerson = function (kind, id) {
         switchTab("stay");
       }),
       button("Достижения", () => openPersonalAchievements("hero:" + id)),
-    );
+    ].filter((_,i) => panelVisible(keys[i])));
     $("modalBody").append(links);
   }
 };
@@ -221,6 +222,7 @@ const legacyRecords = uxRecords;
 uxRecords = function (arch) {
   const rows = legacyRecords(arch);
   for (const k of ["recipes", "regions", "professions"]) {
+    if (!panelVisible(k === "regions" ? "map" : "craft."+k)) continue;
     for (const x of S.engine?.[k] || []) {
       if (player && x.hidden) continue;
       rows.push({
@@ -327,7 +329,7 @@ const baseAccountMenu = accountMenu;
 accountMenu = function () {
   baseAccountMenu();
   if (previewReadOnly) return;
-  if (heroRows().length || actor.role === "master")
+  if (heroRows().length && panelVisible("hero") || actor.role === "master")
     $("accountActions").append(
       button(actor.role === "master" ? "Герои компании" : "Мои герои", () => {
         closeModal();
@@ -523,6 +525,7 @@ function journalPanel() {
     facilityRental: "Арендована мастерская",
     deliverGoods: "Выполнена поставка",
     deliveryContract: "Настроена поставка",
+    playerLayout: "Настроен интерфейс игроков",
     craftTempo: "Изменён темп ремесла",
     contentImport: "Импорт пакета контента",
     catalogRemove: "Удаление записей каталога",

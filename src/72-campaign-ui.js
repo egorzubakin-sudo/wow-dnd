@@ -139,7 +139,6 @@ focusFaction = function (id) {
 function openFactionPanel(id, selected = factionPanel) {
   const f = faction(id);
   if (!f || !visibleFaction(f)) return;
-  factionPanel = selected;
   const panels = [
     ["overview", "Обзор"],
     ["people", "Представители"],
@@ -147,7 +146,9 @@ function openFactionPanel(id, selected = factionPanel) {
     ["diplomacy", "Дипломатия"],
     ["quests", "Задания"],
     ["reputation", "Репутация и привилегии"],
-  ];
+  ].filter(([id]) => panelVisible("factions."+id) && panelVisible(({people:"people",places:"map",quests:"contracts",diplomacy:"diplomacy"})[id] || "home"));
+  if (!panels.some(([id]) => id === selected)) selected = "overview";
+  factionPanel = selected;
   const region = REGIONS.find(([key]) => key === f.region)?.[1];
   openModal(
     f.name,

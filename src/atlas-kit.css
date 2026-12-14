@@ -2501,3 +2501,27 @@ button[aria-busy="true"]::after { content: " …"; margin-inline-start: .2rem; }
   .kit-stay .kit-card-content .kit-iconbox { width: 23px; height: 23px; }
   .kit-stay .kit-card-content h3 { font-size: 16px; }
 }
+
+/* Campaign layout, shared by players and the GM's hero preview. */
+.layout-groups { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:12px; align-items:start }
+.layout-editor label { display:flex; align-items:center; gap:9px; min-height:38px; margin:0; cursor:pointer; color:var(--kit-text) }
+.layout-editor input[type=checkbox] { width:19px; height:19px; margin:0; accent-color:#d6aa61 }
+.layout-children { margin-left:9px; padding-left:19px; border-left:1px solid var(--atlas-bronze); font-size:.94em }
+.layout-children label { color:#bdbbaa }
+.layout-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(120px,170px) 44px 44px; align-items:center; gap:6px; border-bottom:1px solid var(--kit-line); padding:7px 0 }
+.layout-row :is(select,button) { min-width:0; min-height:44px }
+.layout-editor .actions { margin-top:16px }
+.player-home-grid,.player-home-pair { display:grid; gap:16px; grid-template-columns:minmax(0,1fr) }
+.player-home-pair:has(> :nth-child(2)) { grid-template-columns:repeat(2,minmax(0,1fr)) }
+.player-home-grid .kit-hero-actions:first-child { position:static; justify-self:end }
+.player-home-grid .kit-welcome { min-height:280px }
+.player-home-grid .kit-home-metrics { grid-template-columns:repeat(auto-fit,minmax(min(100%,136px),1fr)) }
+.player-home-grid [data-home] { min-width:0; overflow-wrap:anywhere }
+.atlas-kit [data-panel][hidden],.layout-children[hidden],.trade-production[hidden] { display:none!important }
+.kit-staylayout:not(:has(.stay-journal)),.company-summary:has(> [hidden]) { grid-template-columns:minmax(0,1fr) }
+@media(max-width:760px) {
+  .player-home-pair:has(> :nth-child(2)) { grid-template-columns:minmax(0,1fr) }
+  .layout-row { grid-template-columns:minmax(0,1fr) 44px 44px }
+  .layout-row label { grid-column:1/-1 }
+}
+.hero-form details[hidden] { display:none!important }

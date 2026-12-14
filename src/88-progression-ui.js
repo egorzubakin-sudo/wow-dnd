@@ -176,7 +176,7 @@ function showCompanyCamp(legacy = false) {
   switchTab("camp");
 }
 renderCampV2 = function () {
-  if (!progressionEnabled(S) || legacyCampDetails) {
+  if (!progressionEnabled(S) || legacyCampDetails && panelVisible("camp.staff")) {
     atlasLegacyCamp();
     if (progressionEnabled(S)) $("main").firstElementChild?.prepend(button("Проекты компании",() => showCompanyCamp()));
     return;
@@ -188,17 +188,18 @@ renderCampV2 = function () {
   const finished = projects.filter((row) => !activeConstruction(row));
   const acquired = rows.filter((row) => S.company.talents[row.talent]);
   $("main").innerHTML = '<div class="atlas-kit">' + sectionHeader("Лагерь компании","Развитие общего лагеря",
-    kitHeroSelect(hero) + visualMenu("Действия в лагере",visualAction("Специалисты и настройки","showCompanyCamp(true)") +
+    kitHeroSelect(hero) + visualMenu("Действия в лагере",(panelVisible("camp.staff") ? visualAction("Специалисты и настройки","showCompanyCamp(true)") : "") +
       (!player && node(currentStay(S)?.location)?.type === "city" ? visualAction("Аренда мастерской","rentalForm()") : ""))) +
-    '<section class="camp-construction"><div class="kit-subhead"><h3>Строительство</h3><small>В работе и на паузе: '+active.length+'</small></div>'+
+    '<section data-panel="camp.construction" class="camp-construction"><div class="kit-subhead"><h3>Строительство</h3><small>В работе и на паузе: '+active.length+'</small></div>'+
     '<div id="companyConstruction"></div>'+
     (finished.length ? '<details class="camp-construction-history"><summary>Завершённые и отменённые проекты · '+finished.length+'</summary><div id="campFinished"></div></details>' : "")+'</section>' +
-    '<div class="camp-tree-layout"><div id="companyBranches"></div><aside class="kit-panel" id="companyUpgradeDetail" tabindex="-1" aria-label="Выбранное улучшение"></aside></div>' +
-    (acquired.length ? '<section class="camp-acquired">'+kitSubhead("Приобретённые улучшения")+
+    '<div data-panel="camp.tree" class="camp-tree-layout"><div id="companyBranches"></div><aside class="kit-panel" id="companyUpgradeDetail" tabindex="-1" aria-label="Выбранное улучшение"></aside></div>' +
+    (acquired.length ? '<section data-panel="camp.acquired" class="camp-acquired">'+kitSubhead("Приобретённые улучшения")+
       '<div>'+acquired.map((row) => '<span title="'+esc(row.name)+'">'+campUpgradeIcon(row)+esc(row.name)+'</span>').join("")+'</div></section>' : "")+
-    '<section class="camp-hold"><h3>Обоз и трофеи</h3>'+inventoryCapacitySummary("")+inventoryAttachments("")+
+    '<section data-panel="camp.cargo" class="camp-hold"><h3>Обоз и трофеи</h3>'+inventoryCapacitySummary("")+inventoryAttachments("")+
     visualAction("Открыть общий банк","switchTab(\'bank\')")+'</section>' + companyEffectPanel() + "</div>";
   bindKitHero();
+  filterPlayerPanels($("main"));
   const work = $("companyConstruction");
   if (!active.length) work.innerHTML = emptyScene("Выберите улучшение, чтобы начать строительство.");
   for (const project of [...active,...finished]) {

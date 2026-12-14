@@ -518,7 +518,8 @@ function renderGazette() {
           place.name
       : "";
   };
-  const all = ["news", "rumors"].flatMap((k) =>
+  if (newsFilter !== "all" && !panelVisible("news."+newsFilter)) newsFilter = "all";
+  const all = ["news", "rumors"].filter(k => panelVisible("news."+k)).flatMap((k) =>
     visiblePortalRows(k).map((x) => ({ k, x, region: issueRegion(x) })),
   );
   const regions = [
@@ -550,7 +551,7 @@ function renderGazette() {
       ["all", "Всё"],
       ["news", "Новости"],
       ["rumors", "Слухи"],
-    ]
+    ].filter(([k]) => panelVisible("news."+k))
       .map(
         ([k, l]) =>
           '<button aria-pressed="' +

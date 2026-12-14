@@ -205,7 +205,8 @@ function gameView(state, access) {
       ...projectFields(state.worldBook, "title subtitle year author"),
       chapters: publicRows(state.worldBook.chapters).map((row) => ({ ...projectFields(row, "uxid title text"), image: "" })),
     } : undefined,
-    settings: { achievementBookInstalled: true },
+    settings: { achievementBookInstalled: true,
+      ...(state.settings?.playerLayout ? {playerLayout:playerLayout(state.settings.playerLayout)} : {}) },
     portal,
     contracts: contracts.map((row) => ({
       ...projectFields(row, "id type title desc objectives employer faction location status reward rewardRevealed hours repeat allow_proposal recipient phase period consignee due_day due_year stock_source reward_recipient"),

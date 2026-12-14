@@ -30,6 +30,7 @@ switchTab = function (section) {
   document.querySelectorAll("[data-context-menu][open]").forEach((menu) => {
     menu.open = false;
   });
+  if (!panelVisible(section === "rumors" ? "news.rumors" : section)) section = "home";
   rememberNavPage(section);
   return existingSwitchTab(section);
 };
