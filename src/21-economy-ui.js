@@ -1,4 +1,4 @@
-function bagTransfer(stackId) {
+function bagTransfer(stackId, recipient = "") {
   const x = S.company.inventory.find((item) => item.id === stackId),
     hero = x?.owner?.slice(7);
   if (
@@ -8,6 +8,7 @@ function bagTransfer(stackId) {
   )
     return;
   const members = S.company.members.filter(m => !player || !m.hidden);
+  if (recipient && !members.some(m => m.id===recipient)) return;
   const friends = members.filter(m => m.id !== hero && m.active !== false);
   commandForm(
     "Передача или разделение",
@@ -25,7 +26,7 @@ function bagTransfer(stackId) {
             m.id === hero ? "Разделить стопку" : memberName(m),
           ]),
       ],
-      "",
+      recipient,
     ) + input("Количество", "qty", "number", 1, 'min="1" max="' + x.qty + '"'),
     "transfer",
     () => ({ hero, stack: stackId, to: val("to"), qty: num("qty") }),
@@ -36,6 +37,7 @@ function bagTransfer(stackId) {
     for (const b of recipients) b.setAttribute("aria-pressed",String(b.dataset.recipient === val("to")));
     $("qty").max = val("to") === hero ? x.qty-1 : x.qty;
   };
+  update();
   $("to").onchange = update;
   for (const b of recipients) b.onclick = () => {
     $("to").value = b.dataset.recipient;

@@ -4621,6 +4621,45 @@ details[open] .outing-samples { display:none }
 @media(max-width:800px) {
   .atlas-kit-active .inventory-inspector .inventory-back { display:block; min-height:44px; margin-bottom:10px }
 }
+
+/* Company hall */
+.kit-company-overview .guild-banner { min-height:clamp(185px,17vw,255px); border-radius:12px }
+.guild-banner .kit-herotext { display:flex; gap:20px; align-items:center; padding:clamp(18px,3vw,40px); overflow-wrap:anywhere }
+.guild-banner .kit-herotext h2 { font-size:clamp(32px,4vw,60px); line-height:1.04; margin:6px 0 }
+.guild-crest { display:grid; place-items:center; flex:none; width:80px; height:94px; background:linear-gradient(145deg,#ffe4a3,#a0773b); clip-path:polygon(0 0,100% 0,100% 76%,50% 100%,0 76%) }
+.guild-crest::before { content:""; grid-area:1/1; width:95%; height:96%; clip-path:inherit; background:linear-gradient(#283f59,#101d36) }
+.guild-crest :is(svg,img) { grid-area:1/1; width:55%; height:auto; max-height:60%; object-fit:cover; color:var(--kit-gold); z-index:1; margin-bottom:12% }
+.kit-company-overview .company-summary { margin:18px 0; gap:16px }
+.kit-company-overview .company-summary > section { min-width:0; overflow-wrap:anywhere; padding:18px }
+.kit-company-overview .company-summary h3,.kit-company-overview .kit-subhead { margin:0 0 10px }
+.company-summary .record-body { max-height:165px; overflow:auto }
+.kit-company-overview .kit-subhead { flex-wrap:wrap; gap:10px }
+.kit-company-overview .kit-subhead select { max-width:100%; width:auto }
+.kit-company-overview .company-roster { grid-template-columns:repeat(auto-fill,minmax(min(100%,265px),1fr)); margin:10px 0 22px }
+.kit-company-overview .company-member { min-width:0; gap:0 }
+.kit-company-overview .company-member:hover { border-color:#6ab8e590; box-shadow:0 0 14px var(--kit-glow) }
+.kit-company-overview .company-member-open { padding:13px; min-height:82px; overflow-wrap:anywhere }
+.kit-company-overview .company-member-open strong,.crew-profile .kit-row strong { color:var(--kit-gold); font:600 20px/1.1 Alegreya,serif }
+.kit-company-overview .company-member-open .company-opportunity { color:var(--kit-ice) }
+.kit-company-overview .crew-info { min-width:42px; min-height:44px; padding:5px; background:none; border:none; margin-right:6px }
+.kit-company-overview .crew-info .kit-iconbox { width:27px; height:27px }
+.kit-company-overview .company-member:has(.crew-info) .company-member-open { padding-right:4px }
+.kit-company-overview .company-member:has(.visual-menu) .crew-info { margin-right:48px }
+.crew-profile { display:grid; gap:14px; overflow-wrap:anywhere }
+.crew-profile .kit-row small,.guild-charter small { display:block; color:var(--kit-muted); margin-top:4px }
+.crew-skills,.crew-skills > span,.crew-profile .actions button,.company-summary .actions button { display:flex; align-items:center; gap:8px }
+.crew-skills { flex-wrap:wrap }
+.crew-profile .kit-iconbox,.company-summary .actions .kit-iconbox { width:26px; height:26px }
+.atlas-kit-active .guild-charter { display:flex; text-align:left; gap:14px; align-items:center; padding:12px; background:linear-gradient(110deg,#72512b42,#142338); border:1px solid var(--kit-rim) }
+.guild-charter strong { color:var(--kit-gold) }
+.guild-charter:hover { box-shadow:inset 0 0 12px #efc27130 }
+.guild-event { padding:14px; overflow-wrap:anywhere }
+.guild-event small { color:var(--kit-ice) }
+@media(max-width:600px) {
+  .guild-crest { width:49px; height:58px }
+  .guild-banner .kit-herotext { gap:12px; padding:44px 15px 16px }
+  .kit-company-overview .company-summary { gap:10px }
+}
 </style></head><body class="locked"><section id="gate" class="card" aria-live="polite"></section>
 <header class="header"><div id="kitTop" hidden></div><div class="sigil" aria-hidden="true">✥</div><div class="brand"><div class="eyebrow">Хроники расколотого мира</div><h1>Warcraft: Век Авантюристов</h1></div><div id="uxTools" class="ux-tools"></div><div class="head-actions"><button id="modeBtn" onclick="toggleMode()">Профиль</button><details class="visual-menu" id="atlasOperations" data-context-menu><summary aria-label="Настройки Атласа" title="Настройки Атласа">⋯</summary><div class="visual-menu-panel"><button id="navIconBtn" onclick="editNavIcons()">Иконки меню</button><button id="exportBtn" onclick="exportData()">Экспорт JSON</button><button id="importBtn" onclick="document.getElementById('importFile').click()">Импорт</button></div></details><input id="importFile" type="file" accept=".json,application/json" hidden></div></header><div id="uxAchievementPopup" class="ux-ach-popup" hidden role="status"></div>
 <nav class="nav" id="nav"></nav><div class="status" id="status"></div><main id="main"></main><footer class="footer">Warcraft: Век Авантюристов · D&D 2024 / домашние правила Вольной компании</footer>
@@ -4785,7 +4824,7 @@ const CAMP_DETAILS={
 const CAMP_COST=[100,300,750];
 const safeImage=v=>typeof v==='string'&&/^data:image\/(png|jpeg|webp|gif|bmp|avif);base64,[A-Za-z0-9+/=\s]+$/i.test(v)?v:remoteImageURL(v);
 function portalData(){prepareV4(S);S.portal??={};for(const k of Object.keys(PORTAL))if(!Array.isArray(S.portal[k]))S.portal[k]=[];S.company.development=Math.max(0,int(S.company.development??0));prepareAffiliations(S);prepareDiplomacy(S);prepareAchievements(S);installAchievementCatalog(S);return S.portal}
-function published(k,x){return !x.hidden&&(k!=='news'&&k!=='rumors'&&k!=='mail'||(n(x.year,27)<S.company.year||n(x.year,27)===S.company.year&&n(x.day,1)<=S.company.day))&&(k!=='achievements'||x.closed||!x.secret||visibleGrants(x).length>0)}
+function published(k,x){return !x.hidden&&(k!=='mail'||letterVisible(x,actor))&&(k!=='news'&&k!=='rumors'&&k!=='mail'||(n(x.year,27)<S.company.year||n(x.year,27)===S.company.year&&n(x.day,1)<=S.company.day))&&(k!=='achievements'||x.closed||!x.secret||visibleGrants(x).length>0)}
 function seen(k,x){return !player||published(k,x)}
 function publicItems(k){return portalData()[k].filter(x=>published(k,x))}
 function locLabel(id){const a=node(id);return a&&visibleNode(a)?a.name:''}
@@ -10252,7 +10291,7 @@ register("demo", "master", (s) => {
   e.demo = true;
 });
 
-function bagTransfer(stackId) {
+function bagTransfer(stackId, recipient = "") {
   const x = S.company.inventory.find((item) => item.id === stackId),
     hero = x?.owner?.slice(7);
   if (
@@ -10262,6 +10301,7 @@ function bagTransfer(stackId) {
   )
     return;
   const members = S.company.members.filter(m => !player || !m.hidden);
+  if (recipient && !members.some(m => m.id===recipient)) return;
   const friends = members.filter(m => m.id !== hero && m.active !== false);
   commandForm(
     "Передача или разделение",
@@ -10279,7 +10319,7 @@ function bagTransfer(stackId) {
             m.id === hero ? "Разделить стопку" : memberName(m),
           ]),
       ],
-      "",
+      recipient,
     ) + input("Количество", "qty", "number", 1, 'min="1" max="' + x.qty + '"'),
     "transfer",
     () => ({ hero, stack: stackId, to: val("to"), qty: num("qty") }),
@@ -10290,6 +10330,7 @@ function bagTransfer(stackId) {
     for (const b of recipients) b.setAttribute("aria-pressed",String(b.dataset.recipient === val("to")));
     $("qty").max = val("to") === hero ? x.qty-1 : x.qty;
   };
+  update();
   $("to").onchange = update;
   for (const b of recipients) b.onclick = () => {
     $("to").value = b.dataset.recipient;
@@ -14045,6 +14086,25 @@ function resourceAvailabilityReport(s) {
   }
   return [...missing.values()];
 }
+
+// Legacy campaign mail has no addresses and keeps its publication rules.
+function letterVisible(row,actor) {
+  return (!row.fromHero && !row.toHero) || !!actor && (owned(actor,row.fromHero) || owned(actor,row.toHero));
+}
+register("companyLetter","hero",(s,p,actor) => {
+  const sender = heroOf(s,p.hero), recipient = heroOf(s,p.to);
+  requireThat(sender !== recipient && !sender.hidden && !recipient.hidden,"Выберите видимого товарища");
+  requireThat(actor.role==="master" || !playerLayout(s.settings?.playerLayout).hidden.includes("mail"),"Почта отключена");
+  requireThat(typeof p.title==="string" && p.title.trim() && p.title.length<=100,"Введите тему до 100 символов");
+  requireThat(typeof p.body==="string" && p.body.trim() && p.body.length<=4000,"Введите письмо до 4000 символов");
+  requireThat(![p.title,p.body].some(text => /^(atlas-storage:|data:image\/)/i.test(text.trim())),"Отправьте письмо обычным текстом");
+  const name = m => m.name || m.role || "Участник";
+  s.portal ??= {};
+  (s.portal.mail ??= []).unshift({
+    id:crypto.randomUUID(),title:p.title.trim(),body:p.body.trim(),source:name(sender)+" → "+name(recipient),
+    category:"Письмо героя",day:s.company.day,year:s.company.year,fromHero:sender.id,toHero:recipient.id,
+  });
+});
 
 function gameIcon(symbol, image) {
   const url = safeImage(image) || safeImage(symbol);
@@ -18193,14 +18253,24 @@ function renderGazette() {
     };
   bindPortalSearch(renderGazette);
 }
+function companyTimeline() {
+  const kinds = {travel:["Путь","map"],camp:["Лагерь","camp"],company:["Компания","company"],
+    contract:["Задание","contracts"],faction:["Фракция","factions"],story:["Сюжет"],session:["Встреча"],event:["Событие"]};
+  const rows = visiblePortalRows("chronicle").map(x => ({...x,entry:true}));
+  if (panelVisible("journal")) for (const e of S.journal) {
+    if (e.hidden || e.archived || !Object.hasOwn(kinds,e.kind)) continue;
+    const [category,page] = kinds[e.kind];
+    if (page && !panelVisible(page)) continue;
+    rows.push({title:e.title,category,year:e.year,day:e.day,body:e.kind==="contract" ? "" : e.text});
+  }
+  return rows.sort((a,b) => n(b.year,S.company.year)-n(a.year,S.company.year) || n(b.day)-n(a.day));
+}
 function renderChronicle() {
-  const rows = visiblePortalRows("chronicle")
-    .filter((x) => portalQuery(x))
-    .sort((a, b) => n(b.year) - n(a.year) || n(b.day) - n(a.day));
+  const rows = companyTimeline().filter(x => portalQuery(x));
   $("main").innerHTML =
     '<div class="screen visual-screen">' +
     sectionHeader(
-      "Летопись Вольной компании",
+      "Летопись · "+S.company.name,
       "История отряда в приключениях и открытиях.",
       portalCreate("chronicle", "Добавить запись"),
     ) +
@@ -18211,7 +18281,9 @@ function renderChronicle() {
     (rows.length && !safeImage(S.settings.visual?.covers?.chronicle)
       ? sectionArt("", "cover", "", "kit-chronicle-cover", kitArtUrl("camp")) : "") +
     '<div class="chronicle-timeline">' +
-    (rows.map((x) => editorialCard("chronicle", x)).join("") ||
+    (rows.map(x => x.entry ? editorialCard("chronicle",x) :
+      '<article class="editorial-card guild-event"><small>'+esc(portalDate(x)+" · "+x.category)+'</small><h3>'+
+      esc(x.title)+'</h3>'+(x.body ? '<p class="record-body">'+esc(x.body)+'</p>' : "")+'</article>').join("") ||
       emptyScene(
         searchText
           ? "Ничего не найдено."
@@ -20450,6 +20522,8 @@ function renderMail() {
         <p class="record-body">${esc(letter.body || "Текст письма пока пуст.")}</p>
         ${!player && letter.notes ? '<p class="record-body kit-letter-note">' + esc(letter.notes) + '</p>' : ""}
         <div class="actions">
+          ${letter.fromHero && owned(actor,letter.toHero) && companyPeer(letter.fromHero,letter.toHero)
+            ? visualAction("Ответить","companyLetter("+jsid(letter.fromHero)+","+jsid(letter.toHero)+")","primary") : ""}
           ${uxFavButton("mail", letter.id)}
           ${locLabel(letter.location) ? uxBtn("node", letter.location, locLabel(letter.location)) : ""}
           ${!player && !letter.read ? visualAction("Отметить прочитанным", "markMail(" + jsid(letter.id) + ")") : ""}
@@ -20704,24 +20778,101 @@ function companyCard(name, role, member, action, details = "", extra = "", oppor
     kitAvatar(member) + '<span class="kit-grow"><strong>' + esc(name) + '</strong><small>' + esc(role) +
     '</small>' + (opportunity ? '<small class="company-opportunity">' + esc(opportunity) + '</small>' : '') + '</span></button>' + details + '</article>';
 }
+function companyPeer(id,hero=chosen()) {
+  if (!panelVisible("company.heroes") || previewReadOnly) return;
+  const member = companyHeroRows().find(m => m.id===id);
+  if (member && !member.hidden && hero && id!==hero && owned(actor,hero)) return member;
+}
+function companyLetter(id,hero=chosen()) {
+  const peer = companyPeer(id,hero);
+  if (!peer || !panelVisible("mail")) return;
+  const key = crypto.randomUUID();
+  form("Написать письмо",
+    '<p>'+esc(memberName(heroOf(S,hero))+" → "+memberName(peer))+'</p>'+
+    input("Тема","peerSubject","text","",'required maxlength="100"')+
+    area("Письмо","peerBody")+'<small>Письмо видят отправитель, адресат и мастер.</small>',
+    async () => {
+      await execute("companyLetter",{hero,to:id,title:val("peerSubject"),body:val("peerBody")},key);
+      const sent = S.portal.mail.find(x => x.fromHero===hero && x.toHero===id);
+      if (sent) uxMarkRead(["mail:"+sent.id]);
+      toast("Письмо отправлено","success");
+    },"Отправить");
+  $("peerBody").maxLength = 4000;
+  $("peerBody").required = true;
+}
+function companyGift(id) {
+  const peer = companyPeer(id);
+  if (!peer || !panelVisible("bags")) return;
+  const rows = S.company.inventory.filter(x => x.owner==="member:"+chosen() && x.qty>0 && inventoryAvailable(x) && canSeeStack(x));
+  openModal("Передать предмет · "+memberName(peer),rows.length ?
+    '<div class="inventory-slots">'+rows.map(slotButton).join("")+'</div>' :
+    emptyScene("В сумках нет вещей для передачи."));
+  for (const slot of $("modalBody").querySelectorAll("[data-inventory-id]"))
+    slot.onclick = () => bagTransfer(slot.dataset.inventoryId,id);
+}
+function crewProfile(id) {
+  const member = companyHeroRows().find(m => m.id===id);
+  if (!member || !panelVisible("company.heroes")) return;
+  const own = owned(actor,id), peer = companyPeer(id);
+  const p = own && S.engine.profiles?.[id];
+  const professions = p && panelVisible("hero.professions") ? S.engine.professions.filter(x =>
+    !x.archived && (!player || !x.hidden) && p.professions?.includes(x.id)) : [];
+  const gear = own && panelVisible("bags") && progressionEnabled(S) ?
+    S.company.inventory.filter(x => x.owner==="member:"+id && x.installed?.kind==="gear" && canSeeStack(x)) : [];
+  openModal(memberName(member),'<article class="crew-profile"><div class="kit-row">'+kitAvatar(member)+
+    '<div><strong>'+esc(member.name && member.role ? member.role : "Герой компании")+'</strong><small>'+esc(p ? kitHeroDescription(p) :
+      [member.race,member.class].filter(Boolean).join(" · "))+'</small></div></div>'+
+    (panelVisible("factions") ? affiliationBadge(member) : "")+
+    (panelVisible("hero.bio") ? '<p class="record-body">'+esc(member.bio || "Биография пока не записана.")+'</p>' : "")+
+    (professions.length ? '<h3>Профессии</h3><div class="crew-skills">'+professions.map(x =>
+      '<span>'+professionIcon(x)+esc(x.name)+'</span>').join("")+'</div>' : "")+
+    (gear.length ? '<h3>Экипировка</h3>'+gearSlots(gear) : "")+
+    (own && panelVisible("achievements") && panelVisible("personalAchievements") ? personAchievements("hero",id) : "")+
+    '<div class="actions">'+(own ? kitLink("Мой герой","openHeroProfile("+jsid(id)+")","company") : "")+
+    (peer && panelVisible("mail") ? kitLink("Написать","companyLetter("+jsid(id)+")","mail") : "")+
+    (peer && panelVisible("bags") ? kitLink("Передать предмет","companyGift("+jsid(id)+")","bank") : "")+
+    '</div></article>');
+}
+function companyBusiness() {
+  const work = [];
+  if (panelVisible("contracts")) for (const q of S.contracts.filter(q => !q.hidden && !q.archived && q.status==="active" &&
+    (!q.hero_id || owned(actor,q.hero_id))).slice(0,2))
+    work.push(kitHomeRow(q.title,questPlace(q) || "Задание компании","contracts","openMapQuest("+jsid(q.id)+")"));
+  if (progressionEnabled(S) && panelVisible("camp.construction"))
+    for (const p of companyProjects(S).filter(p => activeConstruction(p) && (!player || !p.hidden)).slice(0,2))
+      work.push(kitHomeRow(p.name || p.talent,timeLabel(p.left)+" осталось","camp","switchTab('camp')"));
+  if (panelVisible("chronicle")) {
+    const event = companyTimeline()[0];
+    work.push(kitHomeRow("Летопись",event?.title || "История компании","chronicle","switchTab('chronicle')"));
+  }
+  return work.length ? '<section class="kit-panel company-work"><h3>Дела компании</h3>'+work.join("")+'</section>' : "";
+}
 function renderCompany() {
   const c = S.company, art = safeImage(S.settings.visual?.covers?.company) || kitArtUrl("party");
   const roster = companyHeroRows().map((m) => {
     const id = jsid(m.id);
-    const details = !player ? visualMenu("Управление героем",
+    const manage = !player ? visualMenu("Управление героем",
       visualAction("Настроить героя", "editMember(" + id + ")") +
       visualAction("Переименовать", "renameHero(" + id + ")") +
       visualAction("Удалить", "removeMember(" + id + ")", "danger")) : "";
-    return companyCard(memberName(m), m.role || "Герой", m,
-      owned(actor, m.id) && panelVisible("hero") ? "openHeroProfile(" + id + ")" : "openAffPerson('hero'," + id + ")",
+    const direct = owned(actor,m.id) && panelVisible("hero");
+    const details = (direct ? '<button class="crew-info" title="Досье героя" aria-label="Досье · '+esc(memberName(m))+
+      '" onclick="crewProfile('+id+')">'+uiIcon("people")+'</button>' : "") + manage;
+    return companyCard(memberName(m), m.name && m.role && m.name!==m.role ? m.role :
+      (m.id===chosen() ? "Активный герой" : "Герой компании"), m,
+      direct ? "openHeroProfile(" + id + ")" : "crewProfile(" + id + ")",
       details, 'data-hero="' + esc(m.id) + '"');
   });
   const allCompanions = visiblePortalRows("people").filter((npc) => npc.participation?.companion);
   const former = (npc) => ["left", "dead"].includes(npc.participation.companion.state);
+  const opportunities = new Map();
+  if (panelVisible("company.companions")) for (const entry of companionRows("")) {
+    if (!entry.reason && !opportunities.has(entry.npc.id)) opportunities.set(entry.npc.id,entry.action.name);
+  }
   const card = (npc) => companyCard(npc.title,
     [npc.participation.companion.role, companionStates[npc.participation.companion.state]].filter(Boolean).join(" · "),
     npc, "openPortalRecord('people'," + jsid(npc.id) + ")", "", "",
-    npc.participation.actions?.[0]?.name || "");
+    opportunities.get(npc.id) || "");
   const companions = allCompanions.filter((npc) => !former(npc)).map(card);
   const departed = allCompanions.filter(former).map(card);
   const staff = companySpecialists(S).filter((row) => !player || !row.hidden).map((row) =>
@@ -20736,31 +20887,33 @@ function renderCompany() {
     visualAction("Создать героя", "editMember()") +
     visualAction("Назначить NPC", "chooseCompanyNpc()")) : "";
   $("main").innerHTML = `<div class="atlas-kit kit-company-overview">
-    <section class="kit-wideart"><img class="kit-cover-image" src="${esc(art)}" alt="">
-      <div class="kit-herotext"><div class="eyebrow">Компания · ${esc(dayLabel())}</div><h2>${esc(c.name)}</h2>
-      <p>${esc(locLabel(c.location))}</p></div><div class="kit-hero-actions">${admin}</div>
+    <section class="kit-wideart guild-banner"><img class="kit-cover-image" src="${esc(art)}" alt="">
+      <div class="kit-herotext"><div class="guild-crest" aria-hidden="true">${navIcon("company","⚑")}</div><div><div class="eyebrow">Компания · ${esc(dayLabel())}</div><h2>${esc(c.name)}</h2>
+      <p>${esc([locLabel(c.location),phases[S.journey ? "travel" : S.engine.phase]].filter(Boolean).join(" · "))}</p></div></div><div class="kit-hero-actions">${admin}</div>
     </section>
     <div class="company-summary">
       <section data-panel="company.charter" class="kit-panel"><h3>Хартия</h3><p class="record-body">${esc(c.notes || "Хартия пока не заполнена.")}</p></section>
       <section data-panel="company.treasury" class="kit-panel"><h3>Общая казна</h3><div class="hero-wallet"><strong>${atlasMeter("company",c.gold,"gold")}</strong>
         ${!player ? visualMenu("Управление казной", visualAction("Операция с казной", "treasury()") + visualAction("Установить остаток", "setGold()")) : ""}
       </div><div class="actions">${kitLink("Общий банк", "switchTab('bank')", "bank")}${kitLink("Лагерь", "switchTab('camp')", "camp")}</div></section>
+      ${companyBusiness()}
     </div>
-    ${companyRosterSection("Герои", roster, "companyHeroes")}
+    ${companyRosterSection("Герои", roster, "companyHeroes",kitHeroSelect(chosen()))}
     ${companyRosterSection("Спутники", companions, "companyCompanions", !player ? kitLink("Пригласить спутника", "chooseCompanyNpc(true)", "people", "primary") : "")}
     ${panelVisible("company.companions") && departed.length ? '<details class="kit-panel"><summary>Бывшие спутники</summary><div class="company-roster">' + departed.join("") + '</div></details>' : ""}
-    ${companyRosterSection("Специалисты", staff, "companyStaff")}
+    ${companyRosterSection("Специалисты", staff, "companyStaff", !player ? visualAction("Назначить специалиста","chooseCompanyNpc()") : "")}
     <div class="company-summary">
       <section data-panel="company.letters" class="kit-panel"><div class="kit-subhead"><h3>Верительные грамоты</h3>
         ${!player ? kitLink("Выдать грамоту", "charterDialog()", "contracts", "primary") : ""}</div>
         ${charterCollection(charters)}</section>
-      <section data-panel="company.awards" class="kit-panel"><h3>Коллективные достижения</h3>${achievements.slice(0, 3).map((a) =>
+      <section data-panel="company.awards" class="kit-panel"><h3>Коллективные достижения</h3>${achievements.length ? "" : '<p class="muted">У компании пока нет наград.</p>'}${achievements.slice(0, 3).map((a) =>
         kitHomeRow(a.title, "", "achievements", "openPortalRecord('achievements'," + jsid(a.id) + ")")).join("")}
         ${visualAction("Все достижения компании", "openCompanyAchievements()")}
       </section>
     </div>
   </div>`;
   filterPlayerPanels($("main"));
+  bindKitHero();
 }
 
 const companionSurfaces = {
@@ -24492,7 +24645,8 @@ function viewCharter(id) {
 }
 function charterCollection(rows) {
   return '<div class="company-charters">' + rows.map((f) =>
-    kitHomeRow(f.name, "Открыть документ", "contracts", "viewCharter(" + jsid(f.id) + ")"),
+    '<button class="guild-charter" onclick="viewCharter('+jsid(f.id)+')">'+libraryIcon(f,iconDefaults.nav.contracts)+
+    '<span><strong>'+esc(f.name)+'</strong><small>'+esc(excerpt(f.charter,72))+'</small></span></button>',
   ).join("") + (!rows.length ? '<p class="muted">У компании пока нет грамот.</p>' : "") + '</div>';
 }
 

@@ -2945,3 +2945,42 @@ details[open] .outing-samples { display:none }
 @media(max-width:800px) {
   .atlas-kit-active .inventory-inspector .inventory-back { display:block; min-height:44px; margin-bottom:10px }
 }
+
+/* Company hall */
+.kit-company-overview .guild-banner { min-height:clamp(185px,17vw,255px); border-radius:12px }
+.guild-banner .kit-herotext { display:flex; gap:20px; align-items:center; padding:clamp(18px,3vw,40px); overflow-wrap:anywhere }
+.guild-banner .kit-herotext h2 { font-size:clamp(32px,4vw,60px); line-height:1.04; margin:6px 0 }
+.guild-crest { display:grid; place-items:center; flex:none; width:80px; height:94px; background:linear-gradient(145deg,#ffe4a3,#a0773b); clip-path:polygon(0 0,100% 0,100% 76%,50% 100%,0 76%) }
+.guild-crest::before { content:""; grid-area:1/1; width:95%; height:96%; clip-path:inherit; background:linear-gradient(#283f59,#101d36) }
+.guild-crest :is(svg,img) { grid-area:1/1; width:55%; height:auto; max-height:60%; object-fit:cover; color:var(--kit-gold); z-index:1; margin-bottom:12% }
+.kit-company-overview .company-summary { margin:18px 0; gap:16px }
+.kit-company-overview .company-summary > section { min-width:0; overflow-wrap:anywhere; padding:18px }
+.kit-company-overview .company-summary h3,.kit-company-overview .kit-subhead { margin:0 0 10px }
+.company-summary .record-body { max-height:165px; overflow:auto }
+.kit-company-overview .kit-subhead { flex-wrap:wrap; gap:10px }
+.kit-company-overview .kit-subhead select { max-width:100%; width:auto }
+.kit-company-overview .company-roster { grid-template-columns:repeat(auto-fill,minmax(min(100%,265px),1fr)); margin:10px 0 22px }
+.kit-company-overview .company-member { min-width:0; gap:0 }
+.kit-company-overview .company-member:hover { border-color:#6ab8e590; box-shadow:0 0 14px var(--kit-glow) }
+.kit-company-overview .company-member-open { padding:13px; min-height:82px; overflow-wrap:anywhere }
+.kit-company-overview .company-member-open strong,.crew-profile .kit-row strong { color:var(--kit-gold); font:600 20px/1.1 Alegreya,serif }
+.kit-company-overview .company-member-open .company-opportunity { color:var(--kit-ice) }
+.kit-company-overview .crew-info { min-width:42px; min-height:44px; padding:5px; background:none; border:none; margin-right:6px }
+.kit-company-overview .crew-info .kit-iconbox { width:27px; height:27px }
+.kit-company-overview .company-member:has(.crew-info) .company-member-open { padding-right:4px }
+.kit-company-overview .company-member:has(.visual-menu) .crew-info { margin-right:48px }
+.crew-profile { display:grid; gap:14px; overflow-wrap:anywhere }
+.crew-profile .kit-row small,.guild-charter small { display:block; color:var(--kit-muted); margin-top:4px }
+.crew-skills,.crew-skills > span,.crew-profile .actions button,.company-summary .actions button { display:flex; align-items:center; gap:8px }
+.crew-skills { flex-wrap:wrap }
+.crew-profile .kit-iconbox,.company-summary .actions .kit-iconbox { width:26px; height:26px }
+.atlas-kit-active .guild-charter { display:flex; text-align:left; gap:14px; align-items:center; padding:12px; background:linear-gradient(110deg,#72512b42,#142338); border:1px solid var(--kit-rim) }
+.guild-charter strong { color:var(--kit-gold) }
+.guild-charter:hover { box-shadow:inset 0 0 12px #efc27130 }
+.guild-event { padding:14px; overflow-wrap:anywhere }
+.guild-event small { color:var(--kit-ice) }
+@media(max-width:600px) {
+  .guild-crest { width:49px; height:58px }
+  .guild-banner .kit-herotext { gap:12px; padding:44px 15px 16px }
+  .kit-company-overview .company-summary { gap:10px }
+}

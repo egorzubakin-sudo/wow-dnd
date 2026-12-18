@@ -500,3 +500,19 @@ assert.deepEqual([...new Uint8Array(await mediaResponse.arrayBuffer())],[7,8,9])
   assert(!JSON.stringify(otherView()).includes(answer.result));
   console.log("Free quest answers, shared locks, privacy, costs and single reward passed");
 }
+
+{
+  const args={hero:"hero",to:"other",title:"У переправы",body:"LETTER_ONLY_FOR_PLAYERS"};
+  const doc=mutateGame(access(player),"companyLetter",args,"crew-letter");
+  const viewFor=heroes=>gameView(doc,{...access(player),actor:{...actors[player],heroes}});
+  assert.equal(viewFor(["hero"]).portal.mail[0].body,args.body);
+  assert.equal(viewFor(["other"]).portal.mail[0].fromHero,"hero");
+  assert(!JSON.stringify(viewFor([])).includes(args.body));
+  assert.equal(gameView(doc,access(master)).portal.mail[0].body,args.body);
+  assert.throws(()=>mutateGame(access(player),"companyLetter",{...args,hero:"other",to:"hero"},"spoof"));
+  assert.throws(()=>mutateGame(access(player,doc),"companyLetter",args,"crew-letter"));
+  const off=structuredClone(doc);
+  off.settings.playerLayout={hidden:["mail"]};
+  assert.throws(()=>mutateGame(access(player,off),"companyLetter",args,"disabled"));
+  console.log("Company correspondence permissions passed");
+}

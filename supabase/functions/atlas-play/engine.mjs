@@ -5460,6 +5460,25 @@ function resourceAvailabilityReport(s) {
   return [...missing.values()];
 }
 
+// Legacy campaign mail has no addresses and keeps its publication rules.
+function letterVisible(row,actor) {
+  return (!row.fromHero && !row.toHero) || !!actor && (owned(actor,row.fromHero) || owned(actor,row.toHero));
+}
+register("companyLetter","hero",(s,p,actor) => {
+  const sender = heroOf(s,p.hero), recipient = heroOf(s,p.to);
+  requireThat(sender !== recipient && !sender.hidden && !recipient.hidden,"Выберите видимого товарища");
+  requireThat(actor.role==="master" || !playerLayout(s.settings?.playerLayout).hidden.includes("mail"),"Почта отключена");
+  requireThat(typeof p.title==="string" && p.title.trim() && p.title.length<=100,"Введите тему до 100 символов");
+  requireThat(typeof p.body==="string" && p.body.trim() && p.body.length<=4000,"Введите письмо до 4000 символов");
+  requireThat(![p.title,p.body].some(text => /^(atlas-storage:|data:image\/)/i.test(text.trim())),"Отправьте письмо обычным текстом");
+  const name = m => m.name || m.role || "Участник";
+  s.portal ??= {};
+  (s.portal.mail ??= []).unshift({
+    id:crypto.randomUUID(),title:p.title.trim(),body:p.body.trim(),source:name(sender)+" → "+name(recipient),
+    category:"Письмо героя",day:s.company.day,year:s.company.year,fromHero:sender.id,toHero:recipient.id,
+  });
+});
+
 const TRADE_CATEGORY = "Торговые товары";
 const TRADE_NAMES = {
   mining: "Ящик руды", herbalism: "Тюк трав", skinning: "Тюк шкур",
@@ -6779,6 +6798,10 @@ function gameView(state, access) {
       !["news", "rumors", "mail"].includes(key) ||
       (row.year || 27) < c.year || (row.year || 27) === c.year && (row.day || 1) <= c.day,
     ).flatMap((row) => {
+      if (key === "mail" && (row.fromHero || row.toHero)) {
+        if (!letterVisible(row,a)) return [];
+        return [projectFields(row,publicEntry+" fromHero toHero")];
+      }
       if (key === "achievements") {
         const grants = (row.grants || []).filter((g) => g.recipient === "company" ||
           g.recipient?.startsWith("hero:") && mine.has(g.recipient.slice(5)));
@@ -7049,7 +7072,7 @@ function initializeGame(document) {
   refreshStayRegion(state);
   return state;
 }
-const heroCommands = new Set("profile roll rest schedule resolvePlan transfer withdraw merge gather project craft work cancelProject train studyProfession disenchant enchant assemble quest tradeDeal tradeDonation deliverGoods companionRequest learnBlueprint inventoryBatch campWork campMaterials studyRecipe".split(" "));
+const heroCommands = new Set("companyLetter profile roll rest schedule resolvePlan transfer withdraw merge gather project craft work cancelProject train studyProfession disenchant enchant assemble quest tradeDeal tradeDonation deliverGoods companionRequest learnBlueprint inventoryBatch campWork campMaterials studyRecipe".split(" "));
 function authorizeGameCommand(state, access, name, args) {
   const a = access.actor;
   if (a.role === "master") return;

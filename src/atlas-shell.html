@@ -183,7 +183,7 @@ const CAMP_DETAILS={
 const CAMP_COST=[100,300,750];
 const safeImage=v=>typeof v==='string'&&/^data:image\/(png|jpeg|webp|gif|bmp|avif);base64,[A-Za-z0-9+/=\s]+$/i.test(v)?v:remoteImageURL(v);
 function portalData(){prepareV4(S);S.portal??={};for(const k of Object.keys(PORTAL))if(!Array.isArray(S.portal[k]))S.portal[k]=[];S.company.development=Math.max(0,int(S.company.development??0));prepareAffiliations(S);prepareDiplomacy(S);prepareAchievements(S);installAchievementCatalog(S);return S.portal}
-function published(k,x){return !x.hidden&&(k!=='news'&&k!=='rumors'&&k!=='mail'||(n(x.year,27)<S.company.year||n(x.year,27)===S.company.year&&n(x.day,1)<=S.company.day))&&(k!=='achievements'||x.closed||!x.secret||visibleGrants(x).length>0)}
+function published(k,x){return !x.hidden&&(k!=='mail'||letterVisible(x,actor))&&(k!=='news'&&k!=='rumors'&&k!=='mail'||(n(x.year,27)<S.company.year||n(x.year,27)===S.company.year&&n(x.day,1)<=S.company.day))&&(k!=='achievements'||x.closed||!x.secret||visibleGrants(x).length>0)}
 function seen(k,x){return !player||published(k,x)}
 function publicItems(k){return portalData()[k].filter(x=>published(k,x))}
 function locLabel(id){const a=node(id);return a&&visibleNode(a)?a.name:''}

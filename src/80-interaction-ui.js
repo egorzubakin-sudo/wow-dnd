@@ -16,6 +16,7 @@ function viewCharter(id) {
 }
 function charterCollection(rows) {
   return '<div class="company-charters">' + rows.map((f) =>
-    kitHomeRow(f.name, "Открыть документ", "contracts", "viewCharter(" + jsid(f.id) + ")"),
+    '<button class="guild-charter" onclick="viewCharter('+jsid(f.id)+')">'+libraryIcon(f,iconDefaults.nav.contracts)+
+    '<span><strong>'+esc(f.name)+'</strong><small>'+esc(excerpt(f.charter,72))+'</small></span></button>',
   ).join("") + (!rows.length ? '<p class="muted">У компании пока нет грамот.</p>' : "") + '</div>';
 }

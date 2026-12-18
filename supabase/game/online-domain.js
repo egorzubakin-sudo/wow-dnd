@@ -75,6 +75,10 @@ function gameView(state, access) {
       !["news", "rumors", "mail"].includes(key) ||
       (row.year || 27) < c.year || (row.year || 27) === c.year && (row.day || 1) <= c.day,
     ).flatMap((row) => {
+      if (key === "mail" && (row.fromHero || row.toHero)) {
+        if (!letterVisible(row,a)) return [];
+        return [projectFields(row,publicEntry+" fromHero toHero")];
+      }
       if (key === "achievements") {
         const grants = (row.grants || []).filter((g) => g.recipient === "company" ||
           g.recipient?.startsWith("hero:") && mine.has(g.recipient.slice(5)));
@@ -345,7 +349,7 @@ function initializeGame(document) {
   refreshStayRegion(state);
   return state;
 }
-const heroCommands = new Set("profile roll rest schedule resolvePlan transfer withdraw merge gather project craft work cancelProject train studyProfession disenchant enchant assemble quest tradeDeal tradeDonation deliverGoods companionRequest learnBlueprint inventoryBatch campWork campMaterials studyRecipe".split(" "));
+const heroCommands = new Set("companyLetter profile roll rest schedule resolvePlan transfer withdraw merge gather project craft work cancelProject train studyProfession disenchant enchant assemble quest tradeDeal tradeDonation deliverGoods companionRequest learnBlueprint inventoryBatch campWork campMaterials studyRecipe".split(" "));
 function authorizeGameCommand(state, access, name, args) {
   const a = access.actor;
   if (a.role === "master") return;

@@ -274,6 +274,8 @@ function renderMail() {
         <p class="record-body">${esc(letter.body || "Текст письма пока пуст.")}</p>
         ${!player && letter.notes ? '<p class="record-body kit-letter-note">' + esc(letter.notes) + '</p>' : ""}
         <div class="actions">
+          ${letter.fromHero && owned(actor,letter.toHero) && companyPeer(letter.fromHero,letter.toHero)
+            ? visualAction("Ответить","companyLetter("+jsid(letter.fromHero)+","+jsid(letter.toHero)+")","primary") : ""}
           ${uxFavButton("mail", letter.id)}
           ${locLabel(letter.location) ? uxBtn("node", letter.location, locLabel(letter.location)) : ""}
           ${!player && !letter.read ? visualAction("Отметить прочитанным", "markMail(" + jsid(letter.id) + ")") : ""}
