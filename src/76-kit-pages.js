@@ -119,7 +119,7 @@ function homePhasePanel(hero, stay, active, phase, chronicle) {
     detail = hero ? timeLabel(remaining(S, hero)) + " доступно герою" : "Выберите героя";
     const activities = panelVisible("stay.gathering") && hero && owned(actor, hero) ? S.engine.professions.filter((p) =>
       p.kind === "gathering" && !activityState(hero, p, stay).reason) : [];
-    const errands = hero && owned(actor, hero) ? S.contracts.filter((q) => q.type === "local" && questAvailable(S, q, hero)) : [];
+    const errands = hero && owned(actor, hero) ? S.contracts.filter((q) => playableErrand(q,hero)) : [];
     const projects = S.engine.projects.filter((p) => p.status === "active" && p.hero === hero);
     controls = !panelVisible("stay") ? "" : kitLink("Открыть стоянку", "switchTab('stay')", "stay", "primary") +
 

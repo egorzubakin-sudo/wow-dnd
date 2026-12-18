@@ -558,7 +558,7 @@ function drawKitStayTasks(hero, stay, master) {
   }
   if (hero && owned(actor, hero)) {
     const local = S.contracts.filter(
-      (q) => q.type === "local" && questAvailable(S, q, hero),
+      (q) => playableErrand(q,hero),
     );
     if (local[0])
       task(

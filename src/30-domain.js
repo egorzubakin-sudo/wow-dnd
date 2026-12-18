@@ -56,34 +56,40 @@ function adventure(s) {
     e[k] ??= [];
   return e;
 }
-function questAvailable(s, q, hero) {
-  const e = adventure(s),
-    t = currentStay(s),
-    c = q.conditions || {};
-  if (
-    q.type === "delivery" || q.type === "local" && !t ||
-    q.hero_id && q.hero_id !== hero || q.phase && q.phase !== s.engine.phase ||
-    ["locked", "done", "failed", "cancelled", "paused", "draft"].includes(q.status) ||
-    q.archived ||
-    q.conditionsUnavailable ||
-    q.hidden ||
-    (q.region_id && q.region_id !== (t?.region || regionAt(s,(s.nodes || []).find((n) => n.id === s.company.location))?.id)) ||
-    (q.location && q.location !== (t?.location || s.company.location))
-  )
-    return false;
-  if (!meetsConditions(s, hero, c) || pendingErrands(s, q.recipient === "company" ? null : hero).some((row) => row.quest === q.id)) return false;
-  return !e.completions.some(
-    (r) =>
-      (r.hero === hero || q.recipient === "company" && r.success !== false) &&
-      r.quest === q.id &&
-      (q.repeat === "stay"
-        ? r.stay === t?.id
-        : q.repeat === "day"
-          ? r.day === s.company.day
-          : q.period
-            ? s.company.day - r.day < q.period
-            : true),
-  );
+function questOnCooldown(s,q,hero) {
+  const t = currentStay(s);
+  return s.engine.completions.some(r =>
+    (r.hero === hero || q.recipient === "company" && r.success !== false) && r.quest === q.id &&
+    (q.repeat === "stay" ? r.stay === t?.id : q.repeat === "day" ? r.day === s.company.day :
+      q.period ? s.company.day - r.day < q.period : true));
+}
+function questBlock(s,q,hero) {
+  adventure(s);
+  const t = currentStay(s);
+  if (!hero) return "Выберите героя";
+  if (q.hidden || q.archived || q.type === "delivery" ||
+      ["locked","done","failed","cancelled","paused","draft"].includes(q.status)) return "Задание закрыто";
+  if (q.hero_id && q.hero_id !== hero) return "Для другого героя";
+  if (q.companyPending || pendingErrands(s,q.recipient === "company" ? null : hero).some(r => r.quest === q.id))
+    return "На рассмотрении";
+  if (q.companyCooldown || questOnCooldown(s,q,hero))
+    return q.repeat === "stay" ? "До следующей стоянки" : q.repeat === "day" ? "До завтра" :
+      q.period ? "Повтор через " + q.period + " дн. после попытки" : "Попытка использована";
+  if (q.type === "local" && (!t || s.engine.phase !== "stay")) return "Нужна стоянка";
+  if (q.phase && q.phase !== s.engine.phase) return "Другая фаза кампании";
+  if (q.location && q.location !== (t?.location || s.company.location)) return "В другом месте";
+  if (q.region_id && q.region_id !== (t?.region || regionAt(s,(s.nodes || []).find(n => n.id === s.company.location))?.id))
+    return "В другом регионе";
+  if (q.conditionsUnavailable || !meetsConditions(s,hero,q.conditions || {})) return "Не выполнены условия";
+  return "";
+}
+function questAvailable(s,q,hero) {
+  return !questBlock(s,q,hero);
+}
+function questOptionAllowed(s,q,hero,o) {
+  return o.quest_id === q.id && !o.hidden && !o.archived && !o.conditionsUnavailable &&
+    (!o.requires_unlock || hasProgressionUnlock(s,{hero,activity:"quest",faction:q.faction,event:o.event_tag},"unlock_option",o.id)) &&
+    meetsConditions(s,hero,o.conditions);
 }
 function grant(s, r, hero) {
   const h = hero ? profile(s, hero) : null;
@@ -216,7 +222,10 @@ register("errand", "master", (s, p) => {
   requireThat(!q.repeat || ["once","day","stay","period"].includes(q.repeat), "Некорректная периодичность");
   if (q.repeat === "period") integer(q.period, 1);
   if (prior) Object.assign(prior, q);
-  else s.contracts.push({ ...q, rewards: [] });
+  else {
+    const gold = integer(p.successGold ?? 0);
+    s.contracts.push({ ...q, rewards: gold ? [{type:"gold",amount:gold,when:"success",recipient:q.recipient}] : [] });
+  }
   for (const o of p.options) {
     const mode = errandMode(o);
     requireThat(o.name?.trim() && Object.hasOwn(errandModes, mode), "Проверьте вариант");
@@ -265,6 +274,7 @@ function finishErrand(s, entry, success, result, rewards) {
   adventure(s).completions.push({
     hero:entry.hero, quest:entry.quest, option:entry.option, stay:entry.stay, day:entry.day,
     year:entry.year, success, result:text, rewards:granted,
+    ...(entry.id ? {requestId:entry.id} : {choice:entry.choice}),
   });
   (s.journal ??= []).unshift({
     id: crypto.randomUUID(), kind: "contract", title: entry.title, text, hidden: true,
@@ -283,11 +293,12 @@ function resolveErrandRequest(s, request, p) {
 }
 register("quest", "hero", (s, p) => {
   const e = adventure(s), q = byId(s.contracts,p.quest);
-  const proposed = !p.option && q.allow_proposal && typeof p.message === "string" && p.message.trim() && p.message.length <= 4000;
-  const o = proposed ? {quest_id:q.id,name:p.message.trim(),mode:"master",hours:0,cost_gold:0,cost_item_id:""} : byId(e.solutions,p.option);
-  requireThat(q.type !== "delivery" && q.id === o.quest_id && !o.hidden && !o.archived && !o.conditionsUnavailable &&
-    (!o.requires_unlock || hasProgressionUnlock(s,{hero:p.hero,activity:"quest",faction:q.faction,event:o.event_tag},"unlock_option",o.id)) &&
-    (q.type !== "local" || s.engine.phase === "stay") && questAvailable(s, q, p.hero) && meetsConditions(s,p.hero,o.conditions), "Поручение недоступно");
+  const proposed = !p.option && q.allow_proposal;
+  if (proposed) requireThat(typeof p.message === "string" && p.message.trim() && p.message.length <= 4000,
+    "Опишите решение героя (до 4000 знаков)");
+  // A free answer inherits all quest costs. Only configured choices may override them.
+  const o = proposed ? {quest_id:q.id,name:p.message.trim(),mode:"master"} : byId(e.solutions,p.option);
+  requireThat(questAvailable(s,q,p.hero) && questOptionAllowed(s,q,p.hero,o), "Поручение недоступно");
   const cost = errandCost(s, q, p.hero, o);
   integer(cost.hours,0);
   integer(cost.gold,0);
@@ -308,7 +319,7 @@ register("quest", "hero", (s, p) => {
   const mode = errandMode(o);
   if (mode === "master") {
     (e.companionRequests ??= []).unshift({
-      ...entry, id:crypto.randomUUID(), kind:"errand", status:"pending", message:o.name,
+      ...entry, hours:cost.hours, gold:cost.gold, id:crypto.randomUUID(), kind:"errand", status:"pending", message:o.name,
       resolution:{ success:o.success, failure:o.failure, rewards:structuredClone(rewards) },
     });
     return;
@@ -323,7 +334,7 @@ register("quest", "hero", (s, p) => {
     e.rolls.unshift({ ...roll, hero:p.hero, label:q.title, showDC:!o.secret && currentStay(s)?.showDC !== false });
     success = roll.success;
   }
-  finishErrand(s, entry, success, success ? o.success : o.failure, rewards);
+  finishErrand(s, {...entry,choice:o.name}, success, success ? o.success : o.failure, rewards);
 });
 register("session", "master", (s, p) => {
   const e = adventure(s);

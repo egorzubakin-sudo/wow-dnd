@@ -210,6 +210,9 @@ function gameView(state, access) {
     portal,
     contracts: contracts.map((row) => ({
       ...projectFields(row, "id type title desc objectives employer faction location status reward rewardRevealed hours repeat allow_proposal recipient phase period consignee due_day due_year stock_source reward_recipient"),
+      // Share a company lock without disclosing another hero's answer.
+      ...(row.recipient === "company" && pendingErrands(state).some(r => r.quest === row.id) ? {companyPending:true} : {}),
+      ...(row.recipient === "company" && questOnCooldown(state,row,null) ? {companyCooldown:true} : {}),
       ...(conditionRefs.npc.has(row.giver) ? {giver:row.giver} : {}),
       ...(regionIds.has(row.region_id) ? {region_id:row.region_id} : {}),
       ...(mine.has(row.hero_id) ? {hero_id:row.hero_id} : row.hero_id ? {hero_id:"unassigned"} : {}),
@@ -285,7 +288,7 @@ function gameView(state, access) {
           ...publicConditionState(row),
         })),
       completions: entries.map((row) => ({
-        ...projectFields(row,"hero quest option stay day year success"),
+        ...projectFields(row,"hero quest option stay day year success requestId choice"),
         ...(recentErrands.has(row) ? {result:row.result, rewards:(row.rewards || []).filter(rewardVisible)
           .map((reward) => projectFields(reward,rewardFields))} : {}),
       })),

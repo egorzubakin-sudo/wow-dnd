@@ -464,3 +464,39 @@ assert.deepEqual([...new Uint8Array(await mediaResponse.arrayBuffer())],[7,8,9])
   assert.equal(document.settings.playerLayout,undefined);
   console.log("Player layout access, projection and reset passed");
 }
+
+{
+  document = initializeGame(fixture);
+  const post = (who,name,args) => call(who,command(name,args,revision));
+  const offer = {title:"Помочь дозору",type:"local",recipient:"company",repeat:"once",options:[],
+    allow_proposal:true,hours:2,cost_gold:3,cost_item_id:"ore",cost_quantity:1,successGold:4};
+  assert.equal((await post(player,"errand",offer)).status,422);
+  assert.equal((await post(master,"errand",offer)).status,200);
+  const quest = document.contracts.at(-1).id;
+  const reply = {hero:"hero",quest,message:"Передам руду стражнику",hours:0,cost_gold:0};
+  const before = JSON.stringify(document);
+  assert.equal((await post(player,"quest",reply)).status,422);
+  assert.equal(JSON.stringify(document),before);
+  document.company.inventory.push({id:"ore-payment",item_id:"ore",qty:2,name:"Руда",owner:"member:hero"});
+  assert.equal((await post(player,"quest",{...reply,message:"   "})).status,422);
+  const sent = await post(player,"quest",reply);
+  assert.equal(sent.status,200,sent.data.error);
+  const request = sent.data.document.engine.companionRequests[0];
+  assert.equal(request.message,reply.message);
+  assert.equal(request.resolution,undefined);
+  assert.equal((await post(player,"quest",reply)).status,422);
+  const otherView = () => gameView(document,{...access(player),actor:{...actors[player],heroes:["other"]}});
+  assert.equal(otherView().contracts.find(q=>q.id===quest).companyPending,true);
+  assert(!JSON.stringify(otherView()).includes(reply.message));
+  const answer = {id:request.id,approve:true,result:"Пост укреплён"};
+  assert.equal((await post(master,"resolveCompanionRequest",answer)).status,200);
+  assert.equal((await post(master,"resolveCompanionRequest",answer)).status,422);
+  assert.equal(document.company.gold,fixture.company.gold+4);
+  assert.equal(document.engine.profiles.hero.wallet,7);
+  assert.equal(document.engine.stays[0].spent.hero,2);
+  assert.equal(document.company.inventory.find(r=>r.id==="ore-payment").qty,1);
+  assert.equal(document.engine.completions.at(-1).requestId,request.id);
+  assert.equal(document.engine.companionRequests[0].result,answer.result);
+  assert(!JSON.stringify(otherView()).includes(answer.result));
+  console.log("Free quest answers, shared locks, privacy, costs and single reward passed");
+}

@@ -118,7 +118,7 @@ function companionRequestsPage() {
 }
 function errandRequestsPage() {
   if (player) return;
-  openRequestList("Поручения на рассмотрении", pendingErrands(S));
+  questArchive("",true);
 }
 function openRequestList(title, rows) {
   openModal(title, '<div class="stack">' + (rows.map((row) =>
@@ -131,6 +131,8 @@ function resolveCompanionDialog(id) {
   const row = S.engine.companionRequests?.find((r) => r.id === id);
   if (!row || row.status !== "pending") return;
   commandForm("Решение · " + row.title,
+    (row.kind === "errand" ? '<p><b>'+esc(questAuthor(row))+'</b> · День '+esc(row.day)+'</p>'+
+      '<p class="muted">'+esc(S.contracts.find(q => q.id === row.quest)?.desc || "")+'</p>' : "")+
     '<p class="record-body">' + esc(row.message) + '</p>' +
     pick("Ответ", "npcApprove", row.kind === "errand" ?
       [["approve","Успех"],["decline","Провал"]] : [["approve","Принять"],["decline","Отклонить"]], "approve") +

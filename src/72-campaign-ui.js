@@ -654,7 +654,11 @@ function questMainActions(q) {
   if (q.type === "local" || q.allow_proposal || S.engine.solutions.some((row) => row.quest_id === q.id && !row.archived)) {
     const hero = chosen();
     if (hero && owned(actor, hero)) {
-      if (questAvailable(S,q,hero)) action = visualAction("Выбрать решение", "localBoard(" + id + ")", "primary");
+      if (questAvailable(S,q,hero) && (!player || questState(q,hero).key !== "locked")) {
+        action = q.allow_proposal && !questPaths(q,hero).length && !errandCost(S,q,hero).reasons.length
+          ? visualAction("Предложить своё решение","proposeQuest("+id+")","primary")
+          : visualAction("Выбрать решение", "localBoard(" + id + ")", "primary");
+      }
       else if (pendingErrands(S,hero).some((row) => row.quest === q.id) ||
           S.engine.completions.some((row) => row.hero === hero && row.quest === q.id))
         action = visualAction("Итог задания","localBoard(" + id + ")");
@@ -701,14 +705,14 @@ function questMenu(q) {
   );
 }
 let selectedBoardQuest = "";
-function questOverview(q) {
+function questOverview(q,state) {
   const active = selectedBoardQuest === q.id;
   return (
     '<button type="button" class="kit-quest-line quest-' + esc(q.status) +
     '" aria-pressed="' + active + '" onclick="selectBoardQuest(' + jsid(q.id) +
     ')"><span class="quest-seal" aria-hidden="true">' + questIcon(q) +
     '</span>' + questIllustration(q) + '<span class="kit-grow"><small>' +
-    esc([q.type === "local" ? "Поручение" : q.type === "delivery" ? "Поставка" : "Контракт", CS.find(([key]) => key === q.status)?.[1], questPlace(q)].filter(Boolean).join(" · ")) +
+    esc([q.type === "local" ? "Поручение" : q.type === "delivery" ? "Поставка" : "Контракт", state.label, questPlace(q)].filter(Boolean).join(" · ")) +
     '</small><strong>' + esc(q.title) + '</strong><small>' + esc(questGiver(q)) +
     '</small></span><span aria-hidden="true">›</span></button>'
   );
@@ -727,30 +731,34 @@ function selectBoardQuest(id) {
 }
 renderContracts = function () {
   const all = S.contracts.filter((c) => !c.archived && (!player || !c.hidden));
+  if (!player && ["locked","pending"].includes(questFilter)) questFilter = "all";
+  const states = new Map(all.map(q => [q,player ? questState(q) :
+    {key:q.status,label:CS.find(([key]) => key === q.status)?.[1]}]));
   const rows = all.filter(
     (c) =>
-      (questFilter === "all" || c.status === questFilter) &&
+      (questFilter === "all" || states.get(c).key === questFilter) &&
       (!questFaction ||
         (questFaction === "none" ? !c.faction : c.faction === questFaction)),
   );
-  const controls = !player
-    ? visualMenu("Управление заданиями",
+  const count = !player && pendingErrands(S).length;
+  const controls = visualAction(player ? "Мои ответы" : "Ответы игроков","questArchive()") +
+    (count ? visualAction("Поручения на рассмотрении · "+count,"errandRequestsPage()","primary") : "") +
+    (!player ? visualAction("Быстрое задание","quickQuest()","primary") + visualMenu("Управление заданиями",
         visualAction("Новое задание", "editContract()") +
         visualAction("Новая поставка", "editDelivery()") +
-        visualAction("Новое местное поручение", "errandEditor()") +
-        visualAction("Поручения на рассмотрении" + (pendingErrands(S).length ? " · " + pendingErrands(S).length : ""), "errandRequestsPage()"))
-    : "";
+        visualAction("Новое местное поручение", "errandEditor()"))
+    : "");
   const selected = rows.find((q) => q.id === selectedBoardQuest) || rows[0];
   selectedBoardQuest = selected?.id || "";
   $("main").innerHTML =
     '<div class="screen visual-screen">' +
     sectionHeader(
       "Журнал заданий",
-      "Контракты компании и местные поручения.",
+      player && chosen() ? memberName(heroOf(S,chosen()))+" · "+rows.length+" из "+all.length : "Контракты компании и местные поручения.",
       controls,
     ) +
     '<div class="visual-filters"><div class="actions game-tabs">' +
-    [["all", "Все задания"], ...CS]
+    [["all", "Все задания"], ...(player ? [["available","Доступны здесь"],["active","В работе"],["pending","На рассмотрении"],["done","Завершены"],["failed","Не удались"],["locked","Недоступны"]] : CS)]
       .map(
         ([key, label]) =>
           '<button aria-pressed="' +
@@ -780,7 +788,7 @@ renderContracts = function () {
           .map(([kind, title]) => {
             const portion = rows.filter((q) => kind === "contract" ? !["local", "delivery"].includes(q.type) : q.type === kind);
             return portion.length ? '<section><h3>' + title + '</h3>' +
-              portion.map(questOverview).join("") + '</section>' : "";
+              portion.map(q => questOverview(q,states.get(q))).join("") + '</section>' : "";
           }).join("") + '</div><div id="boardQuestDetail" tabindex="-1" aria-label="Выбранное задание">' +
         questPaper(selected, true) + '</div></div>'
       : "") +
@@ -823,10 +831,13 @@ function questPaper(q, inline = false) {
     .filter(Boolean)
     .join(" · ");
   const relation = uxRelated("contract", id);
+  const state = questState(q);
+  const answers = questRequests().filter(r => r.quest === id && (!player || r.hero === chosen()));
+  const npc = S.portal.people.find(m => m.id === q.giver && (!player || seen("people",m)));
   return (
     '<article class="quest-paper reader"><header><span class="quest-seal" aria-hidden="true">' +
       questIcon(q) +
-      "</span>" + questIllustration(q) + "<div><small>" +
+      "</span>" + (questIllustration(q) || (safeImage(npc?.image) ? kitAvatar(npc) : "")) + "<div><small>" +
       esc(q.type === "local" ? "Местное поручение" : q.type === "delivery" ? "Поставка" : "Контракт") +
       "</small><p>" +
       esc(
@@ -838,6 +849,8 @@ function questPaper(q, inline = false) {
       questMenu(q) +
       "</header>" +
       (inline ? "<h2>" + esc(q.title) + "</h2>" : "") +
+      (player ? '<div class="quest-state" data-state="'+esc(state.key)+'">'+esc(state.label)+'</div>' : "")+
+      (answers.length ? '<div class="actions">'+visualAction("История ответов · "+answers.length,"questArchive("+jsid(id)+")")+'</div>' : "")+
       (safeImage(q.image) ? sectionArt(q.image, "cover", "") : "") +
       (q.desc
         ? '<section><h3>Завязка</h3><p class="record-body">' +
@@ -858,7 +871,8 @@ function questPaper(q, inline = false) {
           ) +
           "</p></section>"
         : "") +
-      (q.type === "delivery" ? deliveryDetail(q) : questReward(q)) +
+      (q.type === "delivery" ? deliveryDetail(q) : visible.length && !q.reward && !q.rewardSecret ?
+        '<h3>Награды</h3>' : questReward(q)) +
       (visible.length
         ? '<div class="structured-loot">' +
           visible
@@ -882,7 +896,7 @@ function questPaper(q, inline = false) {
       '<div class="actions">' +
       questMainActions(q) +
       uxFavButton("contract", id) +
-      (place
+      (place && panelVisible("map")
         ? visualAction("На карте", "focusQuestMap(" + jsid(id) + ")")
         : "") +
       "</div></article>"

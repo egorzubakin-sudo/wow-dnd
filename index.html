@@ -4201,6 +4201,25 @@ button[aria-busy="true"]::after { content: " …"; margin-inline-start: .2rem; }
   .layout-row label { grid-column:1/-1 }
 }
 .hero-form details[hidden] { display:none!important }
+
+/* Quest journal and correspondence */
+.quest-paper:has(.quest-state) {
+  border: 3px double #956533;
+  box-shadow: inset 0 0 24px #83461342, 0 4px 14px #0005;
+  background: linear-gradient(115deg,#ecd79f,#f4e3ba 48%,#ddc38c);
+}
+.quest-paper header .kit-avatar { width:56px; height:56px; border:2px solid #856331 }
+.quest-state { font-weight:700; color:#693c24; padding:8px 0; border-block:1px solid #8e632d66; margin:12px 0 }
+.quest-state[data-state=available],.quest-state[data-state=done] { color:#2c5728 }
+.quest-state[data-state=pending] { color:#574217 }
+.quest-conversation { overflow-wrap:anywhere; border-left:3px solid #b99458; padding:16px }
+.quest-conversation h3 { margin:.3em 0 .7em }
+.quest-conversation > div { background:#151917; border-left:2px solid #8caa86; padding:12px }
+.quest-conversation > div b { color:#c8dfa9 }
+.quest-conversation p { margin:5px 0 12px }
+#answerRows { margin-top:12px }
+#quickRoll[hidden] { display:none!important }
+#localBoard .quest-card button { margin:5px 6px 3px 0 }
 </style></head><body class="locked"><section id="gate" class="card" aria-live="polite"></section>
 <header class="header"><div id="kitTop" hidden></div><div class="sigil" aria-hidden="true">✥</div><div class="brand"><div class="eyebrow">Хроники расколотого мира</div><h1>Warcraft: Век Авантюристов</h1></div><div id="uxTools" class="ux-tools"></div><div class="head-actions"><button id="modeBtn" onclick="toggleMode()">Профиль</button><details class="visual-menu" id="atlasOperations" data-context-menu><summary aria-label="Настройки Атласа" title="Настройки Атласа">⋯</summary><div class="visual-menu-panel"><button id="navIconBtn" onclick="editNavIcons()">Иконки меню</button><button id="exportBtn" onclick="exportData()">Экспорт JSON</button><button id="importBtn" onclick="document.getElementById('importFile').click()">Импорт</button></div></details><input id="importFile" type="file" accept=".json,application/json" hidden></div></header><div id="uxAchievementPopup" class="ux-ach-popup" hidden role="status"></div>
 <nav class="nav" id="nav"></nav><div class="status" id="status"></div><main id="main"></main><footer class="footer">Warcraft: Век Авантюристов · D&D 2024 / домашние правила Вольной компании</footer>
@@ -4576,7 +4595,7 @@ function uxDuplicate(k,id){if(player)return;const r=uxFind(k,id);if(!r)return;co
 function uxArchive(k,id){if(player)return;const r=uxFind(k,id,true);if(!r||!['contract',...Object.keys(PORTAL)].includes(k))return;if(!r.x.archived&&!confirm('Перенести запись в архив? Связи и данные сохранятся.'))return;r.x.archived=!r.x.archived;closeModal();commit();toast(r.x.archived?'Запись в архиве':'Запись восстановлена')}
 function uxArchiveView(){if(player)return;const rows=uxRecords(true).filter(r=>r.x.archived);openModal('Архив',`<p class="muted">Архивные записи скрыты из активных разделов. Восстановление возвращает их с прежним ID.</p>${rows.map(r=>`<div class="ux-result"><div><small>${esc(UX_LABEL[r.k])}</small><strong>${esc(r.name)}</strong><p>${esc(r.desc.slice(0,180))}</p></div><button onclick="uxArchive(${jsid(r.k)},${jsid(r.id)});uxArchiveView()">Восстановить</button></div>`).join('')||'<p>Архив пуст.</p>'}`)}
 function uxCover(){if(player)return;openModal('Обложка главной страницы',`<p class="muted">Рекомендуется широкое изображение 16:9. Текст и кнопки останутся поверх затемнения.</p><input id="uxCoverFile" type="file" accept="image/*"><div class="actions"><button class="primary" id="uxCoverSave">Сохранить</button><button onclick="uxPrepare().cover='';closeModal();commit()">Убрать обложку</button></div>`);$('uxCoverSave').onclick=async()=>{const f=$('uxCoverFile').files[0];if(!f)return toast('Выберите изображение');try{const img=await readImage(f,'cover');if(!safeImage(img))throw Error('Неверное изображение');uxPrepare().cover=img;closeModal();commit()}catch(e){toast(e.message)}}}
-function uxNotifications(){return uxRecords().filter(r=>{const x=r.x;return ['news','rumors','mail'].includes(r.k)?published(r.k,x):r.k==='achievements'?published(r.k,x)&&visibleGrants(x).length:r.k==='contract'? !x.hidden&&x.status==='available':false}).map(r=>({...r,notification:r.key+(r.k==='achievements'?':'+visibleGrants(r.x).map(g=>g.recipient+'@'+g.date).sort().join(','):'')}))}
+function uxNotifications(){return uxRecords().filter(r=>{const x=r.x;return ['news','rumors','mail'].includes(r.k)?published(r.k,x):r.k==='achievements'?published(r.k,x)&&visibleGrants(x).length:r.k==='contract'? !x.hidden&&x.status==='available'&&(!player||questState(x).key==='available'):false}).map(r=>({...r,notification:r.key+(r.k==='achievements'?':'+visibleGrants(r.x).map(g=>g.recipient+'@'+g.date).sort().join(','):'')})).concat(questNotifications())}
 function uxReadSet(){
   const prefix='atlas-ux-inbox-'+uxPrepare().id+'-';
   const legacy=prefix+(player?'player':'master');
@@ -4588,8 +4607,8 @@ function uxReadSet(){
   return [key,uxRead[key]]
 }
 function uxMarkRead(keys){const [key,set]=uxReadSet();keys.forEach(k=>set.add(k));try{localStorage.setItem(key,JSON.stringify([...set]))}catch{}uxToolbar()}
-function uxInbox(){const rows=uxNotifications(),set=uxReadSet()[1];openModal('Уведомления',`<div class="actions"><button onclick="uxMarkRead(uxNotifications().map(r=>r.notification));uxInbox()">Отметить все прочитанными</button></div>${rows.slice().reverse().sort((a,b)=>Number(set.has(a.notification))-Number(set.has(b.notification))).map(r=>`<div class="ux-result"><button class="ux-result-open" onclick="uxReadOpen(${jsid(r.k)},${jsid(r.id)},${jsid(r.notification)})"><small>${set.has(r.notification)?'':'● Новое · '}${esc(UX_LABEL[r.k])}</small><strong>${esc(r.name)}</strong></button></div>`).join('')||'<p>Нет уведомлений.</p>'}`)}
-function uxReadOpen(k,id,key){uxMarkRead([key]);uxOpen(k,id)}
+function uxInbox(){const rows=uxNotifications(),set=uxReadSet()[1];openModal('Уведомления',`<div class="actions"><button onclick="uxMarkRead(uxNotifications().map(r=>r.notification));uxInbox()">Отметить все прочитанными</button></div>${rows.slice().reverse().sort((a,b)=>Number(set.has(a.notification))-Number(set.has(b.notification))).map(r=>`<div class="ux-result"><button class="ux-result-open" onclick="uxReadOpen(${jsid(r.k)},${jsid(r.id)},${jsid(r.notification)})"><small>${set.has(r.notification)?'':'● Новое · '}${esc(r.label||UX_LABEL[r.k])}</small><strong>${esc(r.name)}</strong></button></div>`).join('')||'<p>Нет уведомлений.</p>'}`)}
+function uxReadOpen(k,id,key){uxMarkRead([key]);if(k==="questAnswer")return readQuestAnswer(id);uxOpen(k,id)}
 function uxSnapshot(){const u=uxPrepare(), copy={...S,settings:{...S.settings,ux:{...u,audit:[],favorites:[]}}};return uxClone(copy)}
 function uxFingerprint(s){return JSON.stringify(s)}
 function uxChanges(a,b){const names={company:'Компания / банк / лагерь',nodes:'Узлы',routes:'Маршруты',factions:'Фракции',contracts:'Задания',portal:'Записи мира и достижения',worldBook:'Хроники',journal:'Журнал',diplomacy:'Дипломатия',map:'Карта',journey:'Путешествие',settings:'Настройки'};return Object.keys(names).filter(k=>JSON.stringify(a[k])!==JSON.stringify(b[k])).map(k=>names[k]).join(' · ')||'Кампания'}
@@ -10265,34 +10284,40 @@ function adventure(s) {
     e[k] ??= [];
   return e;
 }
-function questAvailable(s, q, hero) {
-  const e = adventure(s),
-    t = currentStay(s),
-    c = q.conditions || {};
-  if (
-    q.type === "delivery" || q.type === "local" && !t ||
-    q.hero_id && q.hero_id !== hero || q.phase && q.phase !== s.engine.phase ||
-    ["locked", "done", "failed", "cancelled", "paused", "draft"].includes(q.status) ||
-    q.archived ||
-    q.conditionsUnavailable ||
-    q.hidden ||
-    (q.region_id && q.region_id !== (t?.region || regionAt(s,(s.nodes || []).find((n) => n.id === s.company.location))?.id)) ||
-    (q.location && q.location !== (t?.location || s.company.location))
-  )
-    return false;
-  if (!meetsConditions(s, hero, c) || pendingErrands(s, q.recipient === "company" ? null : hero).some((row) => row.quest === q.id)) return false;
-  return !e.completions.some(
-    (r) =>
-      (r.hero === hero || q.recipient === "company" && r.success !== false) &&
-      r.quest === q.id &&
-      (q.repeat === "stay"
-        ? r.stay === t?.id
-        : q.repeat === "day"
-          ? r.day === s.company.day
-          : q.period
-            ? s.company.day - r.day < q.period
-            : true),
-  );
+function questOnCooldown(s,q,hero) {
+  const t = currentStay(s);
+  return s.engine.completions.some(r =>
+    (r.hero === hero || q.recipient === "company" && r.success !== false) && r.quest === q.id &&
+    (q.repeat === "stay" ? r.stay === t?.id : q.repeat === "day" ? r.day === s.company.day :
+      q.period ? s.company.day - r.day < q.period : true));
+}
+function questBlock(s,q,hero) {
+  adventure(s);
+  const t = currentStay(s);
+  if (!hero) return "Выберите героя";
+  if (q.hidden || q.archived || q.type === "delivery" ||
+      ["locked","done","failed","cancelled","paused","draft"].includes(q.status)) return "Задание закрыто";
+  if (q.hero_id && q.hero_id !== hero) return "Для другого героя";
+  if (q.companyPending || pendingErrands(s,q.recipient === "company" ? null : hero).some(r => r.quest === q.id))
+    return "На рассмотрении";
+  if (q.companyCooldown || questOnCooldown(s,q,hero))
+    return q.repeat === "stay" ? "До следующей стоянки" : q.repeat === "day" ? "До завтра" :
+      q.period ? "Повтор через " + q.period + " дн. после попытки" : "Попытка использована";
+  if (q.type === "local" && (!t || s.engine.phase !== "stay")) return "Нужна стоянка";
+  if (q.phase && q.phase !== s.engine.phase) return "Другая фаза кампании";
+  if (q.location && q.location !== (t?.location || s.company.location)) return "В другом месте";
+  if (q.region_id && q.region_id !== (t?.region || regionAt(s,(s.nodes || []).find(n => n.id === s.company.location))?.id))
+    return "В другом регионе";
+  if (q.conditionsUnavailable || !meetsConditions(s,hero,q.conditions || {})) return "Не выполнены условия";
+  return "";
+}
+function questAvailable(s,q,hero) {
+  return !questBlock(s,q,hero);
+}
+function questOptionAllowed(s,q,hero,o) {
+  return o.quest_id === q.id && !o.hidden && !o.archived && !o.conditionsUnavailable &&
+    (!o.requires_unlock || hasProgressionUnlock(s,{hero,activity:"quest",faction:q.faction,event:o.event_tag},"unlock_option",o.id)) &&
+    meetsConditions(s,hero,o.conditions);
 }
 function grant(s, r, hero) {
   const h = hero ? profile(s, hero) : null;
@@ -10425,7 +10450,10 @@ register("errand", "master", (s, p) => {
   requireThat(!q.repeat || ["once","day","stay","period"].includes(q.repeat), "Некорректная периодичность");
   if (q.repeat === "period") integer(q.period, 1);
   if (prior) Object.assign(prior, q);
-  else s.contracts.push({ ...q, rewards: [] });
+  else {
+    const gold = integer(p.successGold ?? 0);
+    s.contracts.push({ ...q, rewards: gold ? [{type:"gold",amount:gold,when:"success",recipient:q.recipient}] : [] });
+  }
   for (const o of p.options) {
     const mode = errandMode(o);
     requireThat(o.name?.trim() && Object.hasOwn(errandModes, mode), "Проверьте вариант");
@@ -10474,6 +10502,7 @@ function finishErrand(s, entry, success, result, rewards) {
   adventure(s).completions.push({
     hero:entry.hero, quest:entry.quest, option:entry.option, stay:entry.stay, day:entry.day,
     year:entry.year, success, result:text, rewards:granted,
+    ...(entry.id ? {requestId:entry.id} : {choice:entry.choice}),
   });
   (s.journal ??= []).unshift({
     id: crypto.randomUUID(), kind: "contract", title: entry.title, text, hidden: true,
@@ -10492,11 +10521,12 @@ function resolveErrandRequest(s, request, p) {
 }
 register("quest", "hero", (s, p) => {
   const e = adventure(s), q = byId(s.contracts,p.quest);
-  const proposed = !p.option && q.allow_proposal && typeof p.message === "string" && p.message.trim() && p.message.length <= 4000;
-  const o = proposed ? {quest_id:q.id,name:p.message.trim(),mode:"master",hours:0,cost_gold:0,cost_item_id:""} : byId(e.solutions,p.option);
-  requireThat(q.type !== "delivery" && q.id === o.quest_id && !o.hidden && !o.archived && !o.conditionsUnavailable &&
-    (!o.requires_unlock || hasProgressionUnlock(s,{hero:p.hero,activity:"quest",faction:q.faction,event:o.event_tag},"unlock_option",o.id)) &&
-    (q.type !== "local" || s.engine.phase === "stay") && questAvailable(s, q, p.hero) && meetsConditions(s,p.hero,o.conditions), "Поручение недоступно");
+  const proposed = !p.option && q.allow_proposal;
+  if (proposed) requireThat(typeof p.message === "string" && p.message.trim() && p.message.length <= 4000,
+    "Опишите решение героя (до 4000 знаков)");
+  // A free answer inherits all quest costs. Only configured choices may override them.
+  const o = proposed ? {quest_id:q.id,name:p.message.trim(),mode:"master"} : byId(e.solutions,p.option);
+  requireThat(questAvailable(s,q,p.hero) && questOptionAllowed(s,q,p.hero,o), "Поручение недоступно");
   const cost = errandCost(s, q, p.hero, o);
   integer(cost.hours,0);
   integer(cost.gold,0);
@@ -10517,7 +10547,7 @@ register("quest", "hero", (s, p) => {
   const mode = errandMode(o);
   if (mode === "master") {
     (e.companionRequests ??= []).unshift({
-      ...entry, id:crypto.randomUUID(), kind:"errand", status:"pending", message:o.name,
+      ...entry, hours:cost.hours, gold:cost.gold, id:crypto.randomUUID(), kind:"errand", status:"pending", message:o.name,
       resolution:{ success:o.success, failure:o.failure, rewards:structuredClone(rewards) },
     });
     return;
@@ -10532,7 +10562,7 @@ register("quest", "hero", (s, p) => {
     e.rolls.unshift({ ...roll, hero:p.hero, label:q.title, showDC:!o.secret && currentStay(s)?.showDC !== false });
     success = roll.success;
   }
-  finishErrand(s, entry, success, success ? o.success : o.failure, rewards);
+  finishErrand(s, {...entry,choice:o.name}, success, success ? o.success : o.failure, rewards);
 });
 register("session", "master", (s, p) => {
   const e = adventure(s);
@@ -10696,6 +10726,18 @@ function errandCostLabel(cost) {
   return [cost.hours && timeLabel(cost.hours),cost.gold && goldText(cost.gold),
     cost.item && (item?.name || "Предмет") + " × " + cost.qty].filter(Boolean).join(" · ") || "Без расхода";
 }
+function proposeQuest(id) {
+  const q = byId(S.contracts,id), hero = chosen();
+  if (!hero || !owned(actor,hero) || !q.allow_proposal || !questAvailable(S,q,hero)) return;
+  const cost = errandCost(S,q,hero);
+  if (cost.reasons.length) return toast(cost.reasons.join(" · "));
+  commandForm(q.title,'<p class="kit-notice">При отправке · '+esc(errandCostLabel(cost))+'</p>'+
+    area("Что собирается сделать персонаж","questProposal"),"quest",
+    () => ({hero,quest:q.id,message:val("questProposal")}),"Передать мастеру");
+  $("questProposal").required = true;
+  $("questProposal").maxLength = 4000;
+  $("questProposal").focus();
+}
 function localBoard(questId = null, companion = null, terms = "") {
   const hero = chosen(), e = adventure(S);
   openModal(questId ? S.contracts.find((q) => q.id === questId)?.title || "Задание" : "Местные поручения", terms + '<section class="stack" id="localBoard"></section>');
@@ -10710,18 +10752,18 @@ function localBoard(questId = null, companion = null, terms = "") {
     const npc = S.portal.people.find((row) => row.id === q.giver && (!player || !row.hidden));
     el.innerHTML = "<h3>" + esc(q.title) + "</h3><p>" + esc(q.desc || "") +
       "</p><small>" + esc([npc?.title,errandCostLabel(cost),...cost.reasons].filter(Boolean).join(" · ")) + "</small>";
-    for (const o of e.solutions.filter((row) => row.quest_id === q.id && !row.hidden && !row.archived)) {
-      if (o.conditionsUnavailable || !meetsConditions(S,hero,o.conditions) || o.requires_unlock &&
-        !hasProgressionUnlock(S,{hero,activity:"quest",faction:q.faction,event:o.event_tag},"unlock_option",o.id)) continue;
+    for (const o of questPaths(q,hero)) {
       const price = errandCost(S,q,hero,o);
       const control = button(o.name, () => localErrandDialog(q,o,hero,companion,price,terms));
       control.disabled = price.reasons.length > 0;
       control.title = [errandCostLabel(price),...price.reasons].join(" · ");
       el.append(control);
     }
-    if (q.allow_proposal && !companion) el.append(button("Предложить своё решение", () =>
-      commandForm(q.title,area("Что собирается сделать персонаж","questProposal"),"quest",
-        () => ({hero,quest:q.id,message:val("questProposal")}),"Передать мастеру")));
+    if (q.allow_proposal && !companion) {
+      const propose = button("Предложить своё решение", () => proposeQuest(q.id));
+      propose.disabled = cost.reasons.length > 0;
+      el.append(propose);
+    }
     box.append(el);
   }
   if (!companion) {
@@ -10730,7 +10772,11 @@ function localBoard(questId = null, companion = null, terms = "") {
     const recent = [...e.completions].reverse().filter((row) => row.hero === hero && (!questId || row.quest === questId)).slice(0,3);
     for (const row of recent) {
       const q = S.contracts.find((q) => q.id === row.quest && (!player || !q.hidden));
-      if (q) box.insertAdjacentHTML("beforeend",'<article class="quest-card"><b>' + esc(q.title) + '</b><p>' + esc(row.result || "") + '</p>' + errandRewardSummary(row,hero) + '</article>');
+      const answer = row.requestId && questRequests().find(r => r.id === row.requestId && r.hero === hero);
+      const choice = answer?.message || row.choice || e.solutions.find(o => o.id === row.option && !o.hidden)?.name;
+      if (q) box.insertAdjacentHTML("beforeend",'<article class="quest-card"><b>' + esc(q.title) + '</b>' +
+        (choice ? '<p class="record-body">Ваше решение · '+esc(choice)+'</p>' : "")+
+        '<p class="record-body">' + esc(row.result || "") + '</p>' + errandRewardSummary(row,hero) + '</article>');
     }
   }
   if (!box.children.length) box.textContent = "Доступных поручений пока нет.";
@@ -10825,6 +10871,110 @@ function sessionEditor() {
   $("effectFile").onchange = async (e) => {
     if (e.target.files[0]) $("effects").value = await e.target.files[0].text();
   };
+}
+
+// The board, home and stay use the same eligibility and cost checks as the command.
+function questPaths(q,hero) {
+  return S.engine.solutions.filter(o => questOptionAllowed(S,q,hero,o));
+}
+function questState(q,hero = chosen()) {
+  const ordinary = {key:q.status,label:CS.find(([key]) => key === q.status)?.[1] || "Закрыто"};
+  if (!hero || !owned(actor,hero)) return {key:"locked",label:"Только просмотр"};
+  if (q.type === "delivery") {
+    const reason = deliveryQuote(S,actor,hero,q).reasons[0];
+    return reason && ["available","active"].includes(q.status) ? {key:"locked",label:reason} : ordinary;
+  }
+  const last = S.engine.completions.findLast(r => r.quest === q.id && r.hero === hero);
+  const reason = questBlock(S,q,hero);
+  if (reason) {
+    if (q.companyPending || pendingErrands(S,q.recipient === "company" ? null : hero).some(r => r.quest === q.id))
+      return {key:"pending",label:"На рассмотрении"};
+    if (last && questOnCooldown(S,q,hero))
+      return {key:last.success ? "done" : "failed",label:(last.success ? "Выполнено" : "Не удалось") +
+        (q.repeat && q.repeat !== "once" ? " · "+reason : "")};
+    return ["done","failed"].includes(q.status) ? ordinary : {key:"locked",label:reason};
+  }
+  if (q.type !== "local" && !q.allow_proposal && !S.engine.solutions.some(o => o.quest_id === q.id && !o.archived)) return ordinary;
+  const paths = questPaths(q,hero);
+  if (q.allow_proposal) paths.push({});
+  const costs = paths.map(o => errandCost(S,q,hero,o));
+  return costs.some(c => !c.reasons.length) ? ordinary :
+    {key:"locked",label:costs[0]?.reasons.join(" · ") || "Нет подходящих вариантов"};
+}
+function playableErrand(q,hero) {
+  return q.type === "local" && ["active","available"].includes(questState(q,hero).key);
+}
+
+function quickQuest() {
+  if (player || actor.role !== "master") return;
+  const key = crypto.randomUUID();
+  form("Быстрое задание",
+    input("Название","quickTitle","text","","required") + area("Что произошло","quickStory") +
+    pick("Кому доступно","quickHero",[["","Каждому герою"],...S.company.members.map(m => [m.id,memberName(m)])],"") +
+    pick("Решение","quickMode",[["master","Свободный ответ мастеру"],["check","Проверка навыка"],["certain","Гарантированный успех"]],"master") +
+    '<div id="quickRoll" class="cols" hidden>'+pick("Навык","quickSkill",Object.keys(skills).map(k => [k,k]),"Убеждение")+
+      input("Сложность","quickDC","number",12,'min="0"')+'</div>'+
+    input("Золото герою за успех","quickGold","number",0,'min="0" required')+
+    '<small>Одна попытка на героя, без расходов. После публикации дополнительные условия доступны в меню задания.</small>',
+    async () => {
+      const mode = val("quickMode"), check = mode === "check";
+      questFilter = "all";
+      questFaction = "";
+      await execute("errand",{title:val("quickTitle"),desc:val("quickStory"),type:"story",recipient:"hero",
+        hero_id:val("quickHero"),hours:0,repeat:"once",allow_proposal:mode === "master",successGold:num("quickGold"),
+        options:mode === "master" ? [] : [{mode,name:check ? val("quickSkill") : "Выполнить задание",
+          ...(check ? {skill:val("quickSkill"),dc:num("quickDC")} : {})}]},key);
+      if (tab === "contracts") selectBoardQuest(S.contracts.at(-1).id);
+    },"Опубликовать");
+  $("quickMode").onchange = () => {
+    $("quickRoll").hidden = val("quickMode") !== "check";
+    $("quickDC").disabled = $("quickRoll").hidden;
+  };
+  $("quickMode").onchange();
+}
+
+function questRequests() {
+  if (!panelVisible("contracts")) return [];
+  return (S.engine.companionRequests || []).filter(r => r.kind === "errand" && (!player || owned(actor,r.hero)));
+}
+function questAuthor(row) {
+  const member = S.company.members.find(m => m.id === row.hero);
+  return member ? memberName(member) : "Бывший участник";
+}
+function questConversation(row) {
+  const status = {pending:"На рассмотрении",approved:"Успех",declined:"Провал"}[row.status];
+  return '<article class="kit-panel quest-conversation"><small>'+esc("День "+row.day+" · "+row.year+" · "+status)+
+    '</small><h3>'+esc(row.title)+'</h3><b>'+esc(questAuthor(row))+'</b><p class="record-body">'+esc(row.message)+'</p>'+
+    (row.result ? '<div><b>Мастер</b><p class="record-body">'+esc(row.result)+'</p></div>' : "")+
+    (!player && row.status === "pending" ? visualAction("Записать решение","resolveCompanionDialog("+jsid(row.id)+")","primary") : "")+
+    '</article>';
+}
+function questArchive(quest = "",pending = false) {
+  if (!panelVisible("contracts")) return;
+  const hero = chosen();
+  const rows = questRequests().filter(r => (!player || r.hero === hero) && (!quest || r.quest === quest));
+  openModal(player ? "Мои ответы" : "Ответы игроков",
+    '<div class="cols">'+input("Герой, задание или текст","answerSearch","search","")+
+    pick("Показать","answerStatus",[["","Все ответы"],["pending","На рассмотрении"],["approved","Успех"],["declined","Провал"]],pending ? "pending" : "")+
+    input("Игровой день","answerDay","number","","min=0")+'</div><div class="stack" id="answerRows"></div>');
+  function draw() {
+    const query = val("answerSearch").trim().toLowerCase();
+    $("answerRows").innerHTML = rows.filter(r => (!val("answerStatus") || r.status === val("answerStatus")) &&
+      (!val("answerDay") || r.day === num("answerDay")) &&
+      [questAuthor(r),r.title,r.message,r.result].join(" ").toLowerCase().includes(query))
+      .map(questConversation).join("") || emptyScene("Нет ответов по выбранным условиям.");
+  }
+  for (const id of ["answerSearch","answerStatus","answerDay"]) $(id).oninput = draw;
+  draw();
+}
+function questNotifications() {
+  return questRequests().filter(r => player ? r.status !== "pending" : r.status === "pending")
+    .map(r => ({k:"questAnswer",id:r.id,notification:"questAnswer:"+r.id+":"+r.status,
+      name:questAuthor(r)+" · "+r.title,label:player ? "Мастер ответил" : "Ожидает решения"}));
+}
+function readQuestAnswer(id) {
+  const row = questRequests().find(r => r.id === id);
+  if (row) openModal("Ответ на задание",questConversation(row));
 }
 
 function invalidUniqueGrants(achievement) {
@@ -14040,7 +14190,7 @@ function drawKitStayTasks(hero, stay, master) {
   }
   if (hero && owned(actor, hero)) {
     const local = S.contracts.filter(
-      (q) => q.type === "local" && questAvailable(S, q, hero),
+      (q) => playableErrand(q,hero),
     );
     if (local[0])
       task(
@@ -18312,7 +18462,11 @@ function questMainActions(q) {
   if (q.type === "local" || q.allow_proposal || S.engine.solutions.some((row) => row.quest_id === q.id && !row.archived)) {
     const hero = chosen();
     if (hero && owned(actor, hero)) {
-      if (questAvailable(S,q,hero)) action = visualAction("Выбрать решение", "localBoard(" + id + ")", "primary");
+      if (questAvailable(S,q,hero) && (!player || questState(q,hero).key !== "locked")) {
+        action = q.allow_proposal && !questPaths(q,hero).length && !errandCost(S,q,hero).reasons.length
+          ? visualAction("Предложить своё решение","proposeQuest("+id+")","primary")
+          : visualAction("Выбрать решение", "localBoard(" + id + ")", "primary");
+      }
       else if (pendingErrands(S,hero).some((row) => row.quest === q.id) ||
           S.engine.completions.some((row) => row.hero === hero && row.quest === q.id))
         action = visualAction("Итог задания","localBoard(" + id + ")");
@@ -18359,14 +18513,14 @@ function questMenu(q) {
   );
 }
 let selectedBoardQuest = "";
-function questOverview(q) {
+function questOverview(q,state) {
   const active = selectedBoardQuest === q.id;
   return (
     '<button type="button" class="kit-quest-line quest-' + esc(q.status) +
     '" aria-pressed="' + active + '" onclick="selectBoardQuest(' + jsid(q.id) +
     ')"><span class="quest-seal" aria-hidden="true">' + questIcon(q) +
     '</span>' + questIllustration(q) + '<span class="kit-grow"><small>' +
-    esc([q.type === "local" ? "Поручение" : q.type === "delivery" ? "Поставка" : "Контракт", CS.find(([key]) => key === q.status)?.[1], questPlace(q)].filter(Boolean).join(" · ")) +
+    esc([q.type === "local" ? "Поручение" : q.type === "delivery" ? "Поставка" : "Контракт", state.label, questPlace(q)].filter(Boolean).join(" · ")) +
     '</small><strong>' + esc(q.title) + '</strong><small>' + esc(questGiver(q)) +
     '</small></span><span aria-hidden="true">›</span></button>'
   );
@@ -18385,30 +18539,34 @@ function selectBoardQuest(id) {
 }
 renderContracts = function () {
   const all = S.contracts.filter((c) => !c.archived && (!player || !c.hidden));
+  if (!player && ["locked","pending"].includes(questFilter)) questFilter = "all";
+  const states = new Map(all.map(q => [q,player ? questState(q) :
+    {key:q.status,label:CS.find(([key]) => key === q.status)?.[1]}]));
   const rows = all.filter(
     (c) =>
-      (questFilter === "all" || c.status === questFilter) &&
+      (questFilter === "all" || states.get(c).key === questFilter) &&
       (!questFaction ||
         (questFaction === "none" ? !c.faction : c.faction === questFaction)),
   );
-  const controls = !player
-    ? visualMenu("Управление заданиями",
+  const count = !player && pendingErrands(S).length;
+  const controls = visualAction(player ? "Мои ответы" : "Ответы игроков","questArchive()") +
+    (count ? visualAction("Поручения на рассмотрении · "+count,"errandRequestsPage()","primary") : "") +
+    (!player ? visualAction("Быстрое задание","quickQuest()","primary") + visualMenu("Управление заданиями",
         visualAction("Новое задание", "editContract()") +
         visualAction("Новая поставка", "editDelivery()") +
-        visualAction("Новое местное поручение", "errandEditor()") +
-        visualAction("Поручения на рассмотрении" + (pendingErrands(S).length ? " · " + pendingErrands(S).length : ""), "errandRequestsPage()"))
-    : "";
+        visualAction("Новое местное поручение", "errandEditor()"))
+    : "");
   const selected = rows.find((q) => q.id === selectedBoardQuest) || rows[0];
   selectedBoardQuest = selected?.id || "";
   $("main").innerHTML =
     '<div class="screen visual-screen">' +
     sectionHeader(
       "Журнал заданий",
-      "Контракты компании и местные поручения.",
+      player && chosen() ? memberName(heroOf(S,chosen()))+" · "+rows.length+" из "+all.length : "Контракты компании и местные поручения.",
       controls,
     ) +
     '<div class="visual-filters"><div class="actions game-tabs">' +
-    [["all", "Все задания"], ...CS]
+    [["all", "Все задания"], ...(player ? [["available","Доступны здесь"],["active","В работе"],["pending","На рассмотрении"],["done","Завершены"],["failed","Не удались"],["locked","Недоступны"]] : CS)]
       .map(
         ([key, label]) =>
           '<button aria-pressed="' +
@@ -18438,7 +18596,7 @@ renderContracts = function () {
           .map(([kind, title]) => {
             const portion = rows.filter((q) => kind === "contract" ? !["local", "delivery"].includes(q.type) : q.type === kind);
             return portion.length ? '<section><h3>' + title + '</h3>' +
-              portion.map(questOverview).join("") + '</section>' : "";
+              portion.map(q => questOverview(q,states.get(q))).join("") + '</section>' : "";
           }).join("") + '</div><div id="boardQuestDetail" tabindex="-1" aria-label="Выбранное задание">' +
         questPaper(selected, true) + '</div></div>'
       : "") +
@@ -18481,10 +18639,13 @@ function questPaper(q, inline = false) {
     .filter(Boolean)
     .join(" · ");
   const relation = uxRelated("contract", id);
+  const state = questState(q);
+  const answers = questRequests().filter(r => r.quest === id && (!player || r.hero === chosen()));
+  const npc = S.portal.people.find(m => m.id === q.giver && (!player || seen("people",m)));
   return (
     '<article class="quest-paper reader"><header><span class="quest-seal" aria-hidden="true">' +
       questIcon(q) +
-      "</span>" + questIllustration(q) + "<div><small>" +
+      "</span>" + (questIllustration(q) || (safeImage(npc?.image) ? kitAvatar(npc) : "")) + "<div><small>" +
       esc(q.type === "local" ? "Местное поручение" : q.type === "delivery" ? "Поставка" : "Контракт") +
       "</small><p>" +
       esc(
@@ -18496,6 +18657,8 @@ function questPaper(q, inline = false) {
       questMenu(q) +
       "</header>" +
       (inline ? "<h2>" + esc(q.title) + "</h2>" : "") +
+      (player ? '<div class="quest-state" data-state="'+esc(state.key)+'">'+esc(state.label)+'</div>' : "")+
+      (answers.length ? '<div class="actions">'+visualAction("История ответов · "+answers.length,"questArchive("+jsid(id)+")")+'</div>' : "")+
       (safeImage(q.image) ? sectionArt(q.image, "cover", "") : "") +
       (q.desc
         ? '<section><h3>Завязка</h3><p class="record-body">' +
@@ -18516,7 +18679,8 @@ function questPaper(q, inline = false) {
           ) +
           "</p></section>"
         : "") +
-      (q.type === "delivery" ? deliveryDetail(q) : questReward(q)) +
+      (q.type === "delivery" ? deliveryDetail(q) : visible.length && !q.reward && !q.rewardSecret ?
+        '<h3>Награды</h3>' : questReward(q)) +
       (visible.length
         ? '<div class="structured-loot">' +
           visible
@@ -18540,7 +18704,7 @@ function questPaper(q, inline = false) {
       '<div class="actions">' +
       questMainActions(q) +
       uxFavButton("contract", id) +
-      (place
+      (place && panelVisible("map")
         ? visualAction("На карте", "focusQuestMap(" + jsid(id) + ")")
         : "") +
       "</div></article>"
@@ -19597,7 +19761,7 @@ function homePhasePanel(hero, stay, active, phase, chronicle) {
     detail = hero ? timeLabel(remaining(S, hero)) + " доступно герою" : "Выберите героя";
     const activities = panelVisible("stay.gathering") && hero && owned(actor, hero) ? S.engine.professions.filter((p) =>
       p.kind === "gathering" && !activityState(hero, p, stay).reason) : [];
-    const errands = hero && owned(actor, hero) ? S.contracts.filter((q) => q.type === "local" && questAvailable(S, q, hero)) : [];
+    const errands = hero && owned(actor, hero) ? S.contracts.filter((q) => playableErrand(q,hero)) : [];
     const projects = S.engine.projects.filter((p) => p.status === "active" && p.hero === hero);
     controls = !panelVisible("stay") ? "" : kitLink("Открыть стоянку", "switchTab('stay')", "stay", "primary") +
 
@@ -20121,7 +20285,7 @@ function companionRequestsPage() {
 }
 function errandRequestsPage() {
   if (player) return;
-  openRequestList("Поручения на рассмотрении", pendingErrands(S));
+  questArchive("",true);
 }
 function openRequestList(title, rows) {
   openModal(title, '<div class="stack">' + (rows.map((row) =>
@@ -20134,6 +20298,8 @@ function resolveCompanionDialog(id) {
   const row = S.engine.companionRequests?.find((r) => r.id === id);
   if (!row || row.status !== "pending") return;
   commandForm("Решение · " + row.title,
+    (row.kind === "errand" ? '<p><b>'+esc(questAuthor(row))+'</b> · День '+esc(row.day)+'</p>'+
+      '<p class="muted">'+esc(S.contracts.find(q => q.id === row.quest)?.desc || "")+'</p>' : "")+
     '<p class="record-body">' + esc(row.message) + '</p>' +
     pick("Ответ", "npcApprove", row.kind === "errand" ?
       [["approve","Успех"],["decline","Провал"]] : [["approve","Принять"],["decline","Отклонить"]], "approve") +

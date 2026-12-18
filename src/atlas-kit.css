@@ -2525,3 +2525,22 @@ button[aria-busy="true"]::after { content: " …"; margin-inline-start: .2rem; }
   .layout-row label { grid-column:1/-1 }
 }
 .hero-form details[hidden] { display:none!important }
+
+/* Quest journal and correspondence */
+.quest-paper:has(.quest-state) {
+  border: 3px double #956533;
+  box-shadow: inset 0 0 24px #83461342, 0 4px 14px #0005;
+  background: linear-gradient(115deg,#ecd79f,#f4e3ba 48%,#ddc38c);
+}
+.quest-paper header .kit-avatar { width:56px; height:56px; border:2px solid #856331 }
+.quest-state { font-weight:700; color:#693c24; padding:8px 0; border-block:1px solid #8e632d66; margin:12px 0 }
+.quest-state[data-state=available],.quest-state[data-state=done] { color:#2c5728 }
+.quest-state[data-state=pending] { color:#574217 }
+.quest-conversation { overflow-wrap:anywhere; border-left:3px solid #b99458; padding:16px }
+.quest-conversation h3 { margin:.3em 0 .7em }
+.quest-conversation > div { background:#151917; border-left:2px solid #8caa86; padding:12px }
+.quest-conversation > div b { color:#c8dfa9 }
+.quest-conversation p { margin:5px 0 12px }
+#answerRows { margin-top:12px }
+#quickRoll[hidden] { display:none!important }
+#localBoard .quest-card button { margin:5px 6px 3px 0 }

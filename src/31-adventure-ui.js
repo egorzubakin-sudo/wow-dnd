@@ -133,6 +133,18 @@ function errandCostLabel(cost) {
   return [cost.hours && timeLabel(cost.hours),cost.gold && goldText(cost.gold),
     cost.item && (item?.name || "Предмет") + " × " + cost.qty].filter(Boolean).join(" · ") || "Без расхода";
 }
+function proposeQuest(id) {
+  const q = byId(S.contracts,id), hero = chosen();
+  if (!hero || !owned(actor,hero) || !q.allow_proposal || !questAvailable(S,q,hero)) return;
+  const cost = errandCost(S,q,hero);
+  if (cost.reasons.length) return toast(cost.reasons.join(" · "));
+  commandForm(q.title,'<p class="kit-notice">При отправке · '+esc(errandCostLabel(cost))+'</p>'+
+    area("Что собирается сделать персонаж","questProposal"),"quest",
+    () => ({hero,quest:q.id,message:val("questProposal")}),"Передать мастеру");
+  $("questProposal").required = true;
+  $("questProposal").maxLength = 4000;
+  $("questProposal").focus();
+}
 function localBoard(questId = null, companion = null, terms = "") {
   const hero = chosen(), e = adventure(S);
   openModal(questId ? S.contracts.find((q) => q.id === questId)?.title || "Задание" : "Местные поручения", terms + '<section class="stack" id="localBoard"></section>');
@@ -147,18 +159,18 @@ function localBoard(questId = null, companion = null, terms = "") {
     const npc = S.portal.people.find((row) => row.id === q.giver && (!player || !row.hidden));
     el.innerHTML = "<h3>" + esc(q.title) + "</h3><p>" + esc(q.desc || "") +
       "</p><small>" + esc([npc?.title,errandCostLabel(cost),...cost.reasons].filter(Boolean).join(" · ")) + "</small>";
-    for (const o of e.solutions.filter((row) => row.quest_id === q.id && !row.hidden && !row.archived)) {
-      if (o.conditionsUnavailable || !meetsConditions(S,hero,o.conditions) || o.requires_unlock &&
-        !hasProgressionUnlock(S,{hero,activity:"quest",faction:q.faction,event:o.event_tag},"unlock_option",o.id)) continue;
+    for (const o of questPaths(q,hero)) {
       const price = errandCost(S,q,hero,o);
       const control = button(o.name, () => localErrandDialog(q,o,hero,companion,price,terms));
       control.disabled = price.reasons.length > 0;
       control.title = [errandCostLabel(price),...price.reasons].join(" · ");
       el.append(control);
     }
-    if (q.allow_proposal && !companion) el.append(button("Предложить своё решение", () =>
-      commandForm(q.title,area("Что собирается сделать персонаж","questProposal"),"quest",
-        () => ({hero,quest:q.id,message:val("questProposal")}),"Передать мастеру")));
+    if (q.allow_proposal && !companion) {
+      const propose = button("Предложить своё решение", () => proposeQuest(q.id));
+      propose.disabled = cost.reasons.length > 0;
+      el.append(propose);
+    }
     box.append(el);
   }
   if (!companion) {
@@ -167,7 +179,11 @@ function localBoard(questId = null, companion = null, terms = "") {
     const recent = [...e.completions].reverse().filter((row) => row.hero === hero && (!questId || row.quest === questId)).slice(0,3);
     for (const row of recent) {
       const q = S.contracts.find((q) => q.id === row.quest && (!player || !q.hidden));
-      if (q) box.insertAdjacentHTML("beforeend",'<article class="quest-card"><b>' + esc(q.title) + '</b><p>' + esc(row.result || "") + '</p>' + errandRewardSummary(row,hero) + '</article>');
+      const answer = row.requestId && questRequests().find(r => r.id === row.requestId && r.hero === hero);
+      const choice = answer?.message || row.choice || e.solutions.find(o => o.id === row.option && !o.hidden)?.name;
+      if (q) box.insertAdjacentHTML("beforeend",'<article class="quest-card"><b>' + esc(q.title) + '</b>' +
+        (choice ? '<p class="record-body">Ваше решение · '+esc(choice)+'</p>' : "")+
+        '<p class="record-body">' + esc(row.result || "") + '</p>' + errandRewardSummary(row,hero) + '</article>');
     }
   }
   if (!box.children.length) box.textContent = "Доступных поручений пока нет.";
