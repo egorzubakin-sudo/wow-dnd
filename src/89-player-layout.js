@@ -134,3 +134,43 @@ function playerLinkVisible(action) {
     openRecipeEntry:"craft.recipes",choosePartyRoute:"map",rollJourney:"map"};
   return panelVisible(route[action.split("(")[0]] || "home");
 }
+
+function editRecordVisibility(page) {
+  if (player || actor.role !== "master" || previewReadOnly) return;
+  const records = [];
+  for (const kind of visibilitySections[page]) {
+    visibilityRows(S,kind).forEach((row,index) => {
+      if (row.archived) return;
+      const title = kind === "factions" ? row.name : row.title;
+      const label = [kind === "rumors" ? "Слух" : kind === "news" ? "Новость" : row.category,title].filter(Boolean).join(" · ");
+      records.push({label,hidden:!!row.hidden,ref:kind === "chapters" ?
+        {kind,id:row.uxid,index,title} : {kind,id:row.id}});
+    });
+  }
+  if (!records.length) return toast("Сначала создайте запись в этом разделе");
+  const changes = new Map();
+  form("Видимость для игроков",
+    '<p class="muted">Отмеченные записи доступны игрокам с учётом даты публикации и условий открытия. Скрытие сохраняет данные и награды.</p>'+
+    '<input type="search" id="visibilityQuery" aria-label="Найти запись" placeholder="Название или категория">'+
+    '<div id="visibilityRows"></div><p id="visibilityCount" role="status"></p>',
+    async () => {
+      if (changes.size) await execute("recordVisibility",{changes:[...changes.values()]});
+    },"Сохранить видимость");
+  const list = $("visibilityRows");
+  function draw() {
+    const q = val("visibilityQuery").toLowerCase();
+    list.innerHTML = records.map(({label,hidden},i) => label.toLowerCase().includes(q) ?
+      '<label><input type="checkbox" data-row="'+i+'" '+((changes.get(i)?.hidden ?? hidden) ? "" : "checked")+'>'+esc(label)+'</label>' : ""
+    ).join("") || '<p>Нет совпадений. Измените запрос.</p>';
+  }
+  function count() { $("visibilityCount").textContent = "Изменено записей · "+changes.size; }
+  list.onchange = event => {
+    const i = Number(event.target.dataset.row), record = records[i];
+    if (record.hidden === !event.target.checked) changes.delete(i);
+    else changes.set(i,{...record.ref,hidden:!event.target.checked});
+    count();
+  };
+  $("visibilityQuery").oninput = draw;
+  draw();
+  count();
+}

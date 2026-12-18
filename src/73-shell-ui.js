@@ -219,8 +219,13 @@ function campVisuals() {
 }
 const baseVisualBook = renderWorldBook;
 renderWorldBook = function () {
+  const main = $("main"), chapters = readableChapters();
+  if (!chapters.length) {
+    main.innerHTML = sectionHeader("Хроники Азерота","Мастер пока не открыл главы для чтения.");
+    return;
+  }
   baseVisualBook();
-  const main = $("main"), book = S.worldBook;
+  const book = S.worldBook;
   main.querySelector(".screen")?.classList.add("visual-screen", "book-visual");
   const toc = main.querySelector(".world-toc"), page = main.querySelector(".world-paper");
   toc.insertAdjacentHTML("afterbegin", '<div class="eyebrow">' + esc(book.year) + '</div><h3>' + esc(book.title) + '</h3>');
@@ -230,7 +235,7 @@ renderWorldBook = function () {
     actions.insertAdjacentHTML("beforeend", visualMenu("Управление книгой", controls.innerHTML));
     controls.remove();
   }
-  if (!bookImage(book.chapters[bookPage].image) && !safeImage(S.settings.visual?.covers?.worldbook))
+  if (!bookImage(chapters[bookPage].image) && !safeImage(S.settings.visual?.covers?.worldbook))
     page.insertAdjacentHTML("beforebegin", sectionArt("", "cover", "", "kit-book-illustration", kitArtUrl("history")));
   const column = document.createElement("div");
   column.id = "kitBookChapter";

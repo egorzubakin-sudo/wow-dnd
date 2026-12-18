@@ -87,7 +87,7 @@ function renderHome() {
   );
   const links = [
     ["news", "Вестник", stories.length + " записей"],
-    ["worldbook", "Хроники Азерота", S.worldBook.chapters.length + " глав"],
+    ["worldbook", "Хроники Азерота", readableChapters().length + " глав"],
     ["diplomacy", "Дипломатия", S.diplomacy.filter(visibleDiplomacy).length + " отношений"],
     ["contracts", "Доска заданий", ready.length + " доступно"],
     ["bank", "Общий банк", c.inventory.filter((x) => !x.owner && canSeeStack(x)).length + " позиций"],

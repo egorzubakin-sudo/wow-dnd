@@ -121,6 +121,7 @@ function createSharedGame(client, campaign, initial, openSettings) {
     }
     current = value;
     S = nextActor.role === "master" ? normalize(document) : normalizeEngine(document);
+    if (nextActor.role !== "master" && document.settings?.bookHidden) S.worldBook.chapters = [];
     if (reset || activeHero && !S.company.members.some((row) => row.id === activeHero)) activeHero = "";
     if (!previewReadOnly || reset) {
       actor = nextActor;

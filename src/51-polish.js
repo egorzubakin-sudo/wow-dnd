@@ -55,7 +55,7 @@ function plansPage() {
       "День " +
       h.day +
       " · " +
-      h.activity +
+      h.activity + (h.note ? " · "+h.note : "") +
       " · " +
       roundedHours(h.hours) +
       " ч.";
@@ -508,6 +508,8 @@ function journalPanel() {
     recipeKnowledge: "Изменены изученные рецепты",
     adjustStayTime: "Мастер изменил время",
     rest: "Отдых",
+    personalActivity: "Личное дело",
+    recordVisibility: "Видимость записей",
     roll: "Проверка",
     session: "Приключение",
     profile: "Изменение профиля",

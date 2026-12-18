@@ -43,6 +43,8 @@ function emptyScene(message, action = "") {
   );
 }
 function sectionHeader(title, description, actions = "", key = tab) {
+  if (!player && !previewReadOnly && actor?.role === "master" && Object.hasOwn(visibilitySections,key))
+    actions += visualAction("Видимость","editRecordVisibility("+jsid(key)+")");
   const image = key === "camp" ? "" : S.settings.visual?.covers?.[key];
   return (
     '<header class="section-cover kit-sectionhead kit-portal-head">' +

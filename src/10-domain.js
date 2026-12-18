@@ -319,7 +319,24 @@ register("editStay", "master", (s, p) => {
   Object.assign(stay, settings, { region, regionMode:p.region ? "manual" : "auto" });
   s.company.location = location.id;
 });
-register("rest", "hero", (s, p) => spend(s, p.hero, p.hours, "Отдых"));
+const restOptions = [
+  ["fire","У костра",1,"Согреться и перевести дух."],
+  ["table","За общим столом",2,"Разделить ужин и послушать байки."],
+  ["quiet","Наедине с собой",4,"Уйти от лагерной суеты."],
+  ["sleep","Полноценный сон",8,"Забраться в спальник до следующей смены."],
+];
+register("rest", "hero", (s,p) => {
+  const option = restOptions.find(([id]) => id === p.variant);
+  requireThat(!p.variant || option && option[2] === p.hours, "Проверьте длительность отдыха");
+  spend(s,p.hero,p.hours,option ? "Отдых · "+option[1] : "Отдых");
+});
+register("personalActivity","hero",(s,p) => {
+  const note = typeof p.note === "string" ? p.note.trim() : "";
+  requireThat(note && note.length <= 1000,"Опишите дело в пределах 1000 символов");
+  spend(s,p.hero,p.hours,"Личное дело");
+  currentStay(s).history.at(-1).note = note;
+});
+
 register("adjustStayTime", "master", (s, p) => {
   const t = currentStay(s);
   requireThat(t && s.engine.phase === "stay", "Нужна активная стоянка");

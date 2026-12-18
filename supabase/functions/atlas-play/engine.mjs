@@ -380,6 +380,30 @@ register("playerLayout","master",(s,p) => {
   }
 });
 
+// A record's hidden flag is separate from the layout of the player's tabs.
+const visibilitySections = {
+  people:["people"], factions:["factions"], codex:["codex"], news:["news","rumors"],
+  chronicle:["chronicle"], worldbook:["chapters"], achievements:["achievements"],
+  personalAchievements:["achievements"],
+};
+function visibilityRows(s,kind) {
+  if (kind === "chapters") return s.worldBook?.chapters || [];
+  return kind === "factions" ? s.factions : s.portal?.[kind] || [];
+}
+register("recordVisibility","master",(s,p) => {
+  requireThat(Array.isArray(p.changes) && p.changes.length,"Выберите записи");
+  for (const change of p.changes) {
+    const {kind,id,hidden,index,title} = change;
+    requireThat(Object.values(visibilitySections).some(keys => keys.includes(kind)) &&
+      typeof hidden === "boolean" && typeof id === "string" && id,"Проверьте видимость записи");
+    const rows = visibilityRows(s,kind);
+    const row = kind === "chapters" ? rows[integer(index)] : rows.find(x => x.id === id);
+    requireThat(row && !row.archived && (kind !== "chapters" ||
+      (row.title === title && (!row.uxid || row.uxid === id))),"Запись изменилась. Откройте список заново");
+    row.hidden = hidden;
+  }
+});
+
 const stats = {
   str: "Сила",
   dex: "Ловкость",
@@ -701,7 +725,24 @@ register("editStay", "master", (s, p) => {
   Object.assign(stay, settings, { region, regionMode:p.region ? "manual" : "auto" });
   s.company.location = location.id;
 });
-register("rest", "hero", (s, p) => spend(s, p.hero, p.hours, "Отдых"));
+const restOptions = [
+  ["fire","У костра",1,"Согреться и перевести дух."],
+  ["table","За общим столом",2,"Разделить ужин и послушать байки."],
+  ["quiet","Наедине с собой",4,"Уйти от лагерной суеты."],
+  ["sleep","Полноценный сон",8,"Забраться в спальник до следующей смены."],
+];
+register("rest", "hero", (s,p) => {
+  const option = restOptions.find(([id]) => id === p.variant);
+  requireThat(!p.variant || option && option[2] === p.hours, "Проверьте длительность отдыха");
+  spend(s,p.hero,p.hours,option ? "Отдых · "+option[1] : "Отдых");
+});
+register("personalActivity","hero",(s,p) => {
+  const note = typeof p.note === "string" ? p.note.trim() : "";
+  requireThat(note && note.length <= 1000,"Опишите дело в пределах 1000 символов");
+  spend(s,p.hero,p.hours,"Личное дело");
+  currentStay(s).history.at(-1).note = note;
+});
+
 register("adjustStayTime", "master", (s, p) => {
   const t = currentStay(s);
   requireThat(t && s.engine.phase === "stay", "Нужна активная стоянка");
@@ -6885,7 +6926,7 @@ function gameView(state, access) {
     rentals: Object.fromEntries(Object.entries(t.rentals || {}).filter(([id,row]) =>
       productionServices.includes(id) && row.node_id === t.location).map(([id,row]) => [id,projectFields(row,"node_id tier")])),
     history: (t.history || []).filter((row) => mine.has(row.hero)).slice(-160)
-      .map((row) => ({...projectFields(row, "hero hours activity qty day gatherDay result"),
+      .map((row) => ({...projectFields(row, "hero hours activity note qty day gatherDay result"),
         ...(visibleItem.has(row.item_id) ? {item_id:row.item_id} : {}),
         ...(row.loot ? {loot:row.loot.filter((line) => visibleItem.has(line.item_id))
           .map((line) => projectFields(line,"item_id qty rare"))} : {}),
@@ -6933,6 +6974,7 @@ function gameView(state, access) {
       chapters: publicRows(state.worldBook.chapters).map((row) => ({ ...projectFields(row, "uxid title text"), image: "" })),
     } : undefined,
     settings: { achievementBookInstalled: true,
+      ...(state.worldBook?.chapters?.length && !publicRows(state.worldBook.chapters).length ? {bookHidden:true} : {}),
       ...(state.settings?.playerLayout ? {playerLayout:playerLayout(state.settings.playerLayout)} : {}) },
     portal,
     contracts: contracts.map((row) => ({
@@ -7072,7 +7114,7 @@ function initializeGame(document) {
   refreshStayRegion(state);
   return state;
 }
-const heroCommands = new Set("companyLetter profile roll rest schedule resolvePlan transfer withdraw merge gather project craft work cancelProject train studyProfession disenchant enchant assemble quest tradeDeal tradeDonation deliverGoods companionRequest learnBlueprint inventoryBatch campWork campMaterials studyRecipe".split(" "));
+const heroCommands = new Set("companyLetter profile roll rest personalActivity schedule resolvePlan transfer withdraw merge gather project craft work cancelProject train studyProfession disenchant enchant assemble quest tradeDeal tradeDonation deliverGoods companionRequest learnBlueprint inventoryBatch campWork campMaterials studyRecipe".split(" "));
 function authorizeGameCommand(state, access, name, args) {
   const a = access.actor;
   if (a.role === "master") return;
@@ -7116,7 +7158,7 @@ function authorizeGameCommand(state, access, name, args) {
   if (name === "deliverGoods") assertVisible(state.contracts,args.id);
   if (name === "gather" && currentStay(state)?.region)
     assertVisible(state.engine.regions,currentStay(state).region);
-  if (["rest","gather","craft","project","work","schedule","resolvePlan","disenchant","train","studyProfession","enchant","assemble","campWork","campMaterials","campFund","campStart","studyRecipe"].includes(name) || name === "quest" && (byId(state.contracts,args.quest).type === "local" || currentStay(state))) {
+  if (["rest","personalActivity","gather","craft","project","work","schedule","resolvePlan","disenchant","train","studyProfession","enchant","assemble","campWork","campMaterials","campFund","campStart","studyRecipe"].includes(name) || name === "quest" && (byId(state.contracts,args.quest).type === "local" || currentStay(state))) {
     const t = currentStay(state);
     requireThat(t && !state.nodes.find((row) => row.id === t.location)?.hidden &&
       state.nodes.find((row) => row.id === t.location)?.visibility === "known", "Стоянка недоступна");

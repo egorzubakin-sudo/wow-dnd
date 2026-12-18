@@ -500,11 +500,6 @@ function renderStay() {
     list.innerHTML = emptyScene("Выберите героя, чтобы увидеть занятия.");
   if (progressionEnabled(S)) {
     if (panelVisible("stay.common") && hero && owned(actor,hero)) {
-      if (remaining(S,hero) > 0) common.append(kitActivityCard({name:"Отдых",picture:kitArtUrl("camp"),icon:uiIcon("rest"),
-        description:"Проведите время у костра.",status:"Отдохнуть",
-        action:() => commandForm("Отдохнуть",input("Часы","progressionRest","number",1),"rest",
-          () => ({hero,hours:num("progressionRest")}))}));
-      else foldActivity("Отдых","Время исчерпано");
       if (panelVisible("camp.construction") && remaining(S,hero) > 0 && companyProjects(S).some((row) => row.status === "active" && row.left > 0 && !row.hidden))
         common.append(kitActivityCard({name:"Обустройство лагеря",picture:kitArtUrl("city"),icon:uiIcon("camp"),
           description:"Вложите часы героя в общий проект.",status:"Помочь",action:() => companyWorkDialog(hero)}));
@@ -555,7 +550,7 @@ function kitStayHistory(hero, stay, place) {
                 (row.activity === "forage" ? forageActivity.name : S.engine.professions.find((p) => p.id === row.activity)
                   ?.name || row.activity) +
                 " · " +
-                timeLabel(row.hours) +
+                timeLabel(row.hours) + (row.note ? " · "+row.note : "") +
                 gatheredResources(row).map((loot) => {
                   const item = S.engine.items.find((row) => row.id === loot.item_id && (!player || !row.hidden));
                   return item && " · " + item.name + " × " + loot.qty;
@@ -576,8 +571,40 @@ function kitStayHistory(hero, stay, place) {
         ) +
         "</small></p>";
 }
+function downtimeDialog(hero, personal) {
+  const left = remaining(S,hero);
+  const choices = restOptions.map(([id,title,hours,detail]) =>
+    [id,personal ? timeLabel(hours) : title,hours,personal ? "" : detail]);
+  if (!choices.some(row => row[2] === left))
+    choices.push(["all","Оставшееся время",left,""]);
+  const fields = choices.map(([id,title,hours,detail],i) =>
+    '<label><input type="radio" name="duration" value="'+id+'" '+(hours > left ? "disabled" :
+      i === 0 || left < 1 ? "checked" : "")+'><span><b>'+esc(title)+'</b>'+
+      (detail ? '<small>'+esc(detail)+'</small>' : "")+'</span>'+
+      (!personal || id==="all" ? '<strong>'+timeLabel(hours)+'</strong>' : "")+'</label>').join("");
+  commandForm(personal ? "Заняться делом" : "Отдохнуть",
+    '<p>'+esc(memberName(heroOf(S,hero)))+' · Доступно '+timeLabel(left)+'</p>'+
+    (personal ? '<label class="field">Чем займётесь?<textarea id="personalNote" required maxlength="1000" rows="4" placeholder="Например, расспрошу лодочников о пропавшем караване"></textarea></label>' : "")+
+    '<fieldset class="downtime-options"><legend>'+(personal ? "Сколько времени потратить" : "Как провести отдых")+'</legend>'+fields+'</fieldset>'+
+    '<p class="muted">'+(personal ? "Запись увидит мастер. Результат обсудите с ним." : "Отдых расходует только время. Бонусов пока нет.")+'</p>',
+    personal ? "personalActivity" : "rest", () => {
+      const [id,,hours] = choices.find(row => row[0] === $("engineForm").elements.duration.value);
+      return {hero,hours,...(personal ? {note:val("personalNote")} : id==="all" ? {} : {variant:id})};
+    }, personal ? "Записать дело" : "Отдохнуть");
+}
+
 function drawKitStayTasks(hero, stay, master) {
   const box = $("stayTasks");
+  const notes = master && stay.history.filter(row => row.note);
+  if (notes.length) {
+    const journal = document.createElement("details");
+    journal.className = "kit-panel personal-log";
+    journal.innerHTML = "<summary>Дела героев · "+notes.length+"</summary>"+notes.reverse().map(row => {
+      const member = S.company.members.find(m => m.id === row.hero);
+      return "<p><b>"+esc(member ? memberName(member) : "Герой")+" · "+esc(timeLabel(row.hours))+"</b><br>"+esc(row.note)+"</p>";
+    }).join("");
+    $("stayActive").after(journal);
+  }
   function task(name, detail, icon, action, destination = box) {
     if (["camp","contracts"].includes(icon) && !panelVisible(icon)) return;
     const control = button(name, action);
@@ -614,20 +641,14 @@ function drawKitStayTasks(hero, stay, master) {
     );
     if (panelVisible("stay.services") && panelVisible("craft.trade") && localMarket(S, actor).length)
       task("Торговля", "Местный рынок", "bank", () => openCraftTab("trade"), $("stayServices"));
-    if (!progressionEnabled(S)) task("Отдохнуть", "Провести время у костра", "rest", () =>
-      commandForm(
-        "Отдых",
-        input(
-          "Часов",
-          "rh",
-          "number",
-          1,
-          'min="1" max="' + Math.floor(remaining(S, hero)) + '"',
-        ),
-        "rest",
-        () => ({ hero, hours: num("rh") }),
-      ), $("stayDailyActions"),
-    ).disabled = remaining(S, hero) < 1;
+    if (panelVisible("stay.common")) {
+      const exhausted = remaining(S,hero) <= 0;
+      for (const [name,detail,icon,personal] of [
+        ["Отдохнуть","Выберите, как провести время","rest",false],
+        ["Заняться делом","Опишите своё занятие мастеру","journal",true],
+      ]) task(name,exhausted ? "Время исчерпано" : detail,icon,
+        () => downtimeDialog(hero,personal),$("stayDailyActions")).disabled = exhausted;
+    }
     task(
       "Расписание и история",
       "Записки о времени на стоянке",
