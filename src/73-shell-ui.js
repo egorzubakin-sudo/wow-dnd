@@ -240,6 +240,16 @@ renderWorldBook = function () {
   if (art) column.append(art);
   column.append(page);
 };
+function mapPlaceLinks(place) {
+  const people = panelVisible("people") ? visiblePortalRows("people").filter(n => n.location === place.id) : [];
+  const stay = currentStay(S), hero = chosen();
+  const activities = panelVisible("stay") && stay?.location === place.id && hero && owned(actor,hero)
+    ? stayGatheringOptions(hero,stay).filter(([p,state]) => !state.reason &&
+        panelVisible(p.id === "forage" ? "stay.common" : "stay.gathering")) : [];
+  return (activities.length ? '<h3>Занятия стоянки</h3>'+homeActivityButtons(activities) : "") +
+    (people.length ? '<h3>Кого здесь встретить</h3>'+people.map(n =>
+      kitHomeRow(n.title,n.category || n.source || "","people","openPortalRecord('people',"+jsid(n.id)+")",safeImage(n.image))).join("") : "");
+}
 const baseVisualSidebar = renderSidebar;
 renderSidebar = function () {
   if (selected?.type === "region") return renderMapRegion(selected.id);
@@ -259,8 +269,12 @@ renderSidebar = function () {
     const table = [...panel.querySelectorAll("section")].find((el) => el.querySelector("h3")?.textContent === "Таблица событий");
     if (table) table.innerHTML = '<details><summary>Таблица событий d6</summary>' + [...table.querySelectorAll("p")].map((row) => row.outerHTML).join("") + '</details>';
   } else if (place && visibleNode(place)) {
-    const region = regionAt(S,place);
-    if (region && (!player || !region.hidden))
+    if (place.id === S.company.location)
+      section.insertAdjacentHTML("afterbegin",'<b class="party-here">Компания здесь</b>');
+    if (player && place.visibility === "rumor") return;
+    const area = regionAt(S,place), region = player && area?.hidden ? null : area;
+    section.insertAdjacentHTML("afterend",mapPlaceLinks(place));
+    if (region)
       section.insertAdjacentHTML("beforeend", '<p class="muted">' +
         esc(region.name + (!player ? (place.regionId ? " · назначен вручную" : " · по границе") : "")) + '</p>');
     const sheetLinks = linkedMapActions("node",place.id) + (region && !region.hidden ? linkedMapActions("region",region.id) : "");

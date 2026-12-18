@@ -182,9 +182,7 @@ function homePhasePanel(hero, stay, active, phase, chronicle, goals) {
     const projects = S.engine.projects.filter((p) => panelVisible("stay.active") && p.status === "active" && p.hero === hero);
     controls = !panelVisible("stay") ? "" : kitLink("Открыть стоянку", "switchTab('stay')", "stay", "primary") +
 
-      (activities.length ? '<div class="home-activities">'+activities.slice(0,3).map(([p,state]) =>
-        '<button onclick="openHomeActivity('+jsid(p.id)+')">'+professionIcon(p)+'<b>'+esc(p.name)+
-        '</b><small>'+esc(timeLabel(state.details.hours))+'</small></button>').join("")+'</div>' : "") +
+      homeActivityButtons(activities.slice(0,3)) +
       companionRows("stay").filter(() => panelVisible("stay.local")).filter((entry) => !entry.reason).slice(0, 2).map(({npc, action}) =>
         kitHomeRow(action.name, npc.title, actionIcons[action.kind], "openCompanionAction(" + jsid(npc.id) + "," + jsid(action.id) + ")")).join("") +
       errands.slice(0, 2).map((q) => kitHomeRow(q.title, "Местное поручение", "contracts",
@@ -227,6 +225,11 @@ function homePhasePanel(hero, stay, active, phase, chronicle, goals) {
       "contracts","errandRequestsPage()") : "") +
     (panelVisible("contracts") && hero && pendingErrands(S,hero).length ? kitHomeRow("Поручения ожидают ответа","На рассмотрении · "+pendingErrands(S,hero).length,
       "contracts","localBoard()") : "") + controls + '</div></section>';
+}
+function homeActivityButtons(activities) {
+  return (activities.length ? '<div class="home-activities">'+activities.map(([p,state]) =>
+        '<button onclick="openHomeActivity('+jsid(p.id)+')">'+professionIcon(p)+'<b>'+esc(p.name)+
+        '</b><small>'+esc(timeLabel(state.details.hours))+'</small></button>').join("")+'</div>' : "");
 }
 function openHomeActivity(id) {
   const stay = currentStay(S), hero = chosen();

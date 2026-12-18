@@ -2984,3 +2984,78 @@ details[open] .outing-samples { display:none }
   .guild-banner .kit-herotext { gap:12px; padding:44px 15px 16px }
   .kit-company-overview .company-summary { gap:10px }
 }
+
+/* 2.0.8 · Мир */
+.atlas-kit-active .interaction-map .map-main { gap:8px; padding:10px 14px }
+.interaction-map :is(.map-navigation,.map-tools) { margin:0 }
+.interaction-map .map-navigation { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px }
+.map-navigation .field { flex:1 1 200px; min-width:0; display:flex; align-items:center; gap:8px }
+.map-navigation select { min-width:0 }
+.map-children { display:flex; gap:5px; max-width:100%; overflow:auto }
+.map-children button { white-space:nowrap; color:var(--kit-ice) }
+.map-navigation .actions { margin:0 }
+.atlas-kit-active .interaction-map .mapframe {
+  background:radial-gradient(ellipse,#203e51,#081522);
+  border-color:#b3945f; box-shadow:0 6px 26px #0005;
+}
+#mapExpand, #mapPlaceTip, .interaction-map .zoom button {
+  position:absolute; right:10px; top:10px; color:#ffdf9a;
+  border:1px solid #af945e; background:#071624f5; box-shadow:0 3px 12px #0008;
+}
+.interaction-map .zoom button { position:static }
+#mapExpand:hover, .interaction-map .zoom button:hover { background:#194160; border-color:#91deff }
+#mapPlaceTip {
+  pointer-events:none; right:auto; width:min(255px,88%); border-radius:8px; padding:11px 14px;
+  overflow-wrap:anywhere; line-height:1.35;
+}
+#mapPlaceTip strong { font: bold 18px Georgia,serif }
+#mapPlaceTip small { display:block; color:#c0d3de; margin-top:4px }
+#mapPlaceTip p { margin:7px 0; color:#fff5da; font-size:14px }
+#mapPlaceTip b,.party-here { display:block; color:#88ebff; margin:4px 0 }
+.party-ring { filter:drop-shadow(0 0 4px #31cfff) }
+.interaction-map .node-hit:is(:hover,:focus-visible) rect { stroke:#98efff; stroke-width:3px }
+.interaction-map .sidebar { background:linear-gradient(#142c40ec,#081622ed); border:1px solid #a68a544f; border-radius:10px }
+.interaction-map .sidebar .entry { background:#102333; border-color:#63809a60 }
+.interaction-map .sidebar .entry:hover { background:#1b4058; border-color:#76caee }
+.interaction-map .sidebar .home-activities { display:grid; grid-template-columns:1fr }
+body:has(.map-wide) > :is(.header,#nav,footer) { display:none }
+.atlas-kit-active .map-wide { max-width:none; width:100%; margin:0 }
+.atlas-kit-active .map-wide > .kit-portal-head { padding-top:6px }
+.map-wide .section-cover-copy :is(p,.eyebrow) { display:none }
+.atlas-kit-active .map-wide .section-cover-copy h1 { font-size:24px; margin:0 }
+@media(min-width:1001px) {
+  .atlas-kit-active .map-wide { height:100dvh; grid-template-rows:auto minmax(0,1fr) }
+  .map-wide .map-main { height:100%; min-height:0 }
+  .atlas-kit-active .map-wide .mapframe { height:auto; flex:1; min-height:320px }
+  .interaction-map.map-wide .sidebar { max-height:100% }
+}
+.place-jump { display:none }
+@media(max-width:1000px) {
+  .interaction-map .map-status:has(.place-jump) { font-size:0 !important }
+  .interaction-map .place-jump { display:block; width:100%; font-size:16px }
+  .map-navigation .map-children { display:none }
+  .map-navigation .actions { flex-wrap:nowrap; max-width:100%; overflow:auto }
+  .map-navigation .actions button { flex-shrink:0 }
+  .atlas-kit-active .map-wide .mapframe { height:63dvh }
+  .atlas-kit-active .interaction-map .map-main { padding:8px }
+  .interaction-map .sidebar { overscroll-behavior:auto }
+  .interaction-map .dense-overview .node-hit:not(.selected,:has(.party-ring)) .map-label { display:none }
+}
+#main[data-scene=news] { --world-scene:url("assets/ui-kit/news.webp") }
+#main[data-scene=factions] { --world-scene:url("assets/ui-kit/city.webp") }
+#main[data-scene=codex] { --world-scene:url("assets/ui-kit/history.webp") }
+#main:is([data-scene=news],[data-scene=factions],[data-scene=codex]) .kit-portal-head:not(:has(> .has-art)) {
+  background:linear-gradient(95deg,#081521 10%,#102535e6 50%,#10253566),var(--world-scene) center 38%/cover;
+  border:1px solid #cdad6a70; padding:clamp(16px,2.4vw,36px); border-radius:12px;
+}
+#main :is(.faction-overview,.editorial-card,.codex-category) {
+  background:linear-gradient(145deg,#172e42e8,#091623f5); border:1px solid #7899ae57;
+  box-shadow:0 5px 16px #0003; border-radius:10px;
+}
+#main :is(.faction-overview,.editorial-card,.codex-category):is(:hover,:focus-within) {
+  border-color:#81cbec; box-shadow:0 0 16px #329fd423;
+}
+#main .editorial-card.featured-story { border-color:#d4b06e99 }
+.interaction-map .sidebar .home-activities button {
+  grid-template-columns:auto 1fr auto; align-items:center; justify-items:start; gap:9px; padding:8px 10px;
+}
