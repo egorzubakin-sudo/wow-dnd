@@ -13,7 +13,7 @@ const workshopGroups = [
     ["factions","Фракции",["factions","diplomacy"]],
     ["chronicle","Хроники",["codex","news","achievements"]],
   ]],
-  ["Оформление",[["icons","Библиотека иконок"],["images","Изображения"],["covers","Обложки"]]],
+  ["Оформление",[["layout","Интерфейс игроков"],["icons","Библиотека иконок"],["images","Изображения"],["covers","Обложки"]]],
   ["Система",[["packages","Пакеты контента"],["import","Импорт и экспорт"],
     ["backups","Резервные копии"],["history","История и архив"],["tools","Дополнительные инструменты"]]],
 ];
@@ -45,6 +45,7 @@ function renderWorkshopWorkspace() {
     $("main").querySelector(".workshop-nav").scrollLeft = scroll;
   };
   const host = $("workshopWorkarea");
+  if (workshopSection === "layout") return layoutWorkshop(host);
   if (catalog) return renderWorkshopCatalog(host,catalog);
   if (workshopSection === "packages") return contentWorkshop(host);
   const pages = {

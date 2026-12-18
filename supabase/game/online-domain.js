@@ -75,6 +75,10 @@ function gameView(state, access) {
       !["news", "rumors", "mail"].includes(key) ||
       (row.year || 27) < c.year || (row.year || 27) === c.year && (row.day || 1) <= c.day,
     ).flatMap((row) => {
+      if (key === "mail" && (row.fromHero || row.toHero)) {
+        if (!letterVisible(row,a)) return [];
+        return [projectFields(row,publicEntry+" fromHero toHero")];
+      }
       if (key === "achievements") {
         const grants = (row.grants || []).filter((g) => g.recipient === "company" ||
           g.recipient?.startsWith("hero:") && mine.has(g.recipient.slice(5)));
@@ -205,10 +209,14 @@ function gameView(state, access) {
       ...projectFields(state.worldBook, "title subtitle year author"),
       chapters: publicRows(state.worldBook.chapters).map((row) => ({ ...projectFields(row, "uxid title text"), image: "" })),
     } : undefined,
-    settings: { achievementBookInstalled: true },
+    settings: { achievementBookInstalled: true,
+      ...(state.settings?.playerLayout ? {playerLayout:playerLayout(state.settings.playerLayout)} : {}) },
     portal,
     contracts: contracts.map((row) => ({
       ...projectFields(row, "id type title desc objectives employer faction location status reward rewardRevealed hours repeat allow_proposal recipient phase period consignee due_day due_year stock_source reward_recipient"),
+      // Share a company lock without disclosing another hero's answer.
+      ...(row.recipient === "company" && pendingErrands(state).some(r => r.quest === row.id) ? {companyPending:true} : {}),
+      ...(row.recipient === "company" && questOnCooldown(state,row,null) ? {companyCooldown:true} : {}),
       ...(conditionRefs.npc.has(row.giver) ? {giver:row.giver} : {}),
       ...(regionIds.has(row.region_id) ? {region_id:row.region_id} : {}),
       ...(mine.has(row.hero_id) ? {hero_id:row.hero_id} : row.hero_id ? {hero_id:"unassigned"} : {}),
@@ -284,7 +292,7 @@ function gameView(state, access) {
           ...publicConditionState(row),
         })),
       completions: entries.map((row) => ({
-        ...projectFields(row,"hero quest option stay day year success"),
+        ...projectFields(row,"hero quest option stay day year success requestId choice"),
         ...(recentErrands.has(row) ? {result:row.result, rewards:(row.rewards || []).filter(rewardVisible)
           .map((reward) => projectFields(reward,rewardFields))} : {}),
       })),
@@ -341,7 +349,7 @@ function initializeGame(document) {
   refreshStayRegion(state);
   return state;
 }
-const heroCommands = new Set("profile roll rest schedule resolvePlan transfer withdraw merge gather project craft work cancelProject train studyProfession disenchant enchant assemble quest tradeDeal tradeDonation deliverGoods companionRequest learnBlueprint inventoryBatch campWork campMaterials studyRecipe".split(" "));
+const heroCommands = new Set("companyLetter profile roll rest schedule resolvePlan transfer withdraw merge gather project craft work cancelProject train studyProfession disenchant enchant assemble quest tradeDeal tradeDonation deliverGoods companionRequest learnBlueprint inventoryBatch campWork campMaterials studyRecipe".split(" "));
 function authorizeGameCommand(state, access, name, args) {
   const a = access.actor;
   if (a.role === "master") return;

@@ -58,8 +58,8 @@ function uiScaleDialog() {
   });
 }
 function chooseNavBand(index) {
-  const items = NAV_BANDS[index]?.[1];
-  if (!items) return;
+  const items = visibleBand(index);
+  if (!items.length) return;
   const last = uiPreferences().pages?.[index];
   switchTab(items.some(([id]) => id === last) ? last : items[0][0]);
 }
@@ -67,15 +67,17 @@ function renderNavigation() {
   const group = navGroup(tab);
   const preferences = uiPreferences();
   activeNavBand = group >= 0 ? group : NAV_BANDS[preferences.group] ? preferences.group : 0;
+  if (!visibleBand(activeNavBand).length) activeNavBand = NAV_BANDS.findIndex((_,i) => visibleBand(i).length);
+  if (activeNavBand < 0) return "";
   $("nav").dataset.band = activeNavBand;
   return '<div class="kit-nav-switch" aria-label="Группы разделов">' +
-    NAV_BANDS.map(([label], index) =>
+    NAV_BANDS.map(([label], index) => !visibleBand(index).length ? "" :
       '<button data-group="' + index + '" aria-pressed="' + (activeNavBand === index) +
       '" onclick="chooseNavBand(' + index + ')">' + navSymbol(navBandIcons[index]) + esc(label) + '</button>').join("") + '</div>' +
-    NAV_BANDS.map(([label, items], index) =>
+    NAV_BANDS.map(([label], index) => !visibleBand(index).length ? "" :
       '<div class="nav-band" data-group="' + index + '"><div class="nav-band-label">' + esc(label) +
       '</div><div class="nav-scroll" data-band="' + index + '" onscroll="navOffsets[' + index + ']=this.scrollLeft">' +
-      items.map(([id, name, fallback]) =>
+      visibleBand(index).map(([id, name, fallback]) =>
         '<button class="nav-tab ' + (tab === id ? "active" : "") + '" aria-label="' + esc(name) +
         '"' + (tab === id ? ' aria-current="page"' : '') + ' onclick="switchTab(' + jsid(id) +
         ')"><span class="menu-icon">' + navIcon(id, fallback) + '</span><span>' + esc(name) +
@@ -132,6 +134,7 @@ function bindKitHero() {
     };
 }
 function kitLink(label, action, icon, className = "") {
+  if (!playerLinkVisible(action)) return "";
   return (
     '<button type="button" class="' +
     className +
@@ -182,9 +185,9 @@ function updateKitOperationMenu(operations) {
     '<div class="kit-operations-extra">' +
       visualAction("Избранное", "uxFavorites()") +
       visualAction("Масштаб интерфейса", "uiScaleDialog()") +
-      visualAction("Дипломатия", "switchTab('diplomacy')") +
-      visualAction("Правила", "switchTab('help')") +
-      visualAction("Журнал", "switchTab('journal')") +
+      (panelVisible("diplomacy") ? visualAction("Дипломатия", "switchTab('diplomacy')") : "") +
+      (panelVisible("help") ? visualAction("Правила", "switchTab('help')") : "") +
+      (panelVisible("journal") ? visualAction("Журнал", "switchTab('journal')") : "") +
       (!player
         ? visualAction("Мастерская", "switchTab('workshop')") +
           visualAction("Архив", "uxArchiveView()") +
@@ -223,7 +226,7 @@ function kitUpdateNavigation() {
     esc(phase) +
     (here ? " · <b>" + esc(here) + "</b>" : "") +
     "</span>" +
-    '<button class="kit-topicon" onclick="switchTab(\'mail\')" aria-label="Почта">' + uiIcon("mail") + "</button>" +
+    (panelVisible("mail") ? '<button class="kit-topicon" onclick="switchTab(\'mail\')" aria-label="Почта">' + uiIcon("mail") + "</button>" : "") +
     '<button class="kit-topicon" onclick="uxSearch()" aria-label="Поиск">' +
     uiIcon("search") +
     "</button>" +

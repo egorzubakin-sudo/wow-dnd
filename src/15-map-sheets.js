@@ -144,12 +144,15 @@ function searchMapPlaces() {
 function mapNavigation() {
   const maps = availableMaps();
   const chain = mapAncestry(maps, activeSheet);
+  const children = maps.filter(map => sheetParent(map) === activeSheet);
   return '<div class="map-navigation"><div class="actions">' +
     (sheetHistory.length ? visualAction("Предыдущая карта", "previousMapSheet()") : "") +
     visualAction("Найти место", "searchMapPlaces()") +
     (S.company.location ? visualAction("Где находится компания", "focusMapPlace(" + jsid(S.company.location) + ")") : "") + '</div>' +
     (maps.length > 1 ? pick("Карта", "atlasSheetPicker", maps.map((map) => [map.id,
       mapAncestry(maps,map.id).map((m) => m.name).join(" › ")]), activeSheet) : "") +
+    (children.length ? '<nav class="map-children" aria-label="Вложенные карты">'+
+      children.map(map => visualAction(map.name,"switchMapSheet("+jsid(map.id)+")","ghost")).join("")+'</nav>' : "") +
     (chain.length > 1 ? '<nav class="actions" aria-label="Родительские карты">' +
       chain.map((map) => map.id === activeSheet ? '<strong>' + esc(map.name) + '</strong>' :
         visualAction(map.name, "switchMapSheet(" + jsid(map.id) + ")", "ghost")).join("") + '</nav>' : "") + '</div>';

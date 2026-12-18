@@ -227,3 +227,22 @@ function resourceAvailabilityReport(s) {
   }
   return [...missing.values()];
 }
+
+// Legacy campaign mail has no addresses and keeps its publication rules.
+function letterVisible(row,actor) {
+  return (!row.fromHero && !row.toHero) || !!actor && (owned(actor,row.fromHero) || owned(actor,row.toHero));
+}
+register("companyLetter","hero",(s,p,actor) => {
+  const sender = heroOf(s,p.hero), recipient = heroOf(s,p.to);
+  requireThat(sender !== recipient && !sender.hidden && !recipient.hidden,"Выберите видимого товарища");
+  requireThat(actor.role==="master" || !playerLayout(s.settings?.playerLayout).hidden.includes("mail"),"Почта отключена");
+  requireThat(typeof p.title==="string" && p.title.trim() && p.title.length<=100,"Введите тему до 100 символов");
+  requireThat(typeof p.body==="string" && p.body.trim() && p.body.length<=4000,"Введите письмо до 4000 символов");
+  requireThat(![p.title,p.body].some(text => /^(atlas-storage:|data:image\/)/i.test(text.trim())),"Отправьте письмо обычным текстом");
+  const name = m => m.name || m.role || "Участник";
+  s.portal ??= {};
+  (s.portal.mail ??= []).unshift({
+    id:crypto.randomUUID(),title:p.title.trim(),body:p.body.trim(),source:name(sender)+" → "+name(recipient),
+    category:"Письмо героя",day:s.company.day,year:s.company.year,fromHero:sender.id,toHero:recipient.id,
+  });
+});

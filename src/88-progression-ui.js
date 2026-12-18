@@ -65,6 +65,37 @@ function inventoryCapacitySummary(owner) {
     esc(used > limit ? "Переполнение: "+(used-limit) : "Свободно "+(limit-used))+
     ' · Оборудование '+esc(installs+" / "+attach)+'</small></div>';
 }
+function gearLabel(slot) {
+  const names = {head:"Голова",neck:"Шея",chest:"Грудь",body:"Корпус",armor:"Доспех",back:"Спина",
+    shoulders:"Плечи",hands:"Кисти рук",wrists:"Запястья",waist:"Пояс",legs:"Ноги",feet:"Ступни",
+    weapon:"Оружие",main_hand:"Правая рука",off_hand:"Левая рука",shield:"Щит",ring:"Кольцо",tool:"Инструмент"};
+  return Object.hasOwn(names,slot) ? names[slot] : String(slot).replaceAll("_"," ");
+}
+function gearSlots(rows) {
+  const slots = new Map();
+  for (const row of rows) {
+    if (row.pending) continue;
+    const place = row.installed || inventoryPlacement(S,row,row.owner);
+    if (place?.kind !== "gear") continue;
+    if (row.installed || !slots.has(place.slot)) slots.set(place.slot,row.installed ? row : null);
+  }
+  return [...slots].map(([slot,row]) => '<div class="gear-fitting">'+
+    (row ? slotButton(row) : '<span class="inventory-cell-empty" aria-hidden="true">'+uiIcon("hero")+'</span>')+
+    '<span>'+esc(gearLabel(slot))+'<small>'+esc(row?.name || "Свободно")+'</small></span></div>').join("");
+}
+function gearComparison(row) {
+  if (!progressionEnabled(S) || row.pending || !row.owner?.startsWith("member:")) return "";
+  const place = row.installed || inventoryPlacement(S,row,row.owner);
+  if (place?.kind !== "gear") return "";
+  const current = S.company.inventory.find(x => x.owner===row.owner && x.installed?.kind==="gear" &&
+    x.installed.slot===place.slot && canSeeStack(x));
+  const title = '<small>'+esc(gearLabel(place.slot))+'</small>';
+  if (row.installed) return title;
+  if (!current) return title;
+  const catalog = inventoryDefinition(S,current);
+  return '<section class="gear-compare">'+title+'<h4>Сейчас надето</h4><strong>'+
+    esc(current.name)+'</strong>'+itemSpecs(current,catalog)+'</section>';
+}
 function inventoryAttachments(owner) {
   const rows = S.company.inventory.filter((row) => (row.owner || "") === owner && canSeeStack(row));
   return [["gear","Экипировка"],["bag","Установленные сумки"],["wagon","Обозное оборудование"],["trophy","Трофеи"],["pending","Ожидает получения"]]
@@ -76,7 +107,7 @@ function inventoryAttachments(owner) {
       const count = relevant ? inventoryTotals(S,owner).attach : 0;
       const base = kind === "bag" ? '<span class="inventory-fitting inventory-base" title="Базовый рюкзак">'+
         uiIcon("bank")+'<small>'+inventoryRules(S).personal+'</small></span>' : "";
-      const slots = relevant ? '<div class="inventory-slots">'+base+Array.from({length:Math.min(count,24)},(_,index) => {
+      const slots = kind==="gear" && owner ? (gearSlots(rows) || "<small>Здесь появятся вещи с назначенной ячейкой экипировки.</small>") : relevant ? '<div class="inventory-slots">'+base+Array.from({length:Math.min(count,24)},(_,index) => {
         const row = installed.get(index+1);
         return row ? '<div class="inventory-fitting">'+slotButton(row)+'<small>+'+esc(inventoryDefinition(S,row).capacity || 0)+'</small></div>' :
           '<span class="inventory-fitting inventory-cell-empty" title="'+esc("Свободное место "+(index+1))+'" aria-hidden="true">'+(index+1)+'</span>';
@@ -92,7 +123,7 @@ function inventoryItemActions(row) {
   if (row.pending) return visualAction("Принять в хранилище","claimInventoryDialog("+args+")");
   const place = inventoryPlacement(S,row,row.owner || "");
   return row.installed || place ?
-    visualAction(row.installed ? "Снять" : place.kind === "trophy" ? "Выставить трофей" : "Установить",
+    visualAction(row.installed ? "Снять" : place.kind === "gear" ? "Надеть" : place.kind === "trophy" ? "Выставить трофей" : "Установить",
       "installInventoryDialog("+args+")") : "";
 }
 function installInventoryDialog(id) {
@@ -104,12 +135,14 @@ function installInventoryDialog(id) {
   const choices = slots ? Array.from({length:inventoryTotals(S,owner).attach},(_,i) => {
     const n = i+1, current = S.company.inventory.find((x) => (x.owner || "") === owner &&
       x.installed?.kind === place.kind && x.installed.slot === n);
-    return [String(n),"Место "+n+(current ? " · заменить "+current.name : " · свободно")];
+    return [String(n),"Место "+n+(current ? " · заменить "+(canSeeStack(current) ? current.name : "оборудование") : " · свободно")];
   }) : [];
-  commandForm(row.installed ? "Снять оборудование" : "Установить оборудование",
-    "<p>"+esc(row.name)+"</p>" + (slots ? pick("Место","installSlot",choices,String(place.slot)) : "") +
+  const gear = place.kind==="gear";
+  commandForm(gear ? "Смена экипировки" : row.installed ? "Снять оборудование" : "Установить оборудование",
+    "<p>"+esc(row.name)+"</p>" + (place.kind==="gear" && !row.installed ? itemSpecs(row,inventoryDefinition(S,row))+gearComparison(row) : "") + (slots ? pick("Место","installSlot",choices,String(place.slot)) : "") +
     (!player && row.installed ? check("Разрешить переполнение","installForce",false) : ""),
-    "inventoryInstall",() => ({hero,stack:id,remove:!!row.installed,slot:slots ? num("installSlot") : undefined,force:!!$("installForce")?.checked}));
+    "inventoryInstall",() => ({hero,stack:id,remove:!!row.installed,slot:slots ? num("installSlot") : undefined,force:!!$("installForce")?.checked}),
+    gear ? (row.installed ? "Снять" : "Надеть") : undefined);
 }
 function claimInventoryDialog(id) {
   const row = byId(S.company.inventory,id);
@@ -176,7 +209,7 @@ function showCompanyCamp(legacy = false) {
   switchTab("camp");
 }
 renderCampV2 = function () {
-  if (!progressionEnabled(S) || legacyCampDetails) {
+  if (!progressionEnabled(S) || legacyCampDetails && panelVisible("camp.staff")) {
     atlasLegacyCamp();
     if (progressionEnabled(S)) $("main").firstElementChild?.prepend(button("Проекты компании",() => showCompanyCamp()));
     return;
@@ -188,17 +221,18 @@ renderCampV2 = function () {
   const finished = projects.filter((row) => !activeConstruction(row));
   const acquired = rows.filter((row) => S.company.talents[row.talent]);
   $("main").innerHTML = '<div class="atlas-kit">' + sectionHeader("Лагерь компании","Развитие общего лагеря",
-    kitHeroSelect(hero) + visualMenu("Действия в лагере",visualAction("Специалисты и настройки","showCompanyCamp(true)") +
+    kitHeroSelect(hero) + visualMenu("Действия в лагере",(panelVisible("camp.staff") ? visualAction("Специалисты и настройки","showCompanyCamp(true)") : "") +
       (!player && node(currentStay(S)?.location)?.type === "city" ? visualAction("Аренда мастерской","rentalForm()") : ""))) +
-    '<section class="camp-construction"><div class="kit-subhead"><h3>Строительство</h3><small>В работе и на паузе: '+active.length+'</small></div>'+
+    '<section data-panel="camp.construction" class="camp-construction"><div class="kit-subhead"><h3>Строительство</h3><small>В работе и на паузе: '+active.length+'</small></div>'+
     '<div id="companyConstruction"></div>'+
     (finished.length ? '<details class="camp-construction-history"><summary>Завершённые и отменённые проекты · '+finished.length+'</summary><div id="campFinished"></div></details>' : "")+'</section>' +
-    '<div class="camp-tree-layout"><div id="companyBranches"></div><aside class="kit-panel" id="companyUpgradeDetail" tabindex="-1" aria-label="Выбранное улучшение"></aside></div>' +
-    (acquired.length ? '<section class="camp-acquired">'+kitSubhead("Приобретённые улучшения")+
+    '<div data-panel="camp.tree" class="camp-tree-layout"><div id="companyBranches"></div><aside class="kit-panel" id="companyUpgradeDetail" tabindex="-1" aria-label="Выбранное улучшение"></aside></div>' +
+    (acquired.length ? '<section data-panel="camp.acquired" class="camp-acquired">'+kitSubhead("Приобретённые улучшения")+
       '<div>'+acquired.map((row) => '<span title="'+esc(row.name)+'">'+campUpgradeIcon(row)+esc(row.name)+'</span>').join("")+'</div></section>' : "")+
-    '<section class="camp-hold"><h3>Обоз и трофеи</h3>'+inventoryCapacitySummary("")+inventoryAttachments("")+
+    '<section data-panel="camp.cargo" class="camp-hold"><h3>Обоз и трофеи</h3>'+inventoryCapacitySummary("")+inventoryAttachments("")+
     visualAction("Открыть общий банк","switchTab(\'bank\')")+'</section>' + companyEffectPanel() + "</div>";
   bindKitHero();
+  filterPlayerPanels($("main"));
   const work = $("companyConstruction");
   if (!active.length) work.innerHTML = emptyScene("Выберите улучшение, чтобы начать строительство.");
   for (const project of [...active,...finished]) {

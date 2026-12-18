@@ -20,21 +20,30 @@
   unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
 }
 body.atlas-kit-active {
-  --kit-bg: #151619;
-  --kit-panel: #202226;
-  --kit-raised: #2a2d32;
-  --kit-ink: #f2ebe0;
-  --kit-muted: #bbb8b1;
-  --kit-gold: #d8b777;
-  --kit-gold2: #e9d2a2;
-  --kit-line: #42444a;
-  --kit-green: #99be83;
-  --kit-red: #e29b89;
+  --kit-bg: #0c141f;
+  --kit-panel: #142332db;
+  --kit-raised: #22384a;
+  --kit-ink: #edf3fa;
+  --kit-muted: #b2c2d2;
+  --kit-gold: #e4be7e;
+  --kit-gold2: #ffe3ac;
+  --kit-line: #88b8dc3d;
+  --kit-green: #99e2a2;
+  --kit-red: #ffa08e;
+  --kit-rim: #e2bf7f69;
+  --kit-ice: #8edfff;
+  --kit-glow: #4ccaff29;
+  --kit-glass: linear-gradient(135deg,#20374bd4,#101d2cee 82%);
+  --kit-selected: linear-gradient(100deg,#24779963,#17486c35);
+  --kit-depth: inset 0 1px #fff1,0 6px 21px #02071144;
   --kit-serif: Alegreya, Georgia, "Times New Roman", serif;
   --atlas-bronze: #877047;
   --atlas-light: #f6d79c;
   background:
-    radial-gradient(ellipse at 50% 0, #2b2b30 0, transparent 48rem), var(--kit-bg);
+    radial-gradient(ellipse at 18% 0, #163550 0, transparent 62%),
+    radial-gradient(ellipse at 95% 45%, #15343b8a, transparent 55%),var(--kit-bg);
+  background-attachment: fixed;
+  color-scheme: dark;
   color: var(--kit-ink);
   font:
     14px/1.5 "Source Sans 3", system-ui,
@@ -298,7 +307,7 @@ body.atlas-kit-active {
   gap: 8px;
   border: 1px solid #4d594a;
   border-radius: 6px;
-  background: #29372c;
+  background: var(--kit-raised);
   color: var(--kit-ink);
   padding: 7px 10px;
   font-weight: 650;
@@ -359,8 +368,8 @@ body.atlas-kit-active {
   content: "";
   z-index: -1;
   background:
-    linear-gradient(90deg, #0d1410f5, #0d1410c7 34%, #0d141038 70%, #0d14100f),
-    linear-gradient(0deg, #101713b8, transparent 60%);
+    linear-gradient(90deg, #06121df7, #06121dd6 34%, #06121d60 70%, #06121d22),
+    linear-gradient(0deg, #06121db8, transparent 65%);
 }
 .kit-herotext {
   padding: 25px 28px;
@@ -542,12 +551,12 @@ body.atlas-kit-active {
   margin-top: 18px;
 }
 .kit-quick button {
-  background: #19271d;
+  background: var(--kit-panel);
   border: 1px solid #435242;
   border-radius: 6px;
   padding: 12px 4px;
   text-align: center;
-  color: #d7e2ca;
+  color: var(--kit-ink);
 }
 .kit-quick .kit-iconbox {
   display: grid;
@@ -697,11 +706,11 @@ body.atlas-kit-active {
   border-radius: 6px;
 }
 .kit-recipe-list .kit-recipe[aria-pressed="true"] {
-  background: #3b3526;
+  background: var(--kit-selected);
   border-color: #85734c;
 }
 .kit-recipe-list .kit-recipe:hover {
-  background: #303a2b;
+  background: var(--kit-raised);
 }
 .kit-recipe .kit-iconbox {
   width: 39px;
@@ -2142,31 +2151,32 @@ button[aria-busy="true"]::after { content: " …"; margin-inline-start: .2rem; }
 .atlas-upload-preview { display:block; max-width:min(100%,20rem); max-height:12rem; margin-block:.4rem; object-fit:contain; border-radius:.4rem; }
 .atlas-upload-preview[hidden] { display:none; }
 
-/* Campaign cover, bronze fittings and a shared treatment for player panels. */
-.atlas-kit-active .header {
-  background: #1b1c20;
-  box-shadow: inset 0 1px #8f734d66;
+/* The shared header and nav stay readable over maps and campaign covers. */
+.atlas-kit-active .header, .atlas-kit-active #nav {
+  background:#0b1521f2;
+  backdrop-filter:blur(14px);
 }
 .atlas-kit-active .kit-brand .kit-iconbox {
-  border-radius: 7px;
-  border: 1px solid var(--atlas-bronze);
-  box-shadow: 0 0 0 2px #0e1511, 0 3px 12px #080c09;
+  border-radius:50%;
+  border:1px solid var(--kit-gold);
+  box-shadow:0 0 16px #f4bf6040;
 }
 .atlas-kit-active #nav {
-  background: #1a1b1f;
-  border-bottom-color: #786445;
-  box-shadow: 0 4px 14px #08080b65;
+  border-bottom:1px solid var(--kit-rim);
+  box-shadow:0 5px 14px #02091652;
 }
 .atlas-kit-active #nav .kit-nav-switch {
-  background: #222328;
-  border-bottom-color: #78644580;
+  background:#31496038;
+  border-block:1px solid #97c2e41a;
 }
-.atlas-kit-active #nav .nav-band:last-child { background: #1a1b1f; }
+.atlas-kit-active #nav .nav-band { background:none }
+.atlas-kit-active #nav .kit-nav-switch button[aria-pressed=true],
 .atlas-kit-active #nav .nav-tab.active {
-  border-color: #a68b56;
-  background: #382f22;
-  box-shadow: inset 0 -2px #c5a462;
-  color: #ffe3af;
+  border-color:transparent;
+  background:linear-gradient(0deg,#409ec038,transparent);
+  box-shadow:inset 0 -2px #78d7fa;
+  color:#e4f8ff;
+  text-shadow:0 0 12px #8adfff80;
 }
 .atlas-kit-active #nav .nav-tab:not(.active):hover,
 .atlas-kit-active #nav .kit-nav-switch button:not([aria-pressed="true"]):hover {
@@ -2221,13 +2231,11 @@ button[aria-busy="true"]::after { content: " …"; margin-inline-start: .2rem; }
   border-radius: 12px;
 }
 .kit-home-masthead .kit-welcome::after {
-  inset: 5px;
-  width: auto;
-  height: auto;
-  border: 1px solid #e6ca8442;
-  border-radius: 8px;
-  background: linear-gradient(90deg, #0d1712dc, #0d171242 70%, transparent),
-    linear-gradient(0deg, #0e1712fa, #0e17126a 46%, transparent 85%);
+  inset:0;
+  width:auto;
+  height:auto;
+  background:linear-gradient(90deg,#08121de3,#08121d42 76%,transparent),
+    linear-gradient(0deg,#08121dd9,transparent 90%);
 }
 .kit-welcome .kit-herotext {
   width: min(100%, 630px);
@@ -2249,7 +2257,7 @@ button[aria-busy="true"]::after { content: " …"; margin-inline-start: .2rem; }
   margin: 0;
   padding: clamp(18px, 2.2vw, 30px);
   border-color: var(--atlas-bronze);
-  border-top: 3px solid #b3945b;
+  border-top: 1px solid var(--kit-rim);
   background: linear-gradient(145deg, var(--kit-raised), var(--kit-panel) 75%);
 }
 .kit-home-masthead .home-phase h3 { font-size: clamp(25px, 2.75vw, 38px); }
@@ -2500,4 +2508,554 @@ button[aria-busy="true"]::after { content: " …"; margin-inline-start: .2rem; }
   .kit-stay .kit-card-content .kit-row { gap: 6px; }
   .kit-stay .kit-card-content .kit-iconbox { width: 23px; height: 23px; }
   .kit-stay .kit-card-content h3 { font-size: 16px; }
+}
+
+/* Campaign layout, shared by players and the GM's hero preview. */
+.layout-groups { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:12px; align-items:start }
+.layout-editor label { display:flex; align-items:center; gap:9px; min-height:38px; margin:0; cursor:pointer; color:var(--kit-text) }
+.layout-editor input[type=checkbox] { width:19px; height:19px; margin:0; accent-color:#d6aa61 }
+.layout-children { margin-left:9px; padding-left:19px; border-left:1px solid var(--atlas-bronze); font-size:.94em }
+.layout-children label { color:#bdbbaa }
+.layout-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(120px,170px) 44px 44px; align-items:center; gap:6px; border-bottom:1px solid var(--kit-line); padding:7px 0 }
+.layout-row :is(select,button) { min-width:0; min-height:44px }
+.layout-editor .actions { margin-top:16px }
+.player-home-grid,.player-home-pair { display:grid; gap:16px; grid-template-columns:minmax(0,1fr) }
+.player-home-pair:has(> :nth-child(2)) { grid-template-columns:repeat(2,minmax(0,1fr)) }
+.player-home-grid .kit-hero-actions:first-child { position:static; justify-self:end }
+.player-home-grid .kit-welcome { min-height:280px }
+.player-home-grid .kit-home-metrics { grid-template-columns:repeat(auto-fit,minmax(min(100%,136px),1fr)) }
+.player-home-grid [data-home] { min-width:0; overflow-wrap:anywhere }
+.atlas-kit [data-panel][hidden],.layout-children[hidden],.trade-production[hidden] { display:none!important }
+.kit-staylayout:not(:has(.stay-journal)),.company-summary:has(> [hidden]) { grid-template-columns:minmax(0,1fr) }
+@media(max-width:760px) {
+  .player-home-pair:has(> :nth-child(2)) { grid-template-columns:minmax(0,1fr) }
+  .layout-row { grid-template-columns:minmax(0,1fr) 44px 44px }
+  .layout-row label { grid-column:1/-1 }
+}
+.hero-form details[hidden] { display:none!important }
+
+/* Quest journal and correspondence */
+.quest-conversation { overflow-wrap:anywhere; border-left:3px solid #b99458; padding:16px }
+.quest-conversation h3 { margin:.3em 0 .7em }
+.quest-conversation > div { background:#151917; border-left:2px solid #8caa86; padding:12px }
+.quest-conversation > div b { color:#c8dfa9 }
+.quest-conversation p { margin:5px 0 12px }
+#answerRows { margin-top:12px }
+#quickRoll[hidden] { display:none!important }
+#localBoard .quest-card button { margin:5px 6px 3px 0 }
+
+/* Shared game surfaces. Use solid bases for menus layered over artwork. */
+.atlas-kit-active {
+  --bg:var(--kit-bg);
+  --panel:#152434;
+  --panel2:var(--kit-raised);
+  --line:var(--kit-line);
+  --gold:var(--kit-gold);
+  --gold2:var(--kit-gold2);
+  --ink:var(--kit-ink);
+  --muted:var(--kit-muted);
+  --scene-line:var(--kit-line);
+  --scene-gold:var(--kit-gold2);
+  --scene-muted:var(--kit-muted);
+  --scene-radius:10px;
+}
+.atlas-kit-active :is(.kit-panel,.visual-card,.kit-artcard,.inventory-inspector,.kit-recipe-detail,.kit-home-metrics button,.atlas-roll,.trade-offer) {
+  background:var(--kit-glass);
+  border:1px solid var(--kit-line);
+  box-shadow:var(--kit-depth);
+  border-radius:10px;
+}
+.atlas-kit-active .kit-home-masthead .home-phase {
+  background:radial-gradient(ellipse at 10% 0,#479dbc22,transparent 65%),var(--kit-glass);
+  border-color:var(--kit-line);
+}
+.atlas-kit-active :is(.kit-wideart,.kit-home-masthead .kit-welcome,.kit-sectionhead:has(> .has-art)) {
+  border:1px solid var(--kit-rim);
+  border-radius:12px;
+  box-shadow:var(--kit-depth);
+}
+.atlas-kit-active .section-cover:has(> .has-art)::after {
+  background:linear-gradient(90deg,#081424f2,#0c1a2ed9 36%,#10213688 75%,#081424b8);
+}
+@media(max-width:700px) {
+  .atlas-kit-active .section-cover:has(> .has-art)::after { background:#081424c9 }
+}
+.atlas-kit-active .kit-herotext { text-shadow:0 2px 6px #000b }
+.atlas-kit-active .kit-herotext p { color:var(--kit-ink) }
+.atlas-kit-active .kit-avatar {
+  border:1px solid var(--kit-gold);
+  box-shadow:0 0 0 2px #07111c,0 0 14px #72cbec33;
+}
+.atlas-kit-active :is(.kit-tabs,.game-tabs) { gap:6px; scrollbar-color:#446885 transparent }
+.atlas-kit-active :is(#main,.modal) :is(.kit-tabs,.game-tabs) > button {
+  background:transparent;
+  color:var(--kit-muted);
+  border-color:transparent;
+  border-radius:6px;
+  min-height:40px;
+  white-space:nowrap;
+}
+.atlas-kit-active :is(#main,.modal) :is(.kit-tabs,.game-tabs) > button[aria-pressed=true],
+.atlas-kit-active :is(.recipe-professions .kit-listrow,.kit-recipe-list .kit-recipe,.workshop-nav button)[aria-pressed=true] {
+  background:var(--kit-selected);
+  border-color:#6bcefb55;
+  color:#d5f5ff;
+  box-shadow:inset 0 -1px #89d9fa66;
+}
+.atlas-kit-active :is(#main,.modal) :is(.kit-tabs,.game-tabs) > button:not([aria-pressed=true]):hover,
+.atlas-kit-active button.kit-listrow:hover { background:#7ab8ee16; color:var(--kit-ink) }
+.atlas-kit-active :is(#main,.modal) :is(button.primary,button.kit-create):not(:disabled) {
+  min-height:44px;
+  border:1px solid #f5d399;
+  border-radius:7px;
+  color:#221c13;
+  background:linear-gradient(180deg,#ffe4ab,#e9b96d);
+  box-shadow:inset 0 1px #fff5dc87,0 0 16px #fbb85224;
+  font-weight:700;
+}
+.atlas-kit-active :is(#main,.modal) :is(button.primary,button.kit-create):not(:disabled):hover {
+  background:linear-gradient(#ffedc5,#fbc979);
+  box-shadow:0 0 20px #f6bf5e4d;
+}
+.atlas-kit-active :is(#main,.modal) :is(button.primary,button.kit-create):not(:disabled):active {
+  background:#dfb06a;
+  box-shadow:inset 0 2px 4px #37230e44;
+}
+.atlas-kit-active :is(.kit-quick button,.kit-small,.modal-head button,.visual-menu summary,.section-cover-actions button:not(.primary)) {
+  background:#132538ec;
+  color:var(--kit-ink);
+  border:1px solid var(--kit-line);
+}
+.atlas-kit-active :is(.kit-artcard,.kit-home-metrics button,.kit-quick button,.kit-small,.section-cover-actions button,.visual-menu summary):not(:disabled):hover {
+  border-color:#85dcff93;
+  box-shadow:0 0 16px var(--kit-glow);
+}
+.atlas-kit-active .kit-progress { background:#070f18; border-color:var(--kit-line); height:9px }
+.atlas-kit-active .kit-progress i { background:linear-gradient(90deg,#238cb0,#76e6e3); box-shadow:0 0 9px #66d9ff94 }
+.atlas-kit-active .recipe-workspace .kit-recipe-list .kit-recipe { padding:9px 10px }
+.atlas-kit-active .inventory-cells { background:#07121cb3; border:1px solid var(--kit-line); border-radius:8px }
+.atlas-kit-active .inventory-cells .inventory-slot { border-width:1px; border-radius:6px }
+.atlas-kit-active .inventory-slot:is(:hover,[aria-pressed=true]) {
+  box-shadow:0 0 11px color-mix(in srgb,var(--quality) 45%,transparent);
+  outline:2px solid var(--quality);
+  outline-offset:1px;
+}
+.atlas-kit-active .modalwrap { background:#030910a6; backdrop-filter:blur(4px) }
+.atlas-kit-active .modal {
+  background:linear-gradient(135deg,#182c40f9,#0d1826fc);
+  border:1px solid var(--kit-rim);
+  box-shadow:0 16px 70px #0009,inset 0 1px #ffffff18;
+  border-radius:13px;
+}
+.atlas-kit-active .modal-head { background:#142539; border-bottom-color:var(--kit-line) }
+.atlas-kit-active .visual-menu-panel { background:#101f30; border-color:var(--kit-rim); box-shadow:0 8px 26px #0008 }
+.atlas-kit-active .visual-menu-panel button:hover { background:var(--kit-raised) }
+.atlas-kit-active .atlas-die-d20.is-selected { color:var(--kit-ice); filter:drop-shadow(0 0 6px #72d6ff40) }
+.atlas-kit-active .atlas-die-d20.is-selected .atlas-die-outline { fill:#194464 }
+.atlas-kit-active .atlas-die-d20 text { stroke:#102638; fill:#fff }
+.atlas-kit-active .atlas-gather-loot li { padding:6px 8px; background:#83c2e90b; border-radius:6px }
+.atlas-kit-active #toast:not([data-tone="error"],[data-tone="quest"]) {
+  background:#0e2133f5;
+  color:var(--kit-ink);
+  border:1px solid var(--kit-line);
+  box-shadow:0 4px 20px #020c1859;
+}
+@media(min-width:1001px) {
+  .atlas-kit-active .kit-home-metrics { gap:16px; margin-block:20px }
+  .atlas-kit-active .kit-activitygrid { gap:16px }
+  .atlas-kit-active .kit-stay .kit-card-content { padding:14px; gap:7px }
+  .atlas-kit-active .kit-stay .kit-card-art { height:104px }
+  .atlas-kit-active .kit-listrow { padding-block:13px }
+  .atlas-kit-active .kit-sectionhead { margin-bottom:22px }
+}
+@media(prefers-reduced-transparency:reduce) {
+  body.atlas-kit-active { --kit-panel:#142332; --kit-glass:#132334 }
+  .atlas-kit-active :is(.header,#nav,.modal,.modalwrap) { background:#0e1c2a; backdrop-filter:none }
+}
+
+/* Quest journal */
+#main > .quest-journal {
+  --rim: var(--kit-rim);
+  grid-template-columns: minmax(0,1fr);
+  gap: clamp(16px,1.6vw,24px);
+  max-width: 1370px;
+  padding-top: 20px;
+}
+.quest-journal > .section-cover.kit-portal-head {
+  min-height: 118px;
+  align-items: center;
+  padding: 18px 26px;
+  border: 1px solid var(--rim);
+  border-radius: 7px;
+  box-shadow: var(--kit-depth);
+}
+.quest-journal > .section-cover:not(:has(> .has-art)) {
+  background: linear-gradient(90deg,#0d1b2b 3%,#0d1b2bf0 30%,#12253a4d 65%,#0b172ab8),
+    url("assets/ui-kit/news.webp") right 44% / 78% auto no-repeat, #17191c;
+}
+.quest-journal .section-cover-copy h2 { font-size:clamp(28px,3vw,42px); color:#ffe4a0; text-shadow:0 2px 3px #000 }
+.quest-journal .section-cover-copy p { margin-top:5px; color:#e2d7be }
+.quest-journal .section-cover-actions button { min-height:44px }
+.quest-journal .quest-archive-btn { display:flex; align-items:center; gap:9px; background:#0b1825df; border-color:var(--kit-rim); color:#ffe5ab }
+.quest-archive-btn::before { content:""; width:25px; height:25px; border:1px solid #977546; border-radius:4px; background:center/cover url("assets/icons/misc/Book_01.png") }
+.quest-journal .visual-filters { align-items:center; margin:0; gap:12px }
+.quest-journal .visual-filters .field { display:flex; flex-direction:row; align-items:center; gap:8px; max-width:235px }
+.quest-journal .visual-filters select { min-width:0; min-height:44px }
+.quest-journal .game-tabs {
+  flex:1 1 660px;
+  position:relative;
+  min-width:0;
+  flex-wrap:nowrap;
+  overflow:auto;
+  gap:0;
+  padding:3px;
+  border-bottom:1px solid var(--kit-line);
+  scrollbar-width:thin;
+}
+.quest-journal .game-tabs > button { flex:none; padding:8px 13px; font-size:15px }
+.quest-journal .kit-quest-layout { grid-template-columns:minmax(300px, .84fr) minmax(0,1.56fr); gap:18px }
+.quest-journal .kit-quest-list {
+  gap:0;
+  max-height:max(420px,65vh);
+  overflow:auto;
+  scrollbar-width:thin;
+  scrollbar-color:#537a93 transparent;
+  background:#09152194;
+  border:1px solid var(--kit-line);
+  border-radius:10px;
+  padding:5px;
+}
+.quest-journal .kit-quest-list h3 {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  padding:13px 15px;
+  margin:0;
+  color:var(--kit-gold);
+}
+.quest-journal .kit-quest-list h3::after { content:""; flex:1; height:1px; background:linear-gradient(90deg,var(--kit-rim),transparent) }
+.quest-journal .kit-quest-line {
+  background:none;
+  border:1px solid transparent;
+  border-radius:6px;
+  margin:0;
+  padding:15px 13px;
+  overflow-wrap:anywhere;
+}
+.quest-journal .kit-quest-line small { display:block; margin-top:4px; color:var(--kit-muted); font-size:14px }
+.quest-journal .kit-quest-line strong { color:var(--kit-ink); font-size:19px; font-weight:500 }
+.quest-journal .kit-quest-line:hover { background:#7ab8ee16 }
+.quest-journal .kit-quest-line[aria-pressed=true] {
+  border-color:#7fdcff55;
+  background:var(--kit-selected);
+  box-shadow:inset 2px 0 var(--kit-ice),inset 0 0 15px #60d4fb0d;
+}
+.quest-journal .kit-quest-line[aria-pressed=true] strong { color:#bfeeff }
+.quest-journal .kit-quest-line:focus-visible { outline-offset:-3px }
+:is(.quest-journal,.quest-scroll,.home-goals) .quest-seal {
+  display:grid;
+  place-items:center;
+  flex:none;
+  width:36px;
+  height:36px;
+  padding:0;
+  font:bold 27px/1 Georgia,serif;
+  color:#ffda61;
+  border:1px solid var(--kit-rim);
+  border-radius:50%;
+  background:radial-gradient(#d0902438,transparent);
+  text-shadow:0 0 9px #ffbd3da8;
+}
+:is(.quest-journal,.home-goals) .quest-locked .quest-seal { filter:grayscale(1); opacity:.72 }
+:is(.quest-journal,.home-goals) .quest-done .quest-seal { color:#afe782; border-color:#809864 }
+:is(.quest-journal,.home-goals) .quest-failed .quest-seal { color:#ffa994; border-color:#b66145 }
+:is(#boardQuestDetail,.modal) .quest-scroll {
+  color:var(--kit-ink);
+  border:1px solid var(--kit-rim);
+  border-radius:11px;
+  background:radial-gradient(ellipse at 85% 0,#4385a329,transparent 53%),var(--kit-glass);
+  box-shadow:var(--kit-depth);
+  padding:clamp(20px,2.1vw,32px);
+  overflow-wrap:anywhere;
+}
+.quest-scroll > header { align-items:center; gap:14px; margin:0 0 20px; padding-bottom:18px; border-bottom:1px solid var(--kit-line) }
+.quest-scroll header .kit-avatar { width:52px; height:52px }
+.quest-scroll .quest-byline { min-width:0; flex:1 }
+.quest-scroll .quest-byline small { color:var(--kit-gold); text-transform:uppercase; font-weight:700; font-size:12px; letter-spacing:1.4px }
+.quest-scroll .quest-byline p { margin:2px 0 0; color:var(--kit-ink) }
+.quest-scroll .quest-state { padding:5px 11px; max-width:45%; border-radius:20px; background:#0b162694; color:var(--kit-muted); font-size:14px }
+.quest-scroll .quest-state:is([data-state=available],[data-state=done]) { color:#95edbc; background:#11463796 }
+.quest-scroll .quest-state[data-state=pending] { color:var(--kit-gold2) }
+#boardQuestDetail .quest-scroll > h2 { margin:0 0 20px; font-size:clamp(28px,2.7vw,39px); color:var(--kit-gold2) }
+.quest-scroll > section { margin:20px 0 }
+.quest-scroll :is(h3,h4) { margin:18px 0 6px; color:var(--kit-gold); font:500 21px/1.2 var(--kit-serif) }
+.quest-scroll > section > p { line-height:1.6; margin:5px 0; color:#e3ebf2 }
+.quest-scroll .quest-reward { padding:0; border:0; background:none }
+.quest-scroll .quest-reward :is(p,small) { color:var(--kit-muted) }
+.quest-scroll .quest-footer { border-top:1px solid var(--kit-line); padding-top:20px; margin-top:22px; gap:10px }
+.quest-scroll .quest-footer button:not(.primary),.quest-scroll .ux-link.ghost {
+  background:#1022339e; color:var(--kit-ink); border-color:var(--kit-line)
+}
+.quest-scroll .structured-loot { align-items:flex-start }
+.quest-scroll .quest-prize {
+  max-width:100%;
+  margin:0;
+  padding:0;
+  border:1px solid var(--kit-line);
+  border-radius:5px;
+  box-shadow:0 1px 3px #482a1666;
+  background:#091725a6;
+}
+.quest-scroll :is(span.quest-prize,.quest-prize summary) { display:flex; align-items:center; gap:9px; padding:5px 12px 5px 5px }
+.quest-scroll .quest-prize summary { color:inherit }
+.quest-scroll .quest-prize .kit-iconbox { width:35px; height:35px; border:1px solid currentColor }
+.quest-prize summary { cursor:pointer; list-style:none }
+.quest-prize summary::after { content:"⌄"; color:#deb86f }
+.quest-prize[open] summary::after { transform:rotate(180deg) }
+.quest-prize .prize-tip { max-width:30ch; padding:12px; border-top:1px solid #ad8e56; background:#121820; line-height:1.45 }
+.quest-prize .prize-tip small { display:block; color:#dbcca5; margin:4px 0 }
+.quest-scroll .quest-return { display:none }
+@media (max-width:1000px) {
+  .quest-scroll .quest-return { display:inline-flex; align-items:center }
+  .quest-journal .kit-quest-list { scroll-margin-top:155px }
+  .quest-journal .kit-quest-layout { grid-template-columns:minmax(0,1fr) }
+  .quest-journal .kit-quest-list { max-height:36vh }
+  .quest-journal .visual-filters .field { max-width:none }
+}
+@media (max-width:640px) {
+  #main > .quest-journal { padding:12px 12px 40px; gap:10px }
+  .quest-journal > .section-cover.kit-portal-head { padding:14px; gap:9px; background-size:cover }
+  .quest-journal .section-cover-copy .eyebrow { display:none }
+  .quest-journal .visual-filters { gap:6px }
+  .quest-journal .kit-quest-line { padding:10px }
+  .quest-scroll > header { flex-wrap:wrap }
+  .quest-scroll .quest-state { max-width:100% }
+  .quest-scroll .quest-footer > button.primary { width:100% }
+}
+
+/* Personal objectives and the current phase */
+.home-player { display:flex; align-items:center; gap:12px; margin:10px 0; overflow-wrap:anywhere }
+.home-player .kit-avatar { width:42px; height:42px; flex:none }
+.home-player select { min-width:0; flex:1 }
+.home-phase .kit-progress { margin:6px 0 16px }
+.home-phase .kit-time { flex-wrap:wrap }
+.home-phase-actions { margin-top:12px }
+.kit-home [data-home="brief"] { min-width:0; margin-top:14px }
+.kit-home [data-home="brief"]:not(:has(> *)) { display:none }
+#homeGoals .kit-subhead { margin:0 0 12px; gap:10px; flex-wrap:wrap }
+#homeGoals .kit-subhead button { display:flex; align-items:center; gap:8px }
+#homeGoals .kit-iconbox { width:26px; height:26px }
+.home-goals { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr)); gap:12px }
+.atlas-kit-active button.home-goal {
+  display:flex; align-items:center; gap:15px; text-align:left; padding:16px;
+  min-width:0; overflow-wrap:anywhere; color:var(--kit-ink);
+  background:linear-gradient(115deg,#24456182,transparent 65%),var(--kit-panel);
+  border:1px solid var(--kit-line); border-radius:10px;
+}
+.home-goal > span:last-child { display:grid; gap:4px; min-width:0 }
+.home-goal strong { color:var(--kit-gold); font:500 22px/1.1 Alegreya,serif }
+.home-goal small { color:var(--kit-ice); font-size:14px }
+.home-goal.quest-done small { color:#afe782 }
+.home-goal.quest-locked small { color:var(--kit-muted) }
+.atlas-kit-active button.home-goal:hover,.atlas-kit-active .goal-pin[aria-pressed=true] {
+  border-color:#70ceffa3; box-shadow:0 0 14px var(--kit-glow); background:var(--kit-selected)
+}
+.home-activities { display:flex; flex-wrap:wrap; width:100%; gap:7px; margin-block:5px }
+.atlas-kit-active .home-activities button {
+  flex:1 1 auto; display:grid; justify-items:center; gap:4px; padding:10px 4px;
+  min-width:0; overflow-wrap:anywhere; background:#0b172572; border:1px solid var(--kit-line)
+}
+.home-activities .kit-iconbox { width:34px; height:34px }
+.home-activities small { color:var(--kit-ice) }
+.atlas-kit-active .home-activities button:hover { background:var(--kit-selected); border-color:var(--kit-ice) }
+@media(max-width:480px) {
+  .kit-home-masthead .home-phase { padding:14px }
+  .atlas-kit-active .home-activities button { font-size:14px }
+}
+
+/* Outing preview and confirmed loot share the same dialog. */
+.atlas-kit-active .modal:has(.outing-banner) { width:min(580px,100%); overflow-wrap:anywhere }
+.outing-banner { position:relative; isolation:isolate; display:grid; align-items:end; min-height:104px; border-radius:9px; overflow:hidden }
+.outing-banner > img,.outing-banner::after { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:-2 }
+.outing-banner::after { content:""; background:linear-gradient(75deg,#061321f2,#091622b3 48%,#07111d15); z-index:-1 }
+.outing-banner > div,.outing-pool span { display:flex; gap:10px; align-items:center }
+.outing-banner > div { padding:15px; color:var(--kit-ink) }
+.outing-banner strong { display:block; font:500 24px/1.1 Alegreya,serif; color:var(--kit-gold) }
+.outing-banner .kit-iconbox { width:44px; height:44px; border:1px solid var(--kit-rim) }
+.outing-budget { margin:12px 0 }
+.outing-budget .kit-time { flex-wrap:wrap; margin:0 }
+.outing-budget > small,.outing-info small { display:block; color:var(--kit-muted); margin:5px 0; font-size:14px }
+.outing-info p,.outing-outcome p { margin:6px 0 }
+.outing-info summary { color:var(--kit-ice); cursor:pointer; padding:8px 0 }
+.outing-pool { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); gap:8px }
+.outing-pool .kit-iconbox { width:32px; height:32px }
+.outing-outcome > h4 { margin:14px 0 0; font:500 21px Alegreya,serif; color:var(--kit-gold) }
+.outing-outcome .atlas-gather-loot { margin:6px 0 10px }
+.outing-info ~ #activityCheck .activity-check-summary { margin:4px 0; border-radius:8px }
+.atlas-kit-active .modal:has(.outing-banner) .actions { justify-content:start; gap:8px }
+.atlas-kit-active .modal:has(.outing-banner) .actions button { min-height:44px }
+.atlas-kit-active .modal:has(.outing-banner) .actions .primary { flex:1 }
+@media(max-width:540px) {
+  .atlas-kit-active .modal:has(.outing-banner) { padding:12px }
+  .outing-banner { min-height:76px }
+  .outing-banner > div { padding:9px }
+  .outing-budget .kit-time b { font-size:21px }
+  .atlas-gather-actions button { flex:auto }
+  .atlas-kit-active .modal:has(.outing-banner) .atlas-gather-actions .primary { flex-basis:100% }
+}
+.outing-samples { display:inline-flex; gap:4px; vertical-align:middle; margin-left:8px }
+.outing-samples .kit-iconbox { width:26px; height:26px }
+details[open] .outing-samples { display:none }
+.outing-outcome .loot-result strong { flex:none; white-space:nowrap }
+.outing-outcome .atlas-roll-values { margin-block:6px }
+.outing-outcome .atlas-roll h4 { margin:0 }
+
+/* Inventory inspection, equipment and transfers */
+#inventoryTip {
+  position:fixed; z-index:10000; pointer-events:none; box-sizing:border-box;
+  width:min(340px,calc(100vw - 20px)); max-height:calc(100dvh - 20px); overflow:hidden;
+  padding:15px; border:1px solid var(--quality); border-radius:10px;
+  color:var(--kit-ink); background:linear-gradient(140deg,#172e47fa,#08111ffb);
+  box-shadow:0 12px 36px #000b,0 0 12px #76d9ff23;
+  font-size:15px; line-height:1.35; overflow-wrap:anywhere;
+}
+#inventoryTip header { display:flex; gap:11px; align-items:center }
+#inventoryTip header strong { color:var(--quality); font:600 23px/1.1 Alegreya,serif }
+#inventoryTip header small,.gear-fitting small { display:block; color:var(--kit-muted) }
+#inventoryTip :is(h3,h4,p,dl,ul) { font-size:15px; margin:6px 0 }
+#inventoryTip footer { margin-top:10px; color:var(--kit-gold) }
+.gear-compare { padding:12px; margin-top:12px; background:#0b15249c; border-left:2px solid #6ccaf2; border-radius:5px }
+.gear-compare > small { float:right; color:var(--kit-muted) }
+.gear-compare > h4 { margin:0 0 5px; color:var(--kit-ice) }
+.gear-fitting { display:flex; align-items:center; gap:10px; padding:7px; background:#0b14236e; border-radius:7px; margin:5px 0; overflow-wrap:anywhere }
+.gear-fitting > :first-child { flex:0 0 44px; height:44px }
+.gear-fitting .inventory-cell-empty .kit-iconbox { opacity:.38; filter:grayscale(1) }
+.gear-fitting small { font-size:14px; margin-top:2px }
+.transfer-friends { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); gap:7px; max-height:185px; overflow:auto }
+.transfer-friends button { display:flex; align-items:center; gap:9px; text-align:left; overflow-wrap:anywhere }
+.transfer-friends .kit-avatar { width:35px; height:35px }
+.atlas-kit-active .transfer-friends button[aria-pressed=true] { border-color:var(--kit-ice); background:var(--kit-selected) }
+.atlas-kit-active .modal:has(.inventory-context) { width:min(400px,100%) }
+.inventory-context .item-dossier { margin:0; padding:0; background:none; border:none }
+.inventory-context .item-dossier-title { border-left:2px solid var(--quality); background:#203b5266 }
+.inventory-context .item-dossier > .actions { display:grid; grid-template-columns:1fr; gap:5px }
+.atlas-kit-active .inventory-context .actions button { min-height:44px; margin:0; text-align:left }
+.atlas-kit-active .inventory-context .actions .primary { order:-1 }
+.atlas-kit-active .inventory-inspector .inventory-back { display:none }
+@media(max-width:800px) {
+  .atlas-kit-active .inventory-inspector .inventory-back { display:block; min-height:44px; margin-bottom:10px }
+}
+
+/* Company hall */
+.kit-company-overview .guild-banner { min-height:clamp(185px,17vw,255px); border-radius:12px }
+.guild-banner .kit-herotext { display:flex; gap:20px; align-items:center; padding:clamp(18px,3vw,40px); overflow-wrap:anywhere }
+.guild-banner .kit-herotext h2 { font-size:clamp(32px,4vw,60px); line-height:1.04; margin:6px 0 }
+.guild-crest { display:grid; place-items:center; flex:none; width:80px; height:94px; background:linear-gradient(145deg,#ffe4a3,#a0773b); clip-path:polygon(0 0,100% 0,100% 76%,50% 100%,0 76%) }
+.guild-crest::before { content:""; grid-area:1/1; width:95%; height:96%; clip-path:inherit; background:linear-gradient(#283f59,#101d36) }
+.guild-crest :is(svg,img) { grid-area:1/1; width:55%; height:auto; max-height:60%; object-fit:cover; color:var(--kit-gold); z-index:1; margin-bottom:12% }
+.kit-company-overview .company-summary { margin:18px 0; gap:16px }
+.kit-company-overview .company-summary > section { min-width:0; overflow-wrap:anywhere; padding:18px }
+.kit-company-overview .company-summary h3,.kit-company-overview .kit-subhead { margin:0 0 10px }
+.company-summary .record-body { max-height:165px; overflow:auto }
+.kit-company-overview .kit-subhead { flex-wrap:wrap; gap:10px }
+.kit-company-overview .kit-subhead select { max-width:100%; width:auto }
+.kit-company-overview .company-roster { grid-template-columns:repeat(auto-fill,minmax(min(100%,265px),1fr)); margin:10px 0 22px }
+.kit-company-overview .company-member { min-width:0; gap:0 }
+.kit-company-overview .company-member:hover { border-color:#6ab8e590; box-shadow:0 0 14px var(--kit-glow) }
+.kit-company-overview .company-member-open { padding:13px; min-height:82px; overflow-wrap:anywhere }
+.kit-company-overview .company-member-open strong,.crew-profile .kit-row strong { color:var(--kit-gold); font:600 20px/1.1 Alegreya,serif }
+.kit-company-overview .company-member-open .company-opportunity { color:var(--kit-ice) }
+.kit-company-overview .crew-info { min-width:42px; min-height:44px; padding:5px; background:none; border:none; margin-right:6px }
+.kit-company-overview .crew-info .kit-iconbox { width:27px; height:27px }
+.kit-company-overview .company-member:has(.crew-info) .company-member-open { padding-right:4px }
+.kit-company-overview .company-member:has(.visual-menu) .crew-info { margin-right:48px }
+.crew-profile { display:grid; gap:14px; overflow-wrap:anywhere }
+.crew-profile .kit-row small,.guild-charter small { display:block; color:var(--kit-muted); margin-top:4px }
+.crew-skills,.crew-skills > span,.crew-profile .actions button,.company-summary .actions button { display:flex; align-items:center; gap:8px }
+.crew-skills { flex-wrap:wrap }
+.crew-profile .kit-iconbox,.company-summary .actions .kit-iconbox { width:26px; height:26px }
+.atlas-kit-active .guild-charter { display:flex; text-align:left; gap:14px; align-items:center; padding:12px; background:linear-gradient(110deg,#72512b42,#142338); border:1px solid var(--kit-rim) }
+.guild-charter strong { color:var(--kit-gold) }
+.guild-charter:hover { box-shadow:inset 0 0 12px #efc27130 }
+.guild-event { padding:14px; overflow-wrap:anywhere }
+.guild-event small { color:var(--kit-ice) }
+@media(max-width:600px) {
+  .guild-crest { width:49px; height:58px }
+  .guild-banner .kit-herotext { gap:12px; padding:44px 15px 16px }
+  .kit-company-overview .company-summary { gap:10px }
+}
+
+/* 2.0.8 · Мир */
+.atlas-kit-active .interaction-map .map-main { gap:8px; padding:10px 14px }
+.interaction-map :is(.map-navigation,.map-tools) { margin:0 }
+.interaction-map .map-navigation { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px }
+.map-navigation .field { flex:1 1 200px; min-width:0; display:flex; align-items:center; gap:8px }
+.map-navigation select { min-width:0 }
+.map-children { display:flex; gap:5px; max-width:100%; overflow:auto }
+.map-children button { white-space:nowrap; color:var(--kit-ice) }
+.map-navigation .actions { margin:0 }
+.atlas-kit-active .interaction-map .mapframe {
+  background:radial-gradient(ellipse,#203e51,#081522);
+  border-color:#b3945f; box-shadow:0 6px 26px #0005;
+}
+#mapExpand, #mapPlaceTip, .interaction-map .zoom button {
+  position:absolute; right:10px; top:10px; color:#ffdf9a;
+  border:1px solid #af945e; background:#071624f5; box-shadow:0 3px 12px #0008;
+}
+.interaction-map .zoom button { position:static }
+#mapExpand:hover, .interaction-map .zoom button:hover { background:#194160; border-color:#91deff }
+#mapPlaceTip {
+  pointer-events:none; right:auto; width:min(255px,88%); border-radius:8px; padding:11px 14px;
+  overflow-wrap:anywhere; line-height:1.35;
+}
+#mapPlaceTip strong { font: bold 18px Georgia,serif }
+#mapPlaceTip small { display:block; color:#c0d3de; margin-top:4px }
+#mapPlaceTip p { margin:7px 0; color:#fff5da; font-size:14px }
+#mapPlaceTip b,.party-here { display:block; color:#88ebff; margin:4px 0 }
+.party-ring { filter:drop-shadow(0 0 4px #31cfff) }
+.interaction-map .node-hit:is(:hover,:focus-visible) rect { stroke:#98efff; stroke-width:3px }
+.interaction-map .sidebar { background:linear-gradient(#142c40ec,#081622ed); border:1px solid #a68a544f; border-radius:10px }
+.interaction-map .sidebar .entry { background:#102333; border-color:#63809a60 }
+.interaction-map .sidebar .entry:hover { background:#1b4058; border-color:#76caee }
+.interaction-map .sidebar .home-activities { display:grid; grid-template-columns:1fr }
+body:has(.map-wide) > :is(.header,#nav,footer) { display:none }
+.atlas-kit-active .map-wide { max-width:none; width:100%; margin:0 }
+.atlas-kit-active .map-wide > .kit-portal-head { padding-top:6px }
+.map-wide .section-cover-copy :is(p,.eyebrow) { display:none }
+.atlas-kit-active .map-wide .section-cover-copy h1 { font-size:24px; margin:0 }
+@media(min-width:1001px) {
+  .atlas-kit-active .map-wide { height:100dvh; grid-template-rows:auto minmax(0,1fr) }
+  .map-wide .map-main { height:100%; min-height:0 }
+  .atlas-kit-active .map-wide .mapframe { height:auto; flex:1; min-height:320px }
+  .interaction-map.map-wide .sidebar { max-height:100% }
+}
+.place-jump { display:none }
+@media(max-width:1000px) {
+  .interaction-map .map-status:has(.place-jump) { font-size:0 !important }
+  .interaction-map .place-jump { display:block; width:100%; font-size:16px }
+  .map-navigation .map-children { display:none }
+  .map-navigation .actions { flex-wrap:nowrap; max-width:100%; overflow:auto }
+  .map-navigation .actions button { flex-shrink:0 }
+  .atlas-kit-active .map-wide .mapframe { height:63dvh }
+  .atlas-kit-active .interaction-map .map-main { padding:8px }
+  .interaction-map .sidebar { overscroll-behavior:auto }
+  .interaction-map .dense-overview .node-hit:not(.selected,:has(.party-ring)) .map-label { display:none }
+}
+#main[data-scene=news] { --world-scene:url("assets/ui-kit/news.webp") }
+#main[data-scene=factions] { --world-scene:url("assets/ui-kit/city.webp") }
+#main[data-scene=codex] { --world-scene:url("assets/ui-kit/history.webp") }
+#main:is([data-scene=news],[data-scene=factions],[data-scene=codex]) .kit-portal-head:not(:has(> .has-art)) {
+  background:linear-gradient(95deg,#081521 10%,#102535e6 50%,#10253566),var(--world-scene) center 38%/cover;
+  border:1px solid #cdad6a70; padding:clamp(16px,2.4vw,36px); border-radius:12px;
+}
+#main :is(.faction-overview,.editorial-card,.codex-category) {
+  background:linear-gradient(145deg,#172e42e8,#091623f5); border:1px solid #7899ae57;
+  box-shadow:0 5px 16px #0003; border-radius:10px;
+}
+#main :is(.faction-overview,.editorial-card,.codex-category):is(:hover,:focus-within) {
+  border-color:#81cbec; box-shadow:0 0 16px #329fd423;
+}
+#main .editorial-card.featured-story { border-color:#d4b06e99 }
+.interaction-map .sidebar .home-activities button {
+  grid-template-columns:auto 1fr auto; align-items:center; justify-items:start; gap:9px; padding:8px 10px;
 }

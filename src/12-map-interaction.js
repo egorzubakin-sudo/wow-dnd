@@ -48,7 +48,60 @@ function undoMap() {
   drawMap();
   renderSidebar();
 }
+function expandAtlasMap() {
+  const layout = document.querySelector(".interaction-map");
+  const wide = layout.classList.toggle("map-wide");
+  $("mapExpand").setAttribute("aria-pressed",wide);
+  $("mapExpand").textContent = wide ? "Свернуть" : "Развернуть";
+  window.scrollTo(0,0);
+}
+
+let mapZoomFrame;
+// During a wheel burst the SVG is still easing towards the logical view.
+function mapZoomAnchor(event) {
+  const pos = worldPoint(event), box = $("mapsvg").viewBox.baseVal;
+  return {x:view.x+(pos.x-box.x)*view.w/box.width, y:view.y+(pos.y-box.y)*view.h/box.height};
+}
+function animateMapZoom() {
+  const svg = $("mapsvg");
+  if (!svg || !atlasMotion()) return drawMap();
+  cancelAnimationFrame(mapZoomFrame);
+  const {x,y,width,height} = svg.viewBox.baseVal;
+  const start = performance.now(), from = [x,y,width,height], to = [view.x,view.y,view.w,view.h];
+  if ($("mapPlaceTip")) $("mapPlaceTip").hidden = true;
+  function step(now) {
+    if (!svg.isConnected) return;
+    const t = Math.max(0,now-start)/155;
+    if (t >= 1) return drawMap();
+    svg.setAttribute("viewBox",to.map((v,i)=>v+(from[i]-v)*(1-t)**3).join(" "));
+    mapZoomFrame = requestAnimationFrame(step);
+  }
+  mapZoomFrame = requestAnimationFrame(step);
+}
+
+function showPlaceTip(event) {
+  const marker = event.target.closest("[data-node]");
+  if (!marker || mapGesture || mapDraft || event.pointerType === "touch" || !$("mapContext").hidden) return;
+  const place = node(marker.dataset.node);
+  if (!place || !visiblePlacement(place,placedNode(place.id))) return;
+  const rumor = player && place.visibility === "rumor";
+  const region = !rumor && regionAt(S,place);
+  const count = !rumor && panelVisible("contracts") && questsAt(place).length;
+  const tip = $("mapPlaceTip"), frame = $("mapframe"), rect = frame.getBoundingClientRect();
+  const pos = marker.getScreenCTM();
+  tip.innerHTML = '<strong>'+esc(place.name)+'</strong><small>'+
+    esc(rumor ? "Место известно по слухам" : [type(place.type)[2],region && (!player || !region.hidden) && region.name].filter(Boolean).join(" · "))+
+    '</small>'+(!rumor && place.desc ? '<p>'+esc(excerpt(place.desc,115))+'</p>' : "")+
+    (count ? '<small>Задания · '+count+'</small>' : "")+
+    (place.id === S.company.location ? '<b>Компания здесь</b>' : "");
+  tip.hidden = false;
+  const x = (pos.e-rect.left)*frame.clientWidth/rect.width, y = (pos.f-rect.top)*frame.clientHeight/rect.height;
+  tip.style.left = Math.max(6,Math.min(x-tip.offsetWidth/2,frame.clientWidth-tip.offsetWidth-6))+"px";
+  tip.style.top = Math.max(6,y > tip.offsetHeight+36 ? y-tip.offsetHeight-30 : Math.min(y+32,frame.clientHeight-tip.offsetHeight-6))+"px";
+}
+
 function renderMap() {
+  const wide = !!document.querySelector(".interaction-map.map-wide");
   adjustActiveSheet();
   const edit = canEditMap();
   if (!edit || mapDraft?.isRoute && !drawnRoute(mapDraft.id)) mapDraft = null;
@@ -65,7 +118,7 @@ function renderMap() {
       (!S.nodes.length && activeSheet === overviewMap ? visualAction("Пример", "loadDemo()") : "") +
       visualAction("Создать регион", "regionForm()") + visualAction("Нарисовать границу", "chooseRegionBoundary()") +
       (S.engine.regions.length ? visualAction("Изменить регион", "editRegionList()") : "") : "");
-  $("main").innerHTML = `<div class="map-layout interaction-map">
+  $("main").innerHTML = `<div class="map-layout interaction-map${wide ? " map-wide" : ""}">
     ${sectionHeader(currentSheet().name, currentSheet().desc || "", canTravel() && !S.journey && !currentStay(S) && S.company.location
       ? kitLink("Отправиться в путь", "choosePartyRoute()", "map", "primary") : "")}
     <section class="map-main">
@@ -84,9 +137,12 @@ function renderMap() {
         <div class="zoom"><button onclick="zoomBy(1.25)" aria-label="Приблизить">+</button>
         <button onclick="zoomBy(1/1.25)" aria-label="Отдалить">−</button>
         <button onclick="resetView();rememberMapView();drawMap()" aria-label="Вся карта">⌂</button></div>
+        <button id="mapExpand" aria-pressed="${wide}" onclick="expandAtlasMap()">${wide ? "Свернуть" : "Развернуть"}</button>
+        <div id="mapPlaceTip" role="tooltip" hidden></div>
         <div class="map-context" id="mapContext" hidden></div>
       </div><p class="map-status" id="maphint" role="status"></p>
     </section><aside class="sidebar" id="sidebar" aria-label="Инспектор карты"></aside></div>`;
+  if (player) document.querySelector(".map-navigation").append($("engineActions"));
   if ($("atlasSheetPicker")) $("atlasSheetPicker").onchange = (e) => switchMapSheet(e.target.value);
   if ($("mapRouteStyle")) $("mapRouteStyle").onchange = (e) => { mapDraft.style = e.target.value; drawMap(); };
   if ($("mapDraftHidden")) $("mapDraftHidden").onchange = (e) => { mapDraft.hidden = e.target.checked; };
@@ -158,11 +214,11 @@ function mapMarkerDrawing(a, w, h, scale) {
   const image = rumor ? "" : safeImage(a.markerImage) || iconPath(a.iconId) || base;
   return `<g class="node-hit${active ? " selected" : ""}" data-node="${esc(a.id)}" role="button" tabindex="0"
     aria-label="${esc(a.name)}" transform="translate(${p.x} ${p.y}) scale(${coord})">
-    ${local ? '<circle r="23" fill="none" stroke="#fff0b7" stroke-width="2" stroke-dasharray="4 3"/>' : ""}
+    ${local ? '<circle class="party-ring" r="24" fill="#33caff33" stroke="#82edff" stroke-width="2"/><path d="M-7 -35H7L0 -26Z" fill="#ffdb85" stroke="#43280d"/>' : ""}
     <rect x="-18" y="-18" width="36" height="36" rx="8" fill="#121d16" stroke="${active || origin ? "#ffe0a1" : color}" stroke-width="${active || origin ? 3 : 2}" ${a.visibility === "rumor" ? 'stroke-dasharray="4 2"' : ""}/>
     <text x="0" y="5" font-size="16" fill="#fff0cf" text-anchor="middle" pointer-events="none">${esc(rumor ? "?" : type(a.type)[1])}</text>
     ${image ? `<image class="map-marker-image" href="${esc(image)}" data-icon-fallback="${esc(base)}" x="-14" y="-14" width="28" height="28" pointer-events="none"/>` : ""}
-    ${layerOn("quests") ? questMapMarks(a, 1) : ""}
+    ${!rumor && panelVisible("contracts") && layerOn("quests") ? questMapMarks(a, 1) : ""}
     ${canEditMap() && active && tool !== "node" ? `<g data-connect="${esc(a.id)}" class="map-connector" role="button" tabindex="0" aria-label="Соединить с другим местом" transform="translate(27 16)">
       <circle r="13" fill="transparent"/><circle r="8" fill="#e0bc75" stroke="#171f16" stroke-width="1.5"/>
       <path d="M-3 0H3M0 -3V3" stroke="#192015" stroke-width="1.7" pointer-events="none"/></g>` : ""}
@@ -170,6 +226,9 @@ function mapMarkerDrawing(a, w, h, scale) {
   </g>`;
 }
 function drawMap() {
+  cancelAnimationFrame(mapZoomFrame);
+  mapZoomFrame = null;
+  if ($("mapPlaceTip")) $("mapPlaceTip").hidden = true;
   const svg = $("mapsvg");
   if (!svg) return;
   const { w, h } = dims();
@@ -197,12 +256,19 @@ function drawMap() {
   const href = mapHref();
   const background = href ? `<image href="${esc(href)}" width="${w}" height="${h}" preserveAspectRatio="none" pointer-events="none"/>`
     : `<defs><pattern id="mapGrid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#a4b59b" stroke-opacity=".18"/></pattern></defs>
-      <rect width="${w}" height="${h}" fill="#253932"/><rect width="${w}" height="${h}" fill="url(#mapGrid)"/>
+      <rect width="${w}" height="${h}" fill="#172f40"/><rect width="${w}" height="${h}" fill="url(#mapGrid)"/>
       ${!places.length ? `<text x="${w / 2}" y="${h / 2}" fill="#a4b59b" text-anchor="middle" font-size="24">${esc(currentSheet().name)}</text>` : ""}`;
+  svg.classList.toggle("dense-overview",places.length >= 8 && view.w > w * .65);
   svg.innerHTML = background + mapRegionsMarkup(w,h,scale) + routes.map((r) => mapRouteDrawing(r, groups.get(pairKey(r.a, r.b)), w, h, scale)).join("") +
     preview + places.map((a) => mapMarkerDrawing(a, w, h, scale)).join("") + mapDraftMarkup(w,h,scale);
   const hint = $("maphint"), ref = currentMapImage()?.src;
   hint.textContent = mapHint();
+  const focus = selected?.type === "node" && visible.has(selected.id) && node(selected.id);
+  if (focus && !mapDraft && tool === "select") {
+    const link = button("О месте · "+focus.name,()=>$("sidebar").scrollIntoView({block:"center"}));
+    link.className = "place-jump";
+    hint.append(link);
+  }
   if (!href && sharedGame && remoteMediaRef(ref)) {
     if (sharedGame.imageFailed(ref)) {
       hint.textContent = "Подложка не загрузилась. ";
@@ -319,6 +385,9 @@ function mapPick(place, path, event) {
 function bindMap() {
   const svg = $("mapsvg");
   bindMapDraft(svg);
+  for (const event of ["pointerover","focusin"]) svg.addEventListener(event,showPlaceTip);
+  for (const event of ["pointerout","focusout","pointerdown","contextmenu"])
+    svg.addEventListener(event,()=>{ if ($("mapPlaceTip")) $("mapPlaceTip").hidden = true; });
   const target = (el, key) => el?.closest("[data-" + key + "]")?.getAttribute("data-" + key);
   const observer = new ResizeObserver(() => {
     if (!svg.isConnected) return observer.disconnect();
@@ -367,10 +436,11 @@ function bindMap() {
     const place = target(e.target, "node"), path = target(e.target, "route");
     const connect = canEditMap() && e.button === 0 && target(e.target, "connect");
     const move = canEditMap() && e.button === 0 && tool === "select" && !connect ? place : "";
+    if (mapZoomFrame) drawMap();
     const point = worldPoint(e);
     const region = target(e.target,"map-region");
     mapGesture = { svg, region, pointer: e.pointerId, place, path, connect, move, node: place,
-      pan: e.button === 1 || !place && !path && !region && !["node","place"].includes(tool),
+      pan: e.button === 1 || !canEditMap() || !place && !path && !region && !["node","place"].includes(tool),
       x: e.clientX, y: e.clientY, point, view: { ...view }, previousRoute: routeStart, moved: false };
     if (e.pointerType === "touch" && canEditMap()) {
       mapGesture.timer = setTimeout(() => {
@@ -409,6 +479,7 @@ function bindMap() {
       const ctm = svg.getScreenCTM();
       view.x = gesture.view.x - dx / ctm.a;
       view.y = gesture.view.y - dy / ctm.d;
+      return svg.setAttribute("viewBox", [view.x,view.y,view.w,view.h].join(" "));
     }
     drawMap();
   });
@@ -455,4 +526,5 @@ document.addEventListener("keydown", (e) => {
   else if (mapGesture) cancelMapGesture();
   else if (!$("mapContext")?.hidden) closeMapContext();
   else if (tool !== "select") setTool("select");
+  else if (document.querySelector(".interaction-map.map-wide")) expandAtlasMap();
 });

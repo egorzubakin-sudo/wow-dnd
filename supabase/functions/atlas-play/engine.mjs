@@ -336,6 +336,50 @@ function applyAtlasViewDelta(current, response) {
   return {...current,revision,document};
 }
 
+// Only these presentation keys may cross the player projection boundary.
+const playerPanels = {
+  hero: {stats:"Характеристики", bio:"Биография", professions:"Профессии", wallet:"Кошелёк"},
+  craft: {professions:"Профессии", recipes:"Книга рецептов", projects:"Проекты", trade:"Торговля"},
+  stay: {common:"Общие занятия", gathering:"Профессиональные занятия", services:"Торговля и инфраструктура",
+    history:"История и расписание", active:"Задания и проекты", local:"События и поручения"},
+  company: {charter:"Хартия", treasury:"Казна", heroes:"Герои", companions:"Спутники", staff:"Специалисты",
+    letters:"Верительные грамоты", awards:"Коллективные достижения"},
+  camp: {construction:"Строительство", tree:"Дерево улучшений", acquired:"Полученные улучшения", cargo:"Обоз и трофеи", staff:"Специалисты и настройки"},
+  news: {news:"Новости", rumors:"Слухи"},
+  factions: {people:"Представители", places:"Территории", diplomacy:"Дипломатия", quests:"Задания", reputation:"Репутация и привилегии"},
+};
+const homePanels = {
+  welcome:"Обложка и приветствие", phase:"Сейчас в кампании", metrics:"Показатели компании",
+  brief:"Состав и текущие дела", news:"Вести из Азерота", inbox:"Письма и достижения",
+  shortcuts:"Быстрые ссылки", footer:"Ссылки на мир и журнал",
+};
+const layoutKeys = new Set([
+  ..."hero bags craft personalAchievements stay company contracts camp bank chronicle map news factions people codex worldbook diplomacy mail achievements journal help".split(" "),
+  ...Object.entries(playerPanels).flatMap(([page,parts]) => Object.keys(parts).map(id => page+"."+id)),
+  ...Object.keys(homePanels).map(id => "home."+id),
+]);
+function playerLayout(value) {
+  const keys = Object.keys(homePanels);
+  const known = (list,allowed) => Array.isArray(list) ? [...new Set(list.filter(id => allowed.has(id)))] : [];
+  const order = known(value?.order,new Set(keys));
+  return {
+    hidden:known(value?.hidden,layoutKeys),
+    order:order.concat(keys.filter(id => !order.includes(id))),
+    half:known(value?.half ?? ["welcome","phase","news","inbox"],new Set(keys)),
+  };
+}
+register("playerLayout","master",(s,p) => {
+  s.settings ??= {};
+  if (p.reset === true) delete s.settings.playerLayout;
+  else {
+    const layout = playerLayout(p);
+    for (const key of ["hidden","order","half"])
+      requireThat(JSON.stringify(layout[key]) === JSON.stringify(p[key]),"Проверьте список блоков");
+    requireThat(layout.order.some(id => !layout.hidden.includes("home."+id)),"Оставьте хотя бы один блок главной страницы");
+    s.settings.playerLayout = layout;
+  }
+});
+
 const stats = {
   str: "Сила",
   dex: "Ловкость",
@@ -3696,34 +3740,40 @@ function adventure(s) {
     e[k] ??= [];
   return e;
 }
-function questAvailable(s, q, hero) {
-  const e = adventure(s),
-    t = currentStay(s),
-    c = q.conditions || {};
-  if (
-    q.type === "delivery" || q.type === "local" && !t ||
-    q.hero_id && q.hero_id !== hero || q.phase && q.phase !== s.engine.phase ||
-    ["locked", "done", "failed", "cancelled", "paused", "draft"].includes(q.status) ||
-    q.archived ||
-    q.conditionsUnavailable ||
-    q.hidden ||
-    (q.region_id && q.region_id !== (t?.region || regionAt(s,(s.nodes || []).find((n) => n.id === s.company.location))?.id)) ||
-    (q.location && q.location !== (t?.location || s.company.location))
-  )
-    return false;
-  if (!meetsConditions(s, hero, c) || pendingErrands(s, q.recipient === "company" ? null : hero).some((row) => row.quest === q.id)) return false;
-  return !e.completions.some(
-    (r) =>
-      (r.hero === hero || q.recipient === "company" && r.success !== false) &&
-      r.quest === q.id &&
-      (q.repeat === "stay"
-        ? r.stay === t?.id
-        : q.repeat === "day"
-          ? r.day === s.company.day
-          : q.period
-            ? s.company.day - r.day < q.period
-            : true),
-  );
+function questOnCooldown(s,q,hero) {
+  const t = currentStay(s);
+  return s.engine.completions.some(r =>
+    (r.hero === hero || q.recipient === "company" && r.success !== false) && r.quest === q.id &&
+    (q.repeat === "stay" ? r.stay === t?.id : q.repeat === "day" ? r.day === s.company.day :
+      q.period ? s.company.day - r.day < q.period : true));
+}
+function questBlock(s,q,hero) {
+  adventure(s);
+  const t = currentStay(s);
+  if (!hero) return "Выберите героя";
+  if (q.hidden || q.archived || q.type === "delivery" ||
+      ["locked","done","failed","cancelled","paused","draft"].includes(q.status)) return "Задание закрыто";
+  if (q.hero_id && q.hero_id !== hero) return "Для другого героя";
+  if (q.companyPending || pendingErrands(s,q.recipient === "company" ? null : hero).some(r => r.quest === q.id))
+    return "На рассмотрении";
+  if (q.companyCooldown || questOnCooldown(s,q,hero))
+    return q.repeat === "stay" ? "До следующей стоянки" : q.repeat === "day" ? "До завтра" :
+      q.period ? "Повтор через " + q.period + " дн. после попытки" : "Попытка использована";
+  if (q.type === "local" && (!t || s.engine.phase !== "stay")) return "Нужна стоянка";
+  if (q.phase && q.phase !== s.engine.phase) return "Другая фаза кампании";
+  if (q.location && q.location !== (t?.location || s.company.location)) return "В другом месте";
+  if (q.region_id && q.region_id !== (t?.region || regionAt(s,(s.nodes || []).find(n => n.id === s.company.location))?.id))
+    return "В другом регионе";
+  if (q.conditionsUnavailable || !meetsConditions(s,hero,q.conditions || {})) return "Не выполнены условия";
+  return "";
+}
+function questAvailable(s,q,hero) {
+  return !questBlock(s,q,hero);
+}
+function questOptionAllowed(s,q,hero,o) {
+  return o.quest_id === q.id && !o.hidden && !o.archived && !o.conditionsUnavailable &&
+    (!o.requires_unlock || hasProgressionUnlock(s,{hero,activity:"quest",faction:q.faction,event:o.event_tag},"unlock_option",o.id)) &&
+    meetsConditions(s,hero,o.conditions);
 }
 function grant(s, r, hero) {
   const h = hero ? profile(s, hero) : null;
@@ -3856,7 +3906,10 @@ register("errand", "master", (s, p) => {
   requireThat(!q.repeat || ["once","day","stay","period"].includes(q.repeat), "Некорректная периодичность");
   if (q.repeat === "period") integer(q.period, 1);
   if (prior) Object.assign(prior, q);
-  else s.contracts.push({ ...q, rewards: [] });
+  else {
+    const gold = integer(p.successGold ?? 0);
+    s.contracts.push({ ...q, rewards: gold ? [{type:"gold",amount:gold,when:"success",recipient:q.recipient}] : [] });
+  }
   for (const o of p.options) {
     const mode = errandMode(o);
     requireThat(o.name?.trim() && Object.hasOwn(errandModes, mode), "Проверьте вариант");
@@ -3905,6 +3958,7 @@ function finishErrand(s, entry, success, result, rewards) {
   adventure(s).completions.push({
     hero:entry.hero, quest:entry.quest, option:entry.option, stay:entry.stay, day:entry.day,
     year:entry.year, success, result:text, rewards:granted,
+    ...(entry.id ? {requestId:entry.id} : {choice:entry.choice}),
   });
   (s.journal ??= []).unshift({
     id: crypto.randomUUID(), kind: "contract", title: entry.title, text, hidden: true,
@@ -3923,11 +3977,12 @@ function resolveErrandRequest(s, request, p) {
 }
 register("quest", "hero", (s, p) => {
   const e = adventure(s), q = byId(s.contracts,p.quest);
-  const proposed = !p.option && q.allow_proposal && typeof p.message === "string" && p.message.trim() && p.message.length <= 4000;
-  const o = proposed ? {quest_id:q.id,name:p.message.trim(),mode:"master",hours:0,cost_gold:0,cost_item_id:""} : byId(e.solutions,p.option);
-  requireThat(q.type !== "delivery" && q.id === o.quest_id && !o.hidden && !o.archived && !o.conditionsUnavailable &&
-    (!o.requires_unlock || hasProgressionUnlock(s,{hero:p.hero,activity:"quest",faction:q.faction,event:o.event_tag},"unlock_option",o.id)) &&
-    (q.type !== "local" || s.engine.phase === "stay") && questAvailable(s, q, p.hero) && meetsConditions(s,p.hero,o.conditions), "Поручение недоступно");
+  const proposed = !p.option && q.allow_proposal;
+  if (proposed) requireThat(typeof p.message === "string" && p.message.trim() && p.message.length <= 4000,
+    "Опишите решение героя (до 4000 знаков)");
+  // A free answer inherits all quest costs. Only configured choices may override them.
+  const o = proposed ? {quest_id:q.id,name:p.message.trim(),mode:"master"} : byId(e.solutions,p.option);
+  requireThat(questAvailable(s,q,p.hero) && questOptionAllowed(s,q,p.hero,o), "Поручение недоступно");
   const cost = errandCost(s, q, p.hero, o);
   integer(cost.hours,0);
   integer(cost.gold,0);
@@ -3948,7 +4003,7 @@ register("quest", "hero", (s, p) => {
   const mode = errandMode(o);
   if (mode === "master") {
     (e.companionRequests ??= []).unshift({
-      ...entry, id:crypto.randomUUID(), kind:"errand", status:"pending", message:o.name,
+      ...entry, hours:cost.hours, gold:cost.gold, id:crypto.randomUUID(), kind:"errand", status:"pending", message:o.name,
       resolution:{ success:o.success, failure:o.failure, rewards:structuredClone(rewards) },
     });
     return;
@@ -3963,7 +4018,7 @@ register("quest", "hero", (s, p) => {
     e.rolls.unshift({ ...roll, hero:p.hero, label:q.title, showDC:!o.secret && currentStay(s)?.showDC !== false });
     success = roll.success;
   }
-  finishErrand(s, entry, success, success ? o.success : o.failure, rewards);
+  finishErrand(s, {...entry,choice:o.name}, success, success ? o.success : o.failure, rewards);
 });
 register("session", "master", (s, p) => {
   const e = adventure(s);
@@ -5405,6 +5460,25 @@ function resourceAvailabilityReport(s) {
   return [...missing.values()];
 }
 
+// Legacy campaign mail has no addresses and keeps its publication rules.
+function letterVisible(row,actor) {
+  return (!row.fromHero && !row.toHero) || !!actor && (owned(actor,row.fromHero) || owned(actor,row.toHero));
+}
+register("companyLetter","hero",(s,p,actor) => {
+  const sender = heroOf(s,p.hero), recipient = heroOf(s,p.to);
+  requireThat(sender !== recipient && !sender.hidden && !recipient.hidden,"Выберите видимого товарища");
+  requireThat(actor.role==="master" || !playerLayout(s.settings?.playerLayout).hidden.includes("mail"),"Почта отключена");
+  requireThat(typeof p.title==="string" && p.title.trim() && p.title.length<=100,"Введите тему до 100 символов");
+  requireThat(typeof p.body==="string" && p.body.trim() && p.body.length<=4000,"Введите письмо до 4000 символов");
+  requireThat(![p.title,p.body].some(text => /^(atlas-storage:|data:image\/)/i.test(text.trim())),"Отправьте письмо обычным текстом");
+  const name = m => m.name || m.role || "Участник";
+  s.portal ??= {};
+  (s.portal.mail ??= []).unshift({
+    id:crypto.randomUUID(),title:p.title.trim(),body:p.body.trim(),source:name(sender)+" → "+name(recipient),
+    category:"Письмо героя",day:s.company.day,year:s.company.year,fromHero:sender.id,toHero:recipient.id,
+  });
+});
+
 const TRADE_CATEGORY = "Торговые товары";
 const TRADE_NAMES = {
   mining: "Ящик руды", herbalism: "Тюк трав", skinning: "Тюк шкур",
@@ -6724,6 +6798,10 @@ function gameView(state, access) {
       !["news", "rumors", "mail"].includes(key) ||
       (row.year || 27) < c.year || (row.year || 27) === c.year && (row.day || 1) <= c.day,
     ).flatMap((row) => {
+      if (key === "mail" && (row.fromHero || row.toHero)) {
+        if (!letterVisible(row,a)) return [];
+        return [projectFields(row,publicEntry+" fromHero toHero")];
+      }
       if (key === "achievements") {
         const grants = (row.grants || []).filter((g) => g.recipient === "company" ||
           g.recipient?.startsWith("hero:") && mine.has(g.recipient.slice(5)));
@@ -6854,10 +6932,14 @@ function gameView(state, access) {
       ...projectFields(state.worldBook, "title subtitle year author"),
       chapters: publicRows(state.worldBook.chapters).map((row) => ({ ...projectFields(row, "uxid title text"), image: "" })),
     } : undefined,
-    settings: { achievementBookInstalled: true },
+    settings: { achievementBookInstalled: true,
+      ...(state.settings?.playerLayout ? {playerLayout:playerLayout(state.settings.playerLayout)} : {}) },
     portal,
     contracts: contracts.map((row) => ({
       ...projectFields(row, "id type title desc objectives employer faction location status reward rewardRevealed hours repeat allow_proposal recipient phase period consignee due_day due_year stock_source reward_recipient"),
+      // Share a company lock without disclosing another hero's answer.
+      ...(row.recipient === "company" && pendingErrands(state).some(r => r.quest === row.id) ? {companyPending:true} : {}),
+      ...(row.recipient === "company" && questOnCooldown(state,row,null) ? {companyCooldown:true} : {}),
       ...(conditionRefs.npc.has(row.giver) ? {giver:row.giver} : {}),
       ...(regionIds.has(row.region_id) ? {region_id:row.region_id} : {}),
       ...(mine.has(row.hero_id) ? {hero_id:row.hero_id} : row.hero_id ? {hero_id:"unassigned"} : {}),
@@ -6933,7 +7015,7 @@ function gameView(state, access) {
           ...publicConditionState(row),
         })),
       completions: entries.map((row) => ({
-        ...projectFields(row,"hero quest option stay day year success"),
+        ...projectFields(row,"hero quest option stay day year success requestId choice"),
         ...(recentErrands.has(row) ? {result:row.result, rewards:(row.rewards || []).filter(rewardVisible)
           .map((reward) => projectFields(reward,rewardFields))} : {}),
       })),
@@ -6990,7 +7072,7 @@ function initializeGame(document) {
   refreshStayRegion(state);
   return state;
 }
-const heroCommands = new Set("profile roll rest schedule resolvePlan transfer withdraw merge gather project craft work cancelProject train studyProfession disenchant enchant assemble quest tradeDeal tradeDonation deliverGoods companionRequest learnBlueprint inventoryBatch campWork campMaterials studyRecipe".split(" "));
+const heroCommands = new Set("companyLetter profile roll rest schedule resolvePlan transfer withdraw merge gather project craft work cancelProject train studyProfession disenchant enchant assemble quest tradeDeal tradeDonation deliverGoods companionRequest learnBlueprint inventoryBatch campWork campMaterials studyRecipe".split(" "));
 function authorizeGameCommand(state, access, name, args) {
   const a = access.actor;
   if (a.role === "master") return;

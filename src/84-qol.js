@@ -4,6 +4,7 @@ const atlasMotion = () => !document.documentElement.classList.contains("atlas-no
 let lastAtlasTab = null;
 const atlasRender = render;
 render = function () {
+  if (actor && !panelVisible(tab)) tab = "home";
   const same = actor && lastAtlasTab === tab;
   const root = $("main");
   const controls = same ? ["recipeList","boardQuestList","bankRows","bagRows"]

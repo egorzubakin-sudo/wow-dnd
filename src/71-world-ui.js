@@ -518,7 +518,8 @@ function renderGazette() {
           place.name
       : "";
   };
-  const all = ["news", "rumors"].flatMap((k) =>
+  if (newsFilter !== "all" && !panelVisible("news."+newsFilter)) newsFilter = "all";
+  const all = ["news", "rumors"].filter(k => panelVisible("news."+k)).flatMap((k) =>
     visiblePortalRows(k).map((x) => ({ k, x, region: issueRegion(x) })),
   );
   const regions = [
@@ -550,7 +551,7 @@ function renderGazette() {
       ["all", "Всё"],
       ["news", "Новости"],
       ["rumors", "Слухи"],
-    ]
+    ].filter(([k]) => panelVisible("news."+k))
       .map(
         ([k, l]) =>
           '<button aria-pressed="' +
@@ -594,14 +595,24 @@ function renderGazette() {
     };
   bindPortalSearch(renderGazette);
 }
+function companyTimeline() {
+  const kinds = {travel:["Путь","map"],camp:["Лагерь","camp"],company:["Компания","company"],
+    contract:["Задание","contracts"],faction:["Фракция","factions"],story:["Сюжет"],session:["Встреча"],event:["Событие"]};
+  const rows = visiblePortalRows("chronicle").map(x => ({...x,entry:true}));
+  if (panelVisible("journal")) for (const e of S.journal) {
+    if (e.hidden || e.archived || !Object.hasOwn(kinds,e.kind)) continue;
+    const [category,page] = kinds[e.kind];
+    if (page && !panelVisible(page)) continue;
+    rows.push({title:e.title,category,year:e.year,day:e.day,body:e.kind==="contract" ? "" : e.text});
+  }
+  return rows.sort((a,b) => n(b.year,S.company.year)-n(a.year,S.company.year) || n(b.day)-n(a.day));
+}
 function renderChronicle() {
-  const rows = visiblePortalRows("chronicle")
-    .filter((x) => portalQuery(x))
-    .sort((a, b) => n(b.year) - n(a.year) || n(b.day) - n(a.day));
+  const rows = companyTimeline().filter(x => portalQuery(x));
   $("main").innerHTML =
     '<div class="screen visual-screen">' +
     sectionHeader(
-      "Летопись Вольной компании",
+      "Летопись · "+S.company.name,
       "История отряда в приключениях и открытиях.",
       portalCreate("chronicle", "Добавить запись"),
     ) +
@@ -612,7 +623,9 @@ function renderChronicle() {
     (rows.length && !safeImage(S.settings.visual?.covers?.chronicle)
       ? sectionArt("", "cover", "", "kit-chronicle-cover", kitArtUrl("camp")) : "") +
     '<div class="chronicle-timeline">' +
-    (rows.map((x) => editorialCard("chronicle", x)).join("") ||
+    (rows.map(x => x.entry ? editorialCard("chronicle",x) :
+      '<article class="editorial-card guild-event"><small>'+esc(portalDate(x)+" · "+x.category)+'</small><h3>'+
+      esc(x.title)+'</h3>'+(x.body ? '<p class="record-body">'+esc(x.body)+'</p>' : "")+'</article>').join("") ||
       emptyScene(
         searchText
           ? "Ничего не найдено."

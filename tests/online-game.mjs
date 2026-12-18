@@ -445,3 +445,74 @@ assert.deepEqual([...new Uint8Array(await mediaResponse.arrayBuffer())],[7,8,9])
   actors[player].role = "player";
   console.log("Company progression and captain permissions passed");
 }
+
+{
+  document = initializeGame(fixture);
+  const layout = {hidden:["bags","craft.recipes","home.inbox"],half:["welcome","phase"],
+    order:["phase","welcome","metrics","brief","news","inbox","shortcuts","footer"]};
+  const save = (user,payload) => call(user,command("playerLayout",payload,revision));
+  assert.equal((await save(player,layout)).status,422);
+  assert.equal((await save(master,{...layout,hidden:["private"]})).status,422);
+  const saved = await save(master,layout);
+  assert.equal(saved.status,200,saved.bodyText);
+  const view = await call(player,{action:"state"});
+  assert.deepEqual(view.data.document.settings.playerLayout,layout);
+  assert(!view.bodyText.includes("PRIVATE_SETTINGS"));
+  assert.deepEqual(document.company.inventory,fixture.company.inventory);
+  assert.deepEqual(document.engine.recipes,fixture.engine.recipes);
+  assert.equal((await save(master,{reset:true})).status,200);
+  assert.equal(document.settings.playerLayout,undefined);
+  console.log("Player layout access, projection and reset passed");
+}
+
+{
+  document = initializeGame(fixture);
+  const post = (who,name,args) => call(who,command(name,args,revision));
+  const offer = {title:"Помочь дозору",type:"local",recipient:"company",repeat:"once",options:[],
+    allow_proposal:true,hours:2,cost_gold:3,cost_item_id:"ore",cost_quantity:1,successGold:4};
+  assert.equal((await post(player,"errand",offer)).status,422);
+  assert.equal((await post(master,"errand",offer)).status,200);
+  const quest = document.contracts.at(-1).id;
+  const reply = {hero:"hero",quest,message:"Передам руду стражнику",hours:0,cost_gold:0};
+  const before = JSON.stringify(document);
+  assert.equal((await post(player,"quest",reply)).status,422);
+  assert.equal(JSON.stringify(document),before);
+  document.company.inventory.push({id:"ore-payment",item_id:"ore",qty:2,name:"Руда",owner:"member:hero"});
+  assert.equal((await post(player,"quest",{...reply,message:"   "})).status,422);
+  const sent = await post(player,"quest",reply);
+  assert.equal(sent.status,200,sent.data.error);
+  const request = sent.data.document.engine.companionRequests[0];
+  assert.equal(request.message,reply.message);
+  assert.equal(request.resolution,undefined);
+  assert.equal((await post(player,"quest",reply)).status,422);
+  const otherView = () => gameView(document,{...access(player),actor:{...actors[player],heroes:["other"]}});
+  assert.equal(otherView().contracts.find(q=>q.id===quest).companyPending,true);
+  assert(!JSON.stringify(otherView()).includes(reply.message));
+  const answer = {id:request.id,approve:true,result:"Пост укреплён"};
+  assert.equal((await post(master,"resolveCompanionRequest",answer)).status,200);
+  assert.equal((await post(master,"resolveCompanionRequest",answer)).status,422);
+  assert.equal(document.company.gold,fixture.company.gold+4);
+  assert.equal(document.engine.profiles.hero.wallet,7);
+  assert.equal(document.engine.stays[0].spent.hero,2);
+  assert.equal(document.company.inventory.find(r=>r.id==="ore-payment").qty,1);
+  assert.equal(document.engine.completions.at(-1).requestId,request.id);
+  assert.equal(document.engine.companionRequests[0].result,answer.result);
+  assert(!JSON.stringify(otherView()).includes(answer.result));
+  console.log("Free quest answers, shared locks, privacy, costs and single reward passed");
+}
+
+{
+  const args={hero:"hero",to:"other",title:"У переправы",body:"LETTER_ONLY_FOR_PLAYERS"};
+  const doc=mutateGame(access(player),"companyLetter",args,"crew-letter");
+  const viewFor=heroes=>gameView(doc,{...access(player),actor:{...actors[player],heroes}});
+  assert.equal(viewFor(["hero"]).portal.mail[0].body,args.body);
+  assert.equal(viewFor(["other"]).portal.mail[0].fromHero,"hero");
+  assert(!JSON.stringify(viewFor([])).includes(args.body));
+  assert.equal(gameView(doc,access(master)).portal.mail[0].body,args.body);
+  assert.throws(()=>mutateGame(access(player),"companyLetter",{...args,hero:"other",to:"hero"},"spoof"));
+  assert.throws(()=>mutateGame(access(player,doc),"companyLetter",args,"crew-letter"));
+  const off=structuredClone(doc);
+  off.settings.playerLayout={hidden:["mail"]};
+  assert.throws(()=>mutateGame(access(player,off),"companyLetter",args,"disabled"));
+  console.log("Company correspondence permissions passed");
+}

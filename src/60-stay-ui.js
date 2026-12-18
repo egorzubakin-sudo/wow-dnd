@@ -132,29 +132,85 @@ function activityLoot(rows) {
     .map((id) => S.engine.items.find((i) => i.id === id))
     .filter((item) => item && (!player || !item.hidden));
 }
+function outingHeader(hero, profession, stay, details) {
+  const attempts = details.attempts;
+  const budget = attempts ? "Использовано попыток · "+attempts.used+
+    (attempts.limit == null ? " · Без лимита" : " · Осталось по лимиту · "+attempts.available) : "";
+  return '<div class="outing-banner"><img src="'+esc(kitActivityPicture(profession.id))+'" alt="">'+
+    '<div>'+professionIcon(profession)+'<span><strong>'+esc(memberName(heroOf(S,hero)))+'</strong><small>'+
+    esc(stay.name || locLabel(stay.location) || "Стоянка")+'</small></span></div></div>'+
+    '<div class="outing-budget">'+stayTimeBar(hero,stay)+
+    (budget ? '<small>'+esc(budget)+'</small>' : '')+'</div>';
+}
+
+async function makeOuting(hero, profession, stay, key, companion, carcass) {
+  requireThat(currentStay(S)?.id === stay.id && chosen() === hero, "Стоянка или герой изменились. Откройте занятие заново.");
+  await execute("gather",{hero,profession:profession.id,carcass,companion},key);
+  const current = currentStay(S);
+  if (!current || current.id !== stay.id) return;
+  const result = current.history.findLast(row => row.hero === hero && row.activity === profession.id);
+  const roll = S.engine.rolls.find(row => row.hero === hero && row.label === profession.name);
+  const next = activityState(hero,profession,current);
+  const loot = gatheredResources(result).map((row) => {
+    const item = S.engine.items.find((item) => item.id === row.item_id);
+    const quality = ITEM_QUAL.find(([id]) => id === item?.quality) || ITEM_QUAL[0];
+    return item ? '<li class="'+(row.rare || ["rare","epic","legendary"].includes(item.quality) ? 'atlas-rare-reward ' : '')+
+      'loot-result" style="--quality:'+quality[2]+'">'+itemIcon(item)+'<span><b>'+esc(item.name)+
+      '</b><small>'+esc(row.rare ? "Редкая находка" : quality[1])+'</small></span><strong>×'+esc(row.qty)+'</strong></li>' : "";
+  }).join("");
+  const day = result?.gatherDay == null ? null : result.gatherDay - (current.start || S.company.day) + 1;
+  openModal(profession.name, outingHeader(hero,profession,current,next.details)+
+    '<div class="outing-outcome" role="status">'+rollCard(roll,true)+
+    (loot ? '<h4>Добыча в сумках</h4><ul class="atlas-gather-loot">'+loot+"</ul>" :
+      "<p>"+esc(result?.result || "Добычи не оказалось.")+"</p>")+
+    '<p class="muted">Потрачено '+timeLabel(result?.hours)+(day != null ? " · День "+esc(day)+" из "+current.days : "")+"</p></div>"+
+    (next.reason ? '<p class="kit-notice">'+esc(next.reason)+'</p>' : "")+
+    '<div class="actions atlas-gather-actions" id="outingActions"></div>');
+  const actions = $("outingActions");
+  // Each confirmed result offers a new command. Reuse its key on transport failure.
+  if (!companion && !next.reason && panelVisible(profession.id==="forage" ? "stay.common" : "stay.gathering")) {
+    const nextKey = crypto.randomUUID();
+    const choose = next.details.carcasses;
+    const repeat = button(choose ? "Выбрать тушу" : "Ещё раз · "+timeLabel(next.details.hours),async () => {
+      if (choose) return activityDialog(hero,profession,current);
+      repeat.disabled = true;
+      repeat.setAttribute("aria-busy","true");
+      try {
+        await makeOuting(hero,profession,current,nextKey);
+      } finally {
+        repeat.disabled = false;
+        repeat.removeAttribute("aria-busy");
+      }
+    });
+    repeat.className = "primary";
+    repeat.addEventListener("click",event => {
+      if (event.detail > 1 || !repeat.isConnected) event.stopImmediatePropagation();
+    },true);
+    actions.append(repeat);
+  }
+  if (panelVisible("bags")) actions.append(button("Открыть сумки",bagPage));
+  actions.append(button("К занятиям",() => {
+    closeModal();
+    if (tab==="home" && panelVisible("stay")) switchTab("stay");
+  }));
+  actions.closest(".modal").scrollTop = 0;
+  atlasActionFeedback("gather");
+}
+
 function activityDialog(hero, profession, stay, companion = null, terms = "") {
-  const state = activityState(hero, profession, stay);
-  const { payload, details, reason } = state;
-  const ids = details.rows || gatheringRows(S,stay.region,profession.id);
-  const loot = activityLoot(ids)
-    .map((item) => itemIcon(item) + " " + esc(item.name))
-    .join(" · ");
-  const body =
-    '<img class="kit-modal-cover" src="' +
-    esc(kitActivityPicture(profession.id)) +
-    '" alt=""><p>' +
-    esc(
-      profession.description ||
-        profession.summary ||
-        "Проведите разведку по месту стоянки.",
-    ) +
-    "</p>" +
-    '<p class="muted">' +
-    esc(professionRequirements(profession)) +
-    "</p>" +
-    (details.time != null ? '<p class="activity-budget">' + esc(activityBudgetText(details,stay)) + "</p>" : "") +
-    (!player && details.mixed ? '<p class="kit-notice">У строк добычи разные часы или лимиты. Действуют наибольшее время и наименьший дневной лимит среди подходящих строк.</p>' : "") +
-    (loot ? "<p>Возможная добыча · " + loot + "</p>" : "");
+  const {payload,details,reason} = activityState(hero,profession,stay);
+  const loot = activityLoot(details.rows || gatheringRows(S,stay.region,profession.id));
+  const attempts = details.attempts;
+  const body = outingHeader(hero,profession,stay,details)+
+    '<div class="outing-info"><p>'+esc(profession.summary || profession.description || "Проведите разведку по месту стоянки.")+'</p>'+
+    '<small>'+esc(professionRequirements(profession))+'</small>'+
+    (attempts?.limit != null && attempts.day != null ? '<small>День стоянки '+(attempts.day-(stay.start || S.company.day)+1)+
+      ' из '+stay.days+' · Попыток на день осталось '+(attempts.limit-attempts.dayUsed)+' из '+attempts.limit+'</small>' : "")+
+    (!player && details.mixed ? '<p class="kit-notice">У строк добычи разные часы или лимиты. Действуют наибольшее время и наименьший дневной лимит среди подходящих строк.</p>' : "")+
+    (loot.length ? '<details><summary>Возможная добыча · '+loot.length+
+      '<span class="outing-samples" aria-hidden="true">'+loot.slice(0,3).map(item => itemIcon(item)).join("")+
+      '</span></summary><div class="outing-pool">'+
+      loot.map(item => '<span>'+itemIcon(item)+esc(item.name)+'</span>').join("")+'</div></details>' : "")+'</div>';
   if (reason) {
     openModal(
       profession.name,
@@ -169,35 +225,7 @@ function activityDialog(hero, profession, stay, companion = null, terms = "") {
     body + terms +
       (choice ? pick("Туша", "activityCarcass", choice, payload.carcass) : "") +
       '<div id="activityCheck"></div>',
-    async () => {
-      await execute(
-        "gather",
-        {
-          hero,
-          profession: profession.id,
-          carcass: $("activityCarcass")?.value,
-          companion,
-        },
-        key,
-      );
-      const result = currentStay(S).history.filter((row) => row.hero === hero && row.activity === profession.id).at(-1);
-      const roll = S.engine.rolls.find((row) => row.hero === hero && row.label === profession.name);
-      const loot = gatheredResources(result).map((row) => {
-        const item = S.engine.items.find((item) => item.id === row.item_id);
-        const quality = ITEM_QUAL.find(([id]) => id === item?.quality) || ITEM_QUAL[0];
-        return item ? '<li class="'+(row.rare || ["rare","epic","legendary"].includes(item.quality) ? 'atlas-rare-reward ' : '')+
-          'loot-result" style="--quality:'+quality[2]+'">'+itemIcon(item)+'<span><b>'+esc(item.name)+
-          '</b><small>'+esc(row.rare ? "Редкая находка" : quality[1])+'</small></span><strong>×'+esc(row.qty)+'</strong></li>' : "";
-      }).join("");
-      openModal(profession.name,rollCard(roll,true) +
-        (loot ? '<ul class="atlas-gather-loot">'+loot+"</ul>" : "<p>"+esc(result?.result || "Добычи не оказалось.")+"</p>")+
-        "<p>Потрачено "+timeLabel(result?.hours)+(result?.gatherDay != null ? " · День "+esc(result.gatherDay) : "")+"</p>");
-      const actions = document.createElement("div");
-      actions.className = "actions atlas-gather-actions";
-      actions.append(button("Открыть сумки",bagPage),button("К занятиям",closeModal));
-      $("modalBody").append(actions);
-      atlasActionFeedback("gather");
-    },
+    () => makeOuting(hero,profession,stay,key,companion,$("activityCarcass")?.value),
     "Отправиться на вылазку",
   );
   const show = () => {
@@ -217,6 +245,7 @@ function activityDialog(hero, profession, stay, companion = null, terms = "") {
       (!player || stay.showDC !== false ? " · Сл " + esc(info.dc) : "") +
       "</small></div></div>";
   };
+  $("activityCheck").closest(".modal").scrollTop = 0;
   if (choice) $("activityCarcass").onchange = show;
   show();
 }
@@ -242,11 +271,26 @@ function staffWorkDialog() {
     }),
   );
 }
+function stayTimeBar(hero, stay) {
+  const hours = remaining(S, hero), total = stayBudget(stay,hero);
+  return (
+    '<div class="kit-time"><span class="muted">Свободное время</span><b>' +
+    atlasMeter(stay.id+":"+hero,hours,"time") +
+    " <small>/ " +
+    esc(timeLabel(total)) +
+    "</small></b></div>" +
+    '<div class="kit-progress" role="progressbar" aria-label="Свободное время" aria-valuenow="' +
+    hours +
+    '" aria-valuemax="' +
+    total +
+    '"><i style="width:' +
+    (total ? hours / total : 0) * 100 +
+    '%"></i></div>'
+  );
+}
 function kitStayHero(hero, stay) {
   if (!hero) return emptyScene("Ваш герой не назначен.");
-  const member = heroOf(S, hero),
-    hours = remaining(S, hero),
-    total = stayBudget(stay,hero);
+  const member = heroOf(S, hero);
   const p = profile(S, hero);
   const known = S.engine.professions
     .filter((profession) => p.professions.includes(profession.id))
@@ -262,18 +306,7 @@ function kitStayHero(hero, stay) {
     "</div>" +
     (known.length ? "<small>" + esc(known.join(" · ")) + "</small>" : "") +
     "</div></div>" +
-    '<div class="kit-time"><span class="muted">Свободное время</span><b>' +
-    atlasMeter(stay.id+":"+hero,hours,"time") +
-    " <small>/ " +
-    esc(timeLabel(total)) +
-    "</small></b></div>" +
-    '<div class="kit-progress" role="progressbar" aria-label="Свободное время" aria-valuenow="' +
-    hours +
-    '" aria-valuemax="' +
-    total +
-    '"><i style="width:' +
-    (hours / total) * 100 +
-    '%"></i></div>' +
+    stayTimeBar(hero,stay) +
     '<div class="kit-quick">' +
     kitLink("Сумки", "bagPage()", "bank") +
     kitLink("Ремесло", "openCraftTab('recipes')", "craft") +
@@ -316,6 +349,30 @@ function kitActivityCard({
     "</span></div>";
   return card;
 }
+function stayGatheringOptions(hero,stay) {
+  const professions = S.engine.professions.filter(
+    (p) =>
+      !p.archived && (p.kind === "gathering" || gatheringRows(S,stay.region,p.id).length),
+  );
+  if (progressionEnabled(S)) {
+    professions.unshift(forageActivity);
+    if ((stay.carcasses || []).some((row) => !row.used)) professions.push(byId(rulebook.professions,"skinning"));
+  }
+  const order = [
+    "forage",
+    "mining",
+    "herbalism",
+    "hunt",
+    "fishing",
+    "archaeology",
+    "skinning",
+  ];
+  const rank = (id) =>
+    order.includes(id) ? order.indexOf(id) : order.length;
+  const activities = professions.map((profession) => [profession,activityState(hero,profession,stay)]);
+  activities.sort(([a,sa],[b,sb]) => Number(!!sa.reason)-Number(!!sb.reason) || rank(a.id)-rank(b.id));
+  return activities;
+}
 function renderStay() {
   const stay = currentStay(S),
     hero = chosen(),
@@ -332,7 +389,7 @@ function renderStay() {
       "</div>" +
       "<h2>Стоянка</h2><p>Добыча, отдых и местные поручения станут доступны, когда компания разобьёт стоянку.</p></div>" +
       '<div class="kit-hero-actions" id="stayActions"></div></section></div>';
-    $("stayActions").append(button("Открыть карту", () => switchTab("map")));
+    if (panelVisible("map")) $("stayActions").append(button("Открыть карту", () => switchTab("map")));
     if (master && !S.journey)
       $("stayActions").append(
         button(
@@ -385,15 +442,15 @@ function renderStay() {
     "</section>" +
     '<div class="stay-hero-bar">' + kitStayHero(hero, stay) + '</div><div class="kit-staylayout"><section>' +
     (stay.limits ? '<p class="kit-notice">' + esc(stay.limits) + "</p>" : "") +
-    kitSubhead("Общедоступные занятия") + '<div class="kit-activitygrid" id="stayCommonActivities"></div><div class="actions" id="stayDailyActions"></div>'+
-    kitSubhead("Профессиональные занятия") + '<div class="kit-activitygrid" id="activitiesGrid"></div>' +
-    '<details id="stayUnavailable" hidden><summary>Недоступные занятия</summary><ul></ul></details>' +
-    kitSubhead("Торговля и инфраструктура") + '<div class="kit-panel kit-task-panel" id="stayServices"></div>' +
-    '<details class="kit-panel"><summary>История и дополнительные действия</summary>' +
+    '<div data-panel="stay.common">'+kitSubhead("Общедоступные занятия") + '<div class="kit-activitygrid" id="stayCommonActivities"></div><div class="actions" id="stayDailyActions"></div>'+
+    '</div><div data-panel="stay.gathering">'+kitSubhead("Профессиональные занятия") + '<div class="kit-activitygrid" id="activitiesGrid"></div>' +
+    '</div><details id="stayUnavailable" hidden><summary>Недоступные занятия</summary><ul></ul></details>' +
+    '<div data-panel="stay.services">'+kitSubhead("Торговля и инфраструктура") + '<div class="kit-panel kit-task-panel" id="stayServices"></div>' +
+    '</div><details data-panel="stay.history" class="kit-panel"><summary>История и дополнительные действия</summary>' +
     '<div class="kit-task-panel" id="stayMore"></div>' + kitStayHistory(hero, stay, place) + "</details></section>" +
-    '<aside class="stay-journal">' + kitSubhead("Текущие задания и проекты") +
-    '<div class="kit-panel stack" id="stayActive"></div>' + kitSubhead("Местные события и поручения") +
-    stayLocalNews(stay) + '<div class="kit-panel kit-task-panel" id="stayTasks"></div></aside></div></div>';
+    '<aside class="stay-journal"><div data-panel="stay.active">' + kitSubhead("Текущие задания и проекты") +
+    '<div class="kit-panel stack" id="stayActive"></div></div><div data-panel="stay.local">' + kitSubhead("Местные события и поручения") +
+    stayLocalNews(stay) + '<div class="kit-panel kit-task-panel" id="stayTasks"></div></div></aside></div></div>';
   bindKitHero();
   const list = $("activitiesGrid");
   const common = $("stayCommonActivities");
@@ -405,28 +462,9 @@ function renderStay() {
     folded.hidden = false;
   }
   if (hero && owned(actor, hero)) {
-    const professions = S.engine.professions.filter(
-      (p) =>
-        !p.archived && (p.kind === "gathering" || gatheringRows(S,stay.region,p.id).length),
-    );
-    if (progressionEnabled(S)) {
-      professions.unshift(forageActivity);
-      if ((stay.carcasses || []).some((row) => !row.used)) professions.push(byId(rulebook.professions,"skinning"));
-    }
-    const order = [
-      "forage",
-      "mining",
-      "herbalism",
-      "hunt",
-      "fishing",
-      "archaeology",
-      "skinning",
-    ];
-    const rank = (id) =>
-      order.includes(id) ? order.indexOf(id) : order.length;
-    const activities = professions.map((profession) => [profession,activityState(hero,profession,stay)]);
-    activities.sort(([a,sa],[b,sb]) => Number(!!sa.reason)-Number(!!sb.reason) || rank(a.id)-rank(b.id));
+    const activities = stayGatheringOptions(hero,stay);
     for (const [profession,state] of activities) {
+      if (!panelVisible(profession.id === "forage" ? "stay.common" : "stay.gathering")) continue;
       if (state.reason) {
         foldActivity(profession.name,state.reason,activityBudgetText(state.details,stay),() => activityDialog(hero,profession,stay));
         continue;
@@ -446,7 +484,7 @@ function renderStay() {
         }),
       );
     }
-    list.append(
+    if (panelVisible("craft.recipes")) list.append(
       kitActivityCard({
         name: "Ремесло",
         picture: kitArtUrl("forge"),
@@ -461,16 +499,16 @@ function renderStay() {
   if (!list.children.length)
     list.innerHTML = emptyScene("Выберите героя, чтобы увидеть занятия.");
   if (progressionEnabled(S)) {
-    if (hero && owned(actor,hero)) {
+    if (panelVisible("stay.common") && hero && owned(actor,hero)) {
       if (remaining(S,hero) > 0) common.append(kitActivityCard({name:"Отдых",picture:kitArtUrl("camp"),icon:uiIcon("rest"),
         description:"Проведите время у костра.",status:"Отдохнуть",
         action:() => commandForm("Отдохнуть",input("Часы","progressionRest","number",1),"rest",
           () => ({hero,hours:num("progressionRest")}))}));
       else foldActivity("Отдых","Время исчерпано");
-      if (remaining(S,hero) > 0 && companyProjects(S).some((row) => row.status === "active" && row.left > 0 && !row.hidden))
+      if (panelVisible("camp.construction") && remaining(S,hero) > 0 && companyProjects(S).some((row) => row.status === "active" && row.left > 0 && !row.hidden))
         common.append(kitActivityCard({name:"Обустройство лагеря",picture:kitArtUrl("city"),icon:uiIcon("camp"),
           description:"Вложите часы героя в общий проект.",status:"Помочь",action:() => companyWorkDialog(hero)}));
-      else foldActivity("Обустройство лагеря","Нужны активный проект и свободное время");
+      else if (panelVisible("camp.construction")) foldActivity("Обустройство лагеря","Нужны активный проект и свободное время");
     }
     $("stayServices").parentElement.insertAdjacentHTML("beforeend",companyEffectPanel());
   }
@@ -478,9 +516,10 @@ function renderStay() {
   if (!common.children.length && !$("stayDailyActions").children.length)
     common.innerHTML = emptyScene("Сейчас общедоступных занятий нет.");
   drawStayActive(hero,stay);
+  filterPlayerPanels(root);
 }
 function stayLocalNews(stay) {
-  return ["news","rumors"].flatMap((kind) => publicItems(kind).filter((row) => !row.archived &&
+  return ["news","rumors"].filter(kind => panelVisible("news."+kind)).flatMap((kind) => publicItems(kind).filter((row) => !row.archived &&
     (row.location === stay.location || stay.region && row.region_id === stay.region)).map((row) => ({kind,row}))).slice(0,4)
     .map(({kind,row}) => kitHomeRow(row.title,portalMeta(row),"news","openPortalRecord("+jsid(kind)+","+jsid(row.id)+")")).join("");
 }
@@ -540,6 +579,7 @@ function kitStayHistory(hero, stay, place) {
 function drawKitStayTasks(hero, stay, master) {
   const box = $("stayTasks");
   function task(name, detail, icon, action, destination = box) {
+    if (["camp","contracts"].includes(icon) && !panelVisible(icon)) return;
     const control = button(name, action);
     control.className = "kit-listrow";
     control.setAttribute("aria-label", name);
@@ -555,7 +595,7 @@ function drawKitStayTasks(hero, stay, master) {
   }
   if (hero && owned(actor, hero)) {
     const local = S.contracts.filter(
-      (q) => q.type === "local" && questAvailable(S, q, hero),
+      (q) => playableErrand(q,hero),
     );
     if (local[0])
       task(
@@ -572,7 +612,7 @@ function drawKitStayTasks(hero, stay, master) {
       "contracts",
       () => localBoard(),
     );
-    if (localMarket(S, actor).length)
+    if (panelVisible("stay.services") && panelVisible("craft.trade") && localMarket(S, actor).length)
       task("Торговля", "Местный рынок", "bank", () => openCraftTab("trade"), $("stayServices"));
     if (!progressionEnabled(S)) task("Отдохнуть", "Провести время у костра", "rest", () =>
       commandForm(

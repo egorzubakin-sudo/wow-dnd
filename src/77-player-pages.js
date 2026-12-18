@@ -38,7 +38,8 @@ function renderHero() {
     return;
   }
   const member = heroOf(S, hero), p = profile(S, hero), canAct = owned(actor, hero);
-  const profileTabs = [["stats","Характеристики"],["bio","Биография"],["professions","Профессии"]];
+  const profileTabs = Object.entries(playerPanels.hero).filter(([id]) => id !== "wallet" && panelVisible("hero."+id));
+  if (!profileTabs.some(([id]) => id === heroProfileTab)) heroProfileTab = profileTabs[0]?.[0];
   const options = (canAct ? visualAction("Редактировать профиль", "editMember(" + jsid(hero) + ")") : "") +
     (!player ? visualAction("Изученные рецепты", "recipeKnowledgeDialog(" + jsid(hero) + ")") +
       visualAction("Посмотреть от лица героя", "previewHero(" + jsid(hero) + ")") : "");
@@ -51,23 +52,24 @@ function renderHero() {
         ${sectionArt(member.image, "portrait", "", "", iconPath(iconDefaults.components.hero))}
         <div class="eyebrow">${esc(member.role || "Участник компании")}</div>
         ${affiliationBadge(member)}
-        <div class="hero-wallet"><div><small>Личный кошелёк</small><strong>${atlasMeter(hero,p.wallet,"gold")}</strong></div>${heroWalletActions(hero)}</div>
+        <div data-panel="hero.wallet" class="hero-wallet"><div><small>Личный кошелёк</small><strong>${atlasMeter(hero,p.wallet,"gold")}</strong></div>${heroWalletActions(hero)}</div>
         <div class="kit-quick">
           ${kitLink("Сумки", "switchTab('bags')", "bank")}
           ${kitLink("Рецепты", "openCraftTab('recipes')", "craft")}
           ${kitLink("Достижения", "switchTab('personalAchievements')", "achievements")}
         </div>
       </section>
-      <section class="kit-panel hero-details">
+      ${profileTabs.length ? `<section class="kit-panel hero-details">
         <div class="kit-tabs" id="heroProfileTabs" aria-label="Разделы профиля">${profileTabs.map(([id, label]) =>
           '<button class="kit-tab" aria-pressed="' + (id === heroProfileTab) + '" onclick="selectHeroProfileTab(' +
           jsid(id) + ')">' + label + '</button>').join("")}</div>
         ${heroProfileTab === "stats" ? renderHeroChecks(p, canAct) :
           heroProfileTab === "bio" ? '<h3>Биография</h3><p class="record-body">' + esc(member.bio || "Биография пока не записана.") + '</p>' :
           renderHeroProfessions(p)}
-      </section>
+      </section>` : ""}
     </div>
   </div>`;
+  filterPlayerPanels(root);
   bindKitHero();
 }
 function renderHeroChecks(p, canAct) {
@@ -153,6 +155,7 @@ function togglePersonalInventoryView() {
   $("personalInventoryView")?.focus({preventScroll:true});
 }
 function bagPage() {
+  if (!panelVisible("bags")) return;
   const hero = chosen();
   if (!hero) return;
   openModal("Сумки · " + memberName(heroOf(S, hero)), personalBagContent(hero) +
@@ -182,7 +185,7 @@ function renderBags() {
       if (old.getAttribute("style") !== fresh.getAttribute("style") ||
           !old.firstElementChild.isEqualNode(fresh.firstElementChild)) return false;
       refreshAtlasText(old.querySelector(".inventory-row-name"),fresh.querySelector(".inventory-row-name").textContent);
-      for (const attr of ["aria-label","title"]) if (old.getAttribute(attr) !== fresh.getAttribute(attr))
+      for (const attr of ["aria-label","aria-description"]) if (old.getAttribute(attr) !== fresh.getAttribute(attr))
         old.setAttribute(attr,fresh.getAttribute(attr));
       refreshAtlasText(old.lastElementChild,fresh.lastElementChild.textContent);
       return true;
@@ -226,6 +229,8 @@ function openCompanyAchievements() {
   switchTab("achievements");
 }
 function companyRosterSection(title, cards, id = "", action = "") {
+  const part = {companyHeroes:"heroes",companyCompanions:"companions",companyStaff:"staff"}[id];
+  if (part && !panelVisible("company."+part)) return "";
   return '<section' + (id ? ' id="' + id + '"' : "") + '>' + '<div class="kit-subhead"><h3>' + esc(title) + '</h3>' + action + '</div>' +
     (cards.length ? '<div class="company-roster">' + cards.join("") + '</div>' :
       '<p class="company-roster-empty">В этой группе пока никого нет.</p>') + '</section>';
@@ -235,24 +240,101 @@ function companyCard(name, role, member, action, details = "", extra = "", oppor
     kitAvatar(member) + '<span class="kit-grow"><strong>' + esc(name) + '</strong><small>' + esc(role) +
     '</small>' + (opportunity ? '<small class="company-opportunity">' + esc(opportunity) + '</small>' : '') + '</span></button>' + details + '</article>';
 }
+function companyPeer(id,hero=chosen()) {
+  if (!panelVisible("company.heroes") || previewReadOnly) return;
+  const member = companyHeroRows().find(m => m.id===id);
+  if (member && !member.hidden && hero && id!==hero && owned(actor,hero)) return member;
+}
+function companyLetter(id,hero=chosen()) {
+  const peer = companyPeer(id,hero);
+  if (!peer || !panelVisible("mail")) return;
+  const key = crypto.randomUUID();
+  form("Написать письмо",
+    '<p>'+esc(memberName(heroOf(S,hero))+" → "+memberName(peer))+'</p>'+
+    input("Тема","peerSubject","text","",'required maxlength="100"')+
+    area("Письмо","peerBody")+'<small>Письмо видят отправитель, адресат и мастер.</small>',
+    async () => {
+      await execute("companyLetter",{hero,to:id,title:val("peerSubject"),body:val("peerBody")},key);
+      const sent = S.portal.mail.find(x => x.fromHero===hero && x.toHero===id);
+      if (sent) uxMarkRead(["mail:"+sent.id]);
+      toast("Письмо отправлено","success");
+    },"Отправить");
+  $("peerBody").maxLength = 4000;
+  $("peerBody").required = true;
+}
+function companyGift(id) {
+  const peer = companyPeer(id);
+  if (!peer || !panelVisible("bags")) return;
+  const rows = S.company.inventory.filter(x => x.owner==="member:"+chosen() && x.qty>0 && inventoryAvailable(x) && canSeeStack(x));
+  openModal("Передать предмет · "+memberName(peer),rows.length ?
+    '<div class="inventory-slots">'+rows.map(slotButton).join("")+'</div>' :
+    emptyScene("В сумках нет вещей для передачи."));
+  for (const slot of $("modalBody").querySelectorAll("[data-inventory-id]"))
+    slot.onclick = () => bagTransfer(slot.dataset.inventoryId,id);
+}
+function crewProfile(id) {
+  const member = companyHeroRows().find(m => m.id===id);
+  if (!member || !panelVisible("company.heroes")) return;
+  const own = owned(actor,id), peer = companyPeer(id);
+  const p = own && S.engine.profiles?.[id];
+  const professions = p && panelVisible("hero.professions") ? S.engine.professions.filter(x =>
+    !x.archived && (!player || !x.hidden) && p.professions?.includes(x.id)) : [];
+  const gear = own && panelVisible("bags") && progressionEnabled(S) ?
+    S.company.inventory.filter(x => x.owner==="member:"+id && x.installed?.kind==="gear" && canSeeStack(x)) : [];
+  openModal(memberName(member),'<article class="crew-profile"><div class="kit-row">'+kitAvatar(member)+
+    '<div><strong>'+esc(member.name && member.role ? member.role : "Герой компании")+'</strong><small>'+esc(p ? kitHeroDescription(p) :
+      [member.race,member.class].filter(Boolean).join(" · "))+'</small></div></div>'+
+    (panelVisible("factions") ? affiliationBadge(member) : "")+
+    (panelVisible("hero.bio") ? '<p class="record-body">'+esc(member.bio || "Биография пока не записана.")+'</p>' : "")+
+    (professions.length ? '<h3>Профессии</h3><div class="crew-skills">'+professions.map(x =>
+      '<span>'+professionIcon(x)+esc(x.name)+'</span>').join("")+'</div>' : "")+
+    (gear.length ? '<h3>Экипировка</h3>'+gearSlots(gear) : "")+
+    (own && panelVisible("achievements") && panelVisible("personalAchievements") ? personAchievements("hero",id) : "")+
+    '<div class="actions">'+(own ? kitLink("Мой герой","openHeroProfile("+jsid(id)+")","company") : "")+
+    (peer && panelVisible("mail") ? kitLink("Написать","companyLetter("+jsid(id)+")","mail") : "")+
+    (peer && panelVisible("bags") ? kitLink("Передать предмет","companyGift("+jsid(id)+")","bank") : "")+
+    '</div></article>');
+}
+function companyBusiness() {
+  const work = [];
+  if (panelVisible("contracts")) for (const q of S.contracts.filter(q => !q.hidden && !q.archived && q.status==="active" &&
+    (!q.hero_id || owned(actor,q.hero_id))).slice(0,2))
+    work.push(kitHomeRow(q.title,questPlace(q) || "Задание компании","contracts","openMapQuest("+jsid(q.id)+")"));
+  if (progressionEnabled(S) && panelVisible("camp.construction"))
+    for (const p of companyProjects(S).filter(p => activeConstruction(p) && (!player || !p.hidden)).slice(0,2))
+      work.push(kitHomeRow(p.name || p.talent,timeLabel(p.left)+" осталось","camp","switchTab('camp')"));
+  if (panelVisible("chronicle")) {
+    const event = companyTimeline()[0];
+    work.push(kitHomeRow("Летопись",event?.title || "История компании","chronicle","switchTab('chronicle')"));
+  }
+  return work.length ? '<section class="kit-panel company-work"><h3>Дела компании</h3>'+work.join("")+'</section>' : "";
+}
 function renderCompany() {
   const c = S.company, art = safeImage(S.settings.visual?.covers?.company) || kitArtUrl("party");
   const roster = companyHeroRows().map((m) => {
     const id = jsid(m.id);
-    const details = !player ? visualMenu("Управление героем",
+    const manage = !player ? visualMenu("Управление героем",
       visualAction("Настроить героя", "editMember(" + id + ")") +
       visualAction("Переименовать", "renameHero(" + id + ")") +
       visualAction("Удалить", "removeMember(" + id + ")", "danger")) : "";
-    return companyCard(memberName(m), m.role || "Герой", m,
-      owned(actor, m.id) ? "openHeroProfile(" + id + ")" : "openAffPerson('hero'," + id + ")",
+    const direct = owned(actor,m.id) && panelVisible("hero");
+    const details = (direct ? '<button class="crew-info" title="Досье героя" aria-label="Досье · '+esc(memberName(m))+
+      '" onclick="crewProfile('+id+')">'+uiIcon("people")+'</button>' : "") + manage;
+    return companyCard(memberName(m), m.name && m.role && m.name!==m.role ? m.role :
+      (m.id===chosen() ? "Активный герой" : "Герой компании"), m,
+      direct ? "openHeroProfile(" + id + ")" : "crewProfile(" + id + ")",
       details, 'data-hero="' + esc(m.id) + '"');
   });
   const allCompanions = visiblePortalRows("people").filter((npc) => npc.participation?.companion);
   const former = (npc) => ["left", "dead"].includes(npc.participation.companion.state);
+  const opportunities = new Map();
+  if (panelVisible("company.companions")) for (const entry of companionRows("")) {
+    if (!entry.reason && !opportunities.has(entry.npc.id)) opportunities.set(entry.npc.id,entry.action.name);
+  }
   const card = (npc) => companyCard(npc.title,
     [npc.participation.companion.role, companionStates[npc.participation.companion.state]].filter(Boolean).join(" · "),
     npc, "openPortalRecord('people'," + jsid(npc.id) + ")", "", "",
-    npc.participation.actions?.[0]?.name || "");
+    opportunities.get(npc.id) || "");
   const companions = allCompanions.filter((npc) => !former(npc)).map(card);
   const departed = allCompanions.filter(former).map(card);
   const staff = companySpecialists(S).filter((row) => !player || !row.hidden).map((row) =>
@@ -267,28 +349,31 @@ function renderCompany() {
     visualAction("Создать героя", "editMember()") +
     visualAction("Назначить NPC", "chooseCompanyNpc()")) : "";
   $("main").innerHTML = `<div class="atlas-kit kit-company-overview">
-    <section class="kit-wideart"><img class="kit-cover-image" src="${esc(art)}" alt="">
-      <div class="kit-herotext"><div class="eyebrow">Компания · ${esc(dayLabel())}</div><h2>${esc(c.name)}</h2>
-      <p>${esc(locLabel(c.location))}</p></div><div class="kit-hero-actions">${admin}</div>
+    <section class="kit-wideart guild-banner"><img class="kit-cover-image" src="${esc(art)}" alt="">
+      <div class="kit-herotext"><div class="guild-crest" aria-hidden="true">${navIcon("company","⚑")}</div><div><div class="eyebrow">Компания · ${esc(dayLabel())}</div><h2>${esc(c.name)}</h2>
+      <p>${esc([locLabel(c.location),phases[S.journey ? "travel" : S.engine.phase]].filter(Boolean).join(" · "))}</p></div></div><div class="kit-hero-actions">${admin}</div>
     </section>
     <div class="company-summary">
-      <section class="kit-panel"><h3>Хартия</h3><p class="record-body">${esc(c.notes || "Хартия пока не заполнена.")}</p></section>
-      <section class="kit-panel"><h3>Общая казна</h3><div class="hero-wallet"><strong>${atlasMeter("company",c.gold,"gold")}</strong>
+      <section data-panel="company.charter" class="kit-panel"><h3>Хартия</h3><p class="record-body">${esc(c.notes || "Хартия пока не заполнена.")}</p></section>
+      <section data-panel="company.treasury" class="kit-panel"><h3>Общая казна</h3><div class="hero-wallet"><strong>${atlasMeter("company",c.gold,"gold")}</strong>
         ${!player ? visualMenu("Управление казной", visualAction("Операция с казной", "treasury()") + visualAction("Установить остаток", "setGold()")) : ""}
       </div><div class="actions">${kitLink("Общий банк", "switchTab('bank')", "bank")}${kitLink("Лагерь", "switchTab('camp')", "camp")}</div></section>
+      ${companyBusiness()}
     </div>
-    ${companyRosterSection("Герои", roster, "companyHeroes")}
+    ${companyRosterSection("Герои", roster, "companyHeroes",kitHeroSelect(chosen()))}
     ${companyRosterSection("Спутники", companions, "companyCompanions", !player ? kitLink("Пригласить спутника", "chooseCompanyNpc(true)", "people", "primary") : "")}
-    ${departed.length ? '<details class="kit-panel"><summary>Бывшие спутники</summary><div class="company-roster">' + departed.join("") + '</div></details>' : ""}
-    ${companyRosterSection("Специалисты", staff)}
+    ${panelVisible("company.companions") && departed.length ? '<details class="kit-panel"><summary>Бывшие спутники</summary><div class="company-roster">' + departed.join("") + '</div></details>' : ""}
+    ${companyRosterSection("Специалисты", staff, "companyStaff", !player ? visualAction("Назначить специалиста","chooseCompanyNpc()") : "")}
     <div class="company-summary">
-      <section class="kit-panel"><div class="kit-subhead"><h3>Верительные грамоты</h3>
+      <section data-panel="company.letters" class="kit-panel"><div class="kit-subhead"><h3>Верительные грамоты</h3>
         ${!player ? kitLink("Выдать грамоту", "charterDialog()", "contracts", "primary") : ""}</div>
         ${charterCollection(charters)}</section>
-      <section class="kit-panel"><h3>Коллективные достижения</h3>${achievements.slice(0, 3).map((a) =>
+      <section data-panel="company.awards" class="kit-panel"><h3>Коллективные достижения</h3>${achievements.length ? "" : '<p class="muted">У компании пока нет наград.</p>'}${achievements.slice(0, 3).map((a) =>
         kitHomeRow(a.title, "", "achievements", "openPortalRecord('achievements'," + jsid(a.id) + ")")).join("")}
         ${visualAction("Все достижения компании", "openCompanyAchievements()")}
       </section>
     </div>
   </div>`;
+  filterPlayerPanels($("main"));
+  bindKitHero();
 }

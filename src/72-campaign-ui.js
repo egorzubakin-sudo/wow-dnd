@@ -139,7 +139,6 @@ focusFaction = function (id) {
 function openFactionPanel(id, selected = factionPanel) {
   const f = faction(id);
   if (!f || !visibleFaction(f)) return;
-  factionPanel = selected;
   const panels = [
     ["overview", "Обзор"],
     ["people", "Представители"],
@@ -147,7 +146,9 @@ function openFactionPanel(id, selected = factionPanel) {
     ["diplomacy", "Дипломатия"],
     ["quests", "Задания"],
     ["reputation", "Репутация и привилегии"],
-  ];
+  ].filter(([id]) => panelVisible("factions."+id) && panelVisible(({people:"people",places:"map",quests:"contracts",diplomacy:"diplomacy"})[id] || "home"));
+  if (!panels.some(([id]) => id === selected)) selected = "overview";
+  factionPanel = selected;
   const region = REGIONS.find(([key]) => key === f.region)?.[1];
   openModal(
     f.name,
@@ -257,6 +258,7 @@ function inventoryInspectorMarkup() {
   return '<aside class="inventory-inspector" id="inventoryInspector" aria-label="Выбранный предмет" tabindex="-1"></aside>';
 }
 function renderInventoryInspector() {
+  hideInventoryTip();
   const panel = $("inventoryInspector");
   if (!panel) return;
   const slots = [...$("main").querySelectorAll("[data-inventory-id]")];
@@ -265,17 +267,89 @@ function renderInventoryInspector() {
   const id = slots.some((slot) => slot.dataset.inventoryId === saved) ? saved : first?.dataset.inventoryId;
   const row = S.company.inventory.find((x) => x.id === id && canSeeStack(x));
   for (const slot of slots) slot.setAttribute("aria-pressed",String(slot.dataset.inventoryId === row?.id));
-  const html = row ? itemDossier(row) : emptyScene("Выберите предмет, чтобы посмотреть его свойства.");
+  const html = row ? '<button class="inventory-back" onclick="returnToInventorySlot()">К ячейкам</button>'+itemDossier(row) : emptyScene("Выберите предмет, чтобы посмотреть его свойства.");
   if (panel.dataset.rendered !== html) {
     panel.innerHTML = html;
     panel.dataset.rendered = html;
   }
 }
+function returnToInventorySlot() {
+  const slot = document.querySelector('#main [data-inventory-id][aria-pressed=true]');
+  if (!slot) return;
+  slot.focus({preventScroll:true});
+  slot.scrollIntoView({block:"center"});
+}
+// Delegate to the shared slot markup so partial inventory updates keep working.
+function inventoryTarget(event) {
+  const slot = event.target.closest?.("[data-inventory-id]");
+  if (!slot) return;
+  const row = S.company.inventory.find(x => x.id===slot.dataset.inventoryId && canSeeStack(x));
+  if (row) return {slot,row};
+}
+function hideInventoryTip() {
+  $("inventoryTip")?.remove();
+}
+function showInventoryTip(event) {
+  const hit = inventoryTarget(event);
+  if (!hit || event.pointerType==="touch" || hit.slot.contains(event.relatedTarget)) return;
+  const {slot,row} = hit;
+  if (event.type==="focusin" && !slot.matches(":focus-visible")) return;
+  hideInventoryTip();
+  const catalog = inventoryDefinition(S,row);
+  const quality = ITEM_QUAL.find(q => q[0]===(row.quality || catalog.quality)) || ITEM_QUAL[0];
+  const tip = document.createElement("aside");
+  tip.id = "inventoryTip";
+  tip.setAttribute("role","tooltip");
+  tip.style.setProperty("--quality",quality[2]);
+  const price = row.value_gp ?? catalog.value_gp;
+  tip.innerHTML = '<header><span class="kit-iconbox">'+libraryIconImage(stackIconSrc(row,catalog),row)+'</span><div><strong>'+esc(row.name)+
+    '</strong><small>'+esc([quality[1],row.category || catalog.category,"×"+row.qty].filter(Boolean).join(" · "))+
+    '</small></div></header>'+itemSpecs(row,catalog)+gearComparison(row)+
+    (price != null ? '<footer>'+esc(goldText(price))+' за ед.</footer>' : "");
+  document.body.append(tip);
+  tip.anchorSlot = slot;
+  positionInventoryTip();
+}
+function positionInventoryTip() {
+  const tip = $("inventoryTip");
+  if (!tip) return;
+  const slot = tip.anchorSlot;
+  if (!slot.isConnected || !slot.matches(":hover,:focus-visible")) return hideInventoryTip();
+  const rect = slot.getBoundingClientRect(), gap = 10;
+  if (rect.bottom<0 || rect.top>innerHeight) return hideInventoryTip();
+  const right = rect.right+gap, left = rect.left-tip.offsetWidth-gap;
+  tip.style.left = Math.max(gap,right+tip.offsetWidth+gap<=innerWidth ? right : left)+"px";
+  tip.style.top = Math.max(gap,Math.min(rect.top,innerHeight-tip.offsetHeight-gap))+"px";
+}
+function inventoryContext(event) {
+  const hit = inventoryTarget(event);
+  if (!hit) return;
+  event.preventDefault();
+  hideInventoryTip();
+  hit.slot.focus({preventScroll:true});
+  openModal("Действия с предметом",'<div class="inventory-context">'+itemDossier(hit.row,true)+'</div>');
+}
+document.addEventListener("pointerover",showInventoryTip);
+document.addEventListener("focusin",showInventoryTip);
+document.addEventListener("pointerout",e => {
+  const slot = e.target.closest?.("[data-inventory-id]");
+  if (slot && !slot.contains(e.relatedTarget)) hideInventoryTip();
+});
+document.addEventListener("focusout",hideInventoryTip);
+document.addEventListener("pointerdown",hideInventoryTip,true);
+document.addEventListener("scroll",positionInventoryTip,true);
+document.addEventListener("contextmenu",inventoryContext);
+document.addEventListener("keydown",e => {
+  if (e.key==="Escape") hideInventoryTip();
+  if (e.key==="ContextMenu" || (e.shiftKey && e.key==="F10")) inventoryContext(e);
+});
+onRender.push(hideInventoryTip);
+
 function slotButton(x) {
   const quality = ITEM_QUAL.find((q) => q[0] === x.quality) || ITEM_QUAL[0];
   const catalog = S.engine.items.find((row) => row.id === x.item_id);
   const image = stackIconSrc(x,catalog);
-  const desc = x.desc || catalog?.desc, price = x.value_gp ?? catalog?.value_gp;
+  const desc = x.desc || x.description || catalog?.desc || catalog?.description, price = x.value_gp ?? catalog?.value_gp;
   return (
     '<button class="item-slot inventory-slot" data-row-key="' + esc(x.id) + '" data-inventory-id="' + esc(x.id) + '" style="--quality:' +
     quality[2] +
@@ -283,7 +357,7 @@ function slotButton(x) {
     jsid(x.id) +
     ')" aria-label="' +
     esc(x.name + " × " + x.qty) +
-    '" title="' +
+    '" aria-description="' +
     esc(
       x.name +
         " · " +
@@ -322,7 +396,7 @@ function inventoryCellPage(rows, owner, requestedPage, setPage) {
       if (cell === position) cells += slotButton(row);
       else cells += '<button class="inventory-continuation" data-row-key="part:'+esc(row.id)+':'+(cell-position)+
         '" data-inventory-id="'+esc(row.id)+'" aria-label="'+esc(row.name+" · ещё одна занятая ячейка")+
-        '" title="'+esc(row.name)+'" onclick="openItem('+jsid(row.id)+')">'+itemIcon(inventoryDefinition(S,row))+'<span aria-hidden="true">↳</span></button>';
+        '" onclick="openItem('+jsid(row.id)+')">'+itemIcon(inventoryDefinition(S,row))+'<span aria-hidden="true">↳</span></button>';
     }
     position += size;
     if (position >= end) break;
@@ -560,10 +634,8 @@ function itemSituationalEffects(item) {
       (conditions.length ? '<small>'+esc(conditions.join(" · "))+'</small>' : "")+'</li>';
   }).join("") + "</ul>" : "";
 }
-function itemDossier(x) {
-  const id = x.id;
-  const q = ITEM_QUAL.find((q) => q[0] === x.quality) || ITEM_QUAL[0],
-    catalog = S.engine.items.find((i) => i.id === x.item_id);
+function itemSpecs(x,catalog) {
+  const description = x.desc || x.description || catalog?.desc || catalog?.description;
   const properties = x.properties ?? catalog?.properties;
   const details =
     properties && typeof properties === "object"
@@ -578,6 +650,13 @@ function itemDossier(x) {
           )
           .join("")
       : "";
+  return (description ? '<p class="record-body">'+esc(description)+'</p>' : "")+
+    (details ? "<ul>"+details+"</ul>" : "") + equipmentDetails(x,catalog) + itemSituationalEffects(catalog);
+}
+function itemDossier(x,quick = false) {
+  const id = x.id;
+  const q = ITEM_QUAL.find((q) => q[0] === x.quality) || ITEM_QUAL[0],
+    catalog = S.engine.items.find((i) => i.id === x.item_id);
   const args = jsid(id);
   const admin = !player && inventoryAvailable(x)
     ? visualMenu(
@@ -595,7 +674,7 @@ function itemDossier(x) {
     : "";
   const hero = chosen();
   const sale = hero && owned(actor,hero) && tradeStock(S,x.item_id,"member:"+hero).includes(x) &&
-    localMarket(S,actor).some((offer) => offer.item_id === x.item_id) ?
+    panelVisible("craft.trade") && localMarket(S,actor).some((offer) => offer.item_id === x.item_id) ?
     visualAction("Продать","tradeDealForm("+jsid(x.item_id)+",'sell')") : "";
   return '<article class="reader item-dossier" style="--quality:'+q[2]+'"><div class="item-dossier-title">' +
       sectionArt("", "emblem", x.icon || "◆", "", stackIconSrc(x, catalog)) +
@@ -607,7 +686,7 @@ function itemDossier(x) {
       esc([q[1], x.category, ownerLabel(x.owner)].filter(Boolean).join(" · ")) +
       "</small></div>" +
       admin +
-      '</div><dl class="item-values"><div><dt>Количество</dt><dd>' +
+      '</div>' + (quick ? "" : '<dl class="item-values"><div><dt>Количество</dt><dd>' +
       esc(x.qty) +
       "</dd></div>" +
       "<div><dt>Цена за единицу</dt><dd>" +
@@ -615,14 +694,10 @@ function itemDossier(x) {
         ? esc(x.value_gp ?? catalog.value_gp) + " зм"
         : "Не указана") +
       "</dd></div></dl>" +
-      (x.desc || catalog?.desc
-        ? '<p class="record-body">' + esc(x.desc || catalog.desc) + "</p>"
-        : "") +
-      (details ? "<ul>" + details + "</ul>" : "") +
-      equipmentDetails(x, catalog) +
-      itemSituationalEffects(catalog) +
+      itemSpecs(x,catalog) + gearComparison(x)) +
       (progressionEnabled(S) ? "<p>"+esc(x.pending ? "Ожидает получения" : x.installed ? "Используется" : "")+"</p>" : "") +
       '<div class="actions">' +
+      (quick ? visualAction("Подробнее","openItem("+args+")") : "") +
       sale + uxFavButton("item", id) + (progressionEnabled(S) ? inventoryItemActions(x) : "") +
       (progressionEnabled(S) && !x.owner && inventoryAvailable(x) && catalog?.collective_use && sharedEquipmentManager(actor) ?
         visualAction("Использовать для компании","useCompanyItemDialog("+args+")") : "") +
@@ -639,7 +714,8 @@ function itemDossier(x) {
           )
         : "") +
       (x.qty > 0 && x.owner?.startsWith("member:") && owned(actor, x.owner.slice(7))
-        ? visualMenu("Действия с экипировкой", visualAction("Работа со снаряжением", "gearActions(" + args + ")")) : "") +
+        ? quick ? visualAction("Работа со снаряжением", "gearActions(" + args + ")") :
+          visualMenu("Действия с экипировкой", visualAction("Работа со снаряжением", "gearActions(" + args + ")")) : "") +
       (!x.owner && chosen() && owned(actor, chosen()) && sharedAccess(S, actor, chosen())
         ? visualAction("Получить из банка", "bankWithdrawal(" + args + ")") : "")) : "") +
       "</div></article>";
@@ -653,7 +729,11 @@ function questMainActions(q) {
   if (q.type === "local" || q.allow_proposal || S.engine.solutions.some((row) => row.quest_id === q.id && !row.archived)) {
     const hero = chosen();
     if (hero && owned(actor, hero)) {
-      if (questAvailable(S,q,hero)) action = visualAction("Выбрать решение", "localBoard(" + id + ")", "primary");
+      if (questAvailable(S,q,hero) && (!player || questState(q,hero).key !== "locked")) {
+        action = q.allow_proposal && !questPaths(q,hero).length && !errandCost(S,q,hero).reasons.length
+          ? visualAction("Предложить своё решение","proposeQuest("+id+")","primary")
+          : visualAction("Выбрать решение", "localBoard(" + id + ")", "primary");
+      }
       else if (pendingErrands(S,hero).some((row) => row.quest === q.id) ||
           S.engine.completions.some((row) => row.hero === hero && row.quest === q.id))
         action = visualAction("Итог задания","localBoard(" + id + ")");
@@ -700,56 +780,81 @@ function questMenu(q) {
   );
 }
 let selectedBoardQuest = "";
-function questOverview(q) {
-  const active = selectedBoardQuest === q.id;
-  return (
-    '<button type="button" class="kit-quest-line quest-' + esc(q.status) +
-    '" aria-pressed="' + active + '" onclick="selectBoardQuest(' + jsid(q.id) +
-    ')"><span class="quest-seal" aria-hidden="true">' + questIcon(q) +
-    '</span>' + questIllustration(q) + '<span class="kit-grow"><small>' +
-    esc([q.type === "local" ? "Поручение" : q.type === "delivery" ? "Поставка" : "Контракт", CS.find(([key]) => key === q.status)?.[1], questPlace(q)].filter(Boolean).join(" · ")) +
-    '</small><strong>' + esc(q.title) + '</strong><small>' + esc(questGiver(q)) +
-    '</small></span><span aria-hidden="true">›</span></button>'
-  );
+function questSeal(q,state) {
+  const mark = {pending:"…",locked:"–",done:"✓",failed:"×",active:"?"}[state.key] || questIcon(q);
+  return '<span class="quest-seal" aria-hidden="true">'+mark+'</span>';
+}
+function questOverview(q,state) {
+  return '<button type="button" class="kit-quest-line quest-' + esc(state.key) +
+    '" aria-pressed="' + (selectedBoardQuest === q.id) + '" onclick="selectBoardQuest(' + jsid(q.id) +
+    ')">' + (questIllustration(q) || questSeal(q,state)) +
+    '<span class="kit-grow"><strong>' + esc(q.title) + '</strong><small>' +
+    esc([state.label,questPlace(q) || (q.giver || q.employer ? questGiver(q) : "")].filter(Boolean).join(" · ")) +
+    '</small></span><span aria-hidden="true">›</span></button>';
+}
+function questPrize(reward) {
+  const item = reward.type === "item" && S.engine.items.find(r => r.id === reward.item_id && (!player || !r.hidden));
+  const quality = ITEM_QUAL.find(([id]) => id === item?.quality)?.[0] || "common";
+  const icon = rewardItemIcon(reward) || libraryIcon(reward,
+    reward.type === "gold" ? iconDefaults.components.coins :
+      iconDefaults.nav[({rep:"factions",achievement:"achievements",contact:"people",discover:"map",profession:"craft"})[reward.type] || "contracts"]);
+  const label = icon + '<b>' + esc(rewardText(reward)) + '</b>';
+  const classes = 'quest-prize rarity-' + esc(quality);
+  if (!item) return '<span class="'+classes+'">'+label+'</span>';
+  return '<details class="'+classes+'"><summary>'+label+'</summary><div class="prize-tip">'+
+    '<strong>'+esc(item.name)+'</strong><small>'+esc([recipeQuality(item),item.category].filter(Boolean).join(" · "))+
+    '</small>'+esc(item.description || item.desc || "")+'</div></details>';
 }
 function questIllustration(q) {
   return q.badgeImage || q.iconId
     ? libraryIcon({ image: q.badgeImage, iconId: q.iconId }, iconDefaults.nav.contracts)
     : "";
 }
+function returnToQuestList() {
+  const list = document.querySelector(".kit-quest-list");
+  list?.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
+  list?.scrollIntoView({block:"start"});
+}
 function selectBoardQuest(id) {
+  const scroll = document.querySelector(".kit-quest-list")?.scrollTop || 0;
   selectedBoardQuest = id;
   renderContracts();
+  const list = document.querySelector(".kit-quest-list");
+  if (list) list.scrollTop = scroll;
   $("boardQuestDetail")?.focus({ preventScroll: true });
-  if (matchMedia("(max-width: 700px)").matches)
+  if (matchMedia("(max-width: 1000px)").matches)
     $("boardQuestDetail")?.scrollIntoView({ block: "start" });
 }
 renderContracts = function () {
   const all = S.contracts.filter((c) => !c.archived && (!player || !c.hidden));
+  if (!player && ["locked","pending"].includes(questFilter)) questFilter = "all";
+  const states = new Map(all.map(q => [q,player ? questState(q) :
+    {key:q.status,label:CS.find(([key]) => key === q.status)?.[1]}]));
   const rows = all.filter(
     (c) =>
-      (questFilter === "all" || c.status === questFilter) &&
+      (questFilter === "all" || states.get(c).key === questFilter) &&
       (!questFaction ||
         (questFaction === "none" ? !c.faction : c.faction === questFaction)),
   );
-  const controls = !player
-    ? visualMenu("Управление заданиями",
+  const count = !player && pendingErrands(S).length;
+  const controls = visualAction(player ? "Мои ответы" : "Ответы игроков","questArchive()","quest-archive-btn") +
+    (count ? visualAction("Поручения на рассмотрении · "+count,"errandRequestsPage()","primary") : "") +
+    (!player ? visualAction("Быстрое задание","quickQuest()","primary") + visualMenu("Управление заданиями",
         visualAction("Новое задание", "editContract()") +
         visualAction("Новая поставка", "editDelivery()") +
-        visualAction("Новое местное поручение", "errandEditor()") +
-        visualAction("Поручения на рассмотрении" + (pendingErrands(S).length ? " · " + pendingErrands(S).length : ""), "errandRequestsPage()"))
-    : "";
+        visualAction("Новое местное поручение", "errandEditor()"))
+    : "");
   const selected = rows.find((q) => q.id === selectedBoardQuest) || rows[0];
   selectedBoardQuest = selected?.id || "";
   $("main").innerHTML =
-    '<div class="screen visual-screen">' +
+    '<div class="screen visual-screen quest-journal">' +
     sectionHeader(
       "Журнал заданий",
-      "Контракты компании и местные поручения.",
+      player && chosen() ? memberName(heroOf(S,chosen()))+" · "+rows.length+" из "+all.length : "Контракты компании и местные поручения.",
       controls,
     ) +
-    '<div class="visual-filters"><div class="actions game-tabs">' +
-    [["all", "Все задания"], ...CS]
+    '<div class="visual-filters"><div class="actions game-tabs" aria-label="Статус задания">' +
+    [["all", "Все задания"], ...(player ? [["available","Доступны здесь"],["active","В работе"],["pending","На рассмотрении"],["done","Завершены"],["failed","Не удались"],["locked","Недоступны"]] : CS)]
       .map(
         ([key, label]) =>
           '<button aria-pressed="' +
@@ -779,7 +884,7 @@ renderContracts = function () {
           .map(([kind, title]) => {
             const portion = rows.filter((q) => kind === "contract" ? !["local", "delivery"].includes(q.type) : q.type === kind);
             return portion.length ? '<section><h3>' + title + '</h3>' +
-              portion.map(questOverview).join("") + '</section>' : "";
+              portion.map(q => questOverview(q,states.get(q))).join("") + '</section>' : "";
           }).join("") + '</div><div id="boardQuestDetail" tabindex="-1" aria-label="Выбранное задание">' +
         questPaper(selected, true) + '</div></div>'
       : "") +
@@ -795,6 +900,10 @@ renderContracts = function () {
     questFaction = val("questFactionPicker");
     render();
   };
+  const strip = $("main").querySelector(".quest-journal .game-tabs");
+  const active = strip.querySelector('[aria-pressed="true"]');
+  if (active && strip.scrollWidth > strip.clientWidth)
+    strip.scrollLeft = active.offsetLeft - (strip.clientWidth-active.offsetWidth)/2;
   uxLinkify($("boardQuestDetail"));
 };
 openMapQuest = function (id) {
@@ -822,21 +931,20 @@ function questPaper(q, inline = false) {
     .filter(Boolean)
     .join(" · ");
   const relation = uxRelated("contract", id);
+  const state = questState(q);
+  const answers = questRequests().filter(r => r.quest === id && (!player || r.hero === chosen()));
+  const npc = S.portal.people.find(m => m.id === q.giver && (!player || seen("people",m)));
+  const portrait = questIllustration(q) || (safeImage(npc?.image) ? kitAvatar(npc) : questSeal(q,state));
+  const byline = [q.giver || q.employer ? questGiver(q) : "", place, region?.name, questFactionName(q)].filter(Boolean);
   return (
-    '<article class="quest-paper reader"><header><span class="quest-seal" aria-hidden="true">' +
-      questIcon(q) +
-      "</span>" + questIllustration(q) + "<div><small>" +
+    '<article class="quest-paper quest-scroll reader"><header>' + portrait +
+      '<div class="quest-byline"><small>' +
       esc(q.type === "local" ? "Местное поручение" : q.type === "delivery" ? "Поставка" : "Контракт") +
-      "</small><p>" +
-      esc(
-        [questGiver(q), place, region?.name, questFactionName(q)]
-          .filter(Boolean)
-          .join(" · "),
-      ) +
-      "</p></div>" +
-      questMenu(q) +
+      '</small>' + (byline.length ? '<p>'+esc(byline.join(" · "))+'</p>' : "") + '</div>' +
+      (player ? '<div class="quest-state" data-state="'+esc(state.key)+'">'+esc(state.label)+'</div>' : questMenu(q))+
       "</header>" +
       (inline ? "<h2>" + esc(q.title) + "</h2>" : "") +
+      (answers.length ? '<div class="actions">'+visualAction("История ответов · "+answers.length,"questArchive("+jsid(id)+")")+'</div>' : "")+
       (safeImage(q.image) ? sectionArt(q.image, "cover", "") : "") +
       (q.desc
         ? '<section><h3>Завязка</h3><p class="record-body">' +
@@ -857,31 +965,19 @@ function questPaper(q, inline = false) {
           ) +
           "</p></section>"
         : "") +
-      (q.type === "delivery" ? deliveryDetail(q) : questReward(q)) +
-      (visible.length
-        ? '<div class="structured-loot">' +
-          visible
-            .map(
-              (r) =>
-                "<span>" +
-                (rewardItemIcon(r) || gameIcon(
-                  r.type === "gold" ? "◉" : r.type === "rep" ? "⚑" : "◆",
-                  r.image,
-                )) +
-                esc(rewardText(r)) +
-                "</span>",
-            )
-            .join("") +
-          "</div>"
-        : "") +
+      (q.type === "delivery" ? deliveryDetail(q) : visible.length && !q.reward && !q.rewardSecret ?
+        '<h3>Награды</h3>' : questReward(q)) +
+      (visible.length ? '<div class="structured-loot">'+visible.map(questPrize).join("")+'</div>' : "") +
       (!player && q.notes
         ? '<p class="notice record-body">' + esc(q.notes) + "</p>"
         : "") +
       relation +
-      '<div class="actions">' +
+      '<div class="actions quest-footer">' +
       questMainActions(q) +
+      (inline ? visualAction("К списку","returnToQuestList()","ghost quest-return") : "")+
+      (!q.hidden ? pinGoalButton(id) : "") +
       uxFavButton("contract", id) +
-      (place
+      (place && panelVisible("map")
         ? visualAction("На карте", "focusQuestMap(" + jsid(id) + ")")
         : "") +
       "</div></article>"
