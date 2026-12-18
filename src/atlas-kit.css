@@ -2909,3 +2909,39 @@ details[open] .outing-samples { display:none }
 .outing-outcome .loot-result strong { flex:none; white-space:nowrap }
 .outing-outcome .atlas-roll-values { margin-block:6px }
 .outing-outcome .atlas-roll h4 { margin:0 }
+
+/* Inventory inspection, equipment and transfers */
+#inventoryTip {
+  position:fixed; z-index:10000; pointer-events:none; box-sizing:border-box;
+  width:min(340px,calc(100vw - 20px)); max-height:calc(100dvh - 20px); overflow:hidden;
+  padding:15px; border:1px solid var(--quality); border-radius:10px;
+  color:var(--kit-ink); background:linear-gradient(140deg,#172e47fa,#08111ffb);
+  box-shadow:0 12px 36px #000b,0 0 12px #76d9ff23;
+  font-size:15px; line-height:1.35; overflow-wrap:anywhere;
+}
+#inventoryTip header { display:flex; gap:11px; align-items:center }
+#inventoryTip header strong { color:var(--quality); font:600 23px/1.1 Alegreya,serif }
+#inventoryTip header small,.gear-fitting small { display:block; color:var(--kit-muted) }
+#inventoryTip :is(h3,h4,p,dl,ul) { font-size:15px; margin:6px 0 }
+#inventoryTip footer { margin-top:10px; color:var(--kit-gold) }
+.gear-compare { padding:12px; margin-top:12px; background:#0b15249c; border-left:2px solid #6ccaf2; border-radius:5px }
+.gear-compare > small { float:right; color:var(--kit-muted) }
+.gear-compare > h4 { margin:0 0 5px; color:var(--kit-ice) }
+.gear-fitting { display:flex; align-items:center; gap:10px; padding:7px; background:#0b14236e; border-radius:7px; margin:5px 0; overflow-wrap:anywhere }
+.gear-fitting > :first-child { flex:0 0 44px; height:44px }
+.gear-fitting .inventory-cell-empty .kit-iconbox { opacity:.38; filter:grayscale(1) }
+.gear-fitting small { font-size:14px; margin-top:2px }
+.transfer-friends { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); gap:7px; max-height:185px; overflow:auto }
+.transfer-friends button { display:flex; align-items:center; gap:9px; text-align:left; overflow-wrap:anywhere }
+.transfer-friends .kit-avatar { width:35px; height:35px }
+.atlas-kit-active .transfer-friends button[aria-pressed=true] { border-color:var(--kit-ice); background:var(--kit-selected) }
+.atlas-kit-active .modal:has(.inventory-context) { width:min(400px,100%) }
+.inventory-context .item-dossier { margin:0; padding:0; background:none; border:none }
+.inventory-context .item-dossier-title { border-left:2px solid var(--quality); background:#203b5266 }
+.inventory-context .item-dossier > .actions { display:grid; grid-template-columns:1fr; gap:5px }
+.atlas-kit-active .inventory-context .actions button { min-height:44px; margin:0; text-align:left }
+.atlas-kit-active .inventory-context .actions .primary { order:-1 }
+.atlas-kit-active .inventory-inspector .inventory-back { display:none }
+@media(max-width:800px) {
+  .atlas-kit-active .inventory-inspector .inventory-back { display:block; min-height:44px; margin-bottom:10px }
+}

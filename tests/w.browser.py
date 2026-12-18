@@ -76,3 +76,47 @@ page.evaluate("openCraftTab('recipes')")
 assert page.get_by_role('button',name='Чертежи в сумках',exact=True).is_visible()
 page.get_by_role('button',name='Чертежи в сумках',exact=True).click()
 assert page.get_by_text('В личных сумках пока нет чертежей.').is_visible()
+
+# Compare only the current hero's visible gear, then confirm a real replacement and transfer.
+page.evaluate("""() => {
+  closeModal();
+  window.gearGM=actor;
+  const hero=chosen(), owner='member:'+hero;
+  S.company.members.push({id:'gear-friend',active:true,name:'Товарищ'});
+  for(const [id,name,damage] of [['old-bow','Лук охотника','1к6'],['new-bow','Лук дозорного','1к8']]) {
+    const item={id,name,quality:'rare',category:'Оружие',value_gp:5,equip_slot:'weapon',rules:{Урон:damage}};
+    S.engine.items.push(item);
+    S.company.inventory.push({...item,item_id:id,qty:1,owner,...(id==='old-bow'?{installed:{kind:'gear',slot:'weapon'}}:{})});
+  }
+  activateAccount({role:'player',nick:'gear-check',heroes:[hero],name:'Стрелок'});
+  switchTab('bags');
+}""")
+page.set_viewport_size(dict(width=1400,height=950))
+bow=page.locator('#bagRows [data-inventory-id="new-bow"]')
+bow.evaluate("b=>b.scrollIntoView({block:'center'})")
+page.mouse.move(1,1)
+bow.hover()
+tip=page.locator('#inventoryTip')
+assert '1к8' in tip.inner_text() and '1к6' in tip.locator('.gear-compare').inner_text()
+page.keyboard.press('Escape')
+assert not tip.count()
+bow.click(button='right')
+assert not page.locator('#modalBody').get_by_text('Редактировать').count()
+page.locator('#modalBody').get_by_text('Надеть',exact=True).click()
+assert 'Лук охотника' in page.locator('#modalBody .gear-compare').inner_text()
+submit()
+page.locator('.gear-fitting [data-inventory-id="new-bow"]').wait_for()
+page.set_viewport_size(dict(width=390,height=844))
+old_bow=page.locator('#bagRows [data-inventory-id="old-bow"]')
+old_bow.click()
+page.locator('#inventoryInspector .inventory-back').click()
+assert old_bow.evaluate('b=>document.activeElement===b')
+old_bow.press('Shift+F10')
+page.locator('#modalBody').get_by_text('Передать или разделить').click()
+page.locator('[data-recipient="gear-friend"]').click()
+assert page.locator('#to').input_value()=='gear-friend'
+assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+submit()
+page.wait_for_function("!busy && S.company.inventory.some(x=>x.item_id==='old-bow' && x.owner==='member:gear-friend')")
+assert not old_bow.count()
+page.evaluate("activateAccount(gearGM);switchTab('home')")

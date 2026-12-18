@@ -258,6 +258,7 @@ function inventoryInspectorMarkup() {
   return '<aside class="inventory-inspector" id="inventoryInspector" aria-label="Выбранный предмет" tabindex="-1"></aside>';
 }
 function renderInventoryInspector() {
+  hideInventoryTip();
   const panel = $("inventoryInspector");
   if (!panel) return;
   const slots = [...$("main").querySelectorAll("[data-inventory-id]")];
@@ -266,17 +267,89 @@ function renderInventoryInspector() {
   const id = slots.some((slot) => slot.dataset.inventoryId === saved) ? saved : first?.dataset.inventoryId;
   const row = S.company.inventory.find((x) => x.id === id && canSeeStack(x));
   for (const slot of slots) slot.setAttribute("aria-pressed",String(slot.dataset.inventoryId === row?.id));
-  const html = row ? itemDossier(row) : emptyScene("Выберите предмет, чтобы посмотреть его свойства.");
+  const html = row ? '<button class="inventory-back" onclick="returnToInventorySlot()">К ячейкам</button>'+itemDossier(row) : emptyScene("Выберите предмет, чтобы посмотреть его свойства.");
   if (panel.dataset.rendered !== html) {
     panel.innerHTML = html;
     panel.dataset.rendered = html;
   }
 }
+function returnToInventorySlot() {
+  const slot = document.querySelector('#main [data-inventory-id][aria-pressed=true]');
+  if (!slot) return;
+  slot.focus({preventScroll:true});
+  slot.scrollIntoView({block:"center"});
+}
+// Delegate to the shared slot markup so partial inventory updates keep working.
+function inventoryTarget(event) {
+  const slot = event.target.closest?.("[data-inventory-id]");
+  if (!slot) return;
+  const row = S.company.inventory.find(x => x.id===slot.dataset.inventoryId && canSeeStack(x));
+  if (row) return {slot,row};
+}
+function hideInventoryTip() {
+  $("inventoryTip")?.remove();
+}
+function showInventoryTip(event) {
+  const hit = inventoryTarget(event);
+  if (!hit || event.pointerType==="touch" || hit.slot.contains(event.relatedTarget)) return;
+  const {slot,row} = hit;
+  if (event.type==="focusin" && !slot.matches(":focus-visible")) return;
+  hideInventoryTip();
+  const catalog = inventoryDefinition(S,row);
+  const quality = ITEM_QUAL.find(q => q[0]===(row.quality || catalog.quality)) || ITEM_QUAL[0];
+  const tip = document.createElement("aside");
+  tip.id = "inventoryTip";
+  tip.setAttribute("role","tooltip");
+  tip.style.setProperty("--quality",quality[2]);
+  const price = row.value_gp ?? catalog.value_gp;
+  tip.innerHTML = '<header><span class="kit-iconbox">'+libraryIconImage(stackIconSrc(row,catalog),row)+'</span><div><strong>'+esc(row.name)+
+    '</strong><small>'+esc([quality[1],row.category || catalog.category,"×"+row.qty].filter(Boolean).join(" · "))+
+    '</small></div></header>'+itemSpecs(row,catalog)+gearComparison(row)+
+    (price != null ? '<footer>'+esc(goldText(price))+' за ед.</footer>' : "");
+  document.body.append(tip);
+  tip.anchorSlot = slot;
+  positionInventoryTip();
+}
+function positionInventoryTip() {
+  const tip = $("inventoryTip");
+  if (!tip) return;
+  const slot = tip.anchorSlot;
+  if (!slot.isConnected || !slot.matches(":hover,:focus-visible")) return hideInventoryTip();
+  const rect = slot.getBoundingClientRect(), gap = 10;
+  if (rect.bottom<0 || rect.top>innerHeight) return hideInventoryTip();
+  const right = rect.right+gap, left = rect.left-tip.offsetWidth-gap;
+  tip.style.left = Math.max(gap,right+tip.offsetWidth+gap<=innerWidth ? right : left)+"px";
+  tip.style.top = Math.max(gap,Math.min(rect.top,innerHeight-tip.offsetHeight-gap))+"px";
+}
+function inventoryContext(event) {
+  const hit = inventoryTarget(event);
+  if (!hit) return;
+  event.preventDefault();
+  hideInventoryTip();
+  hit.slot.focus({preventScroll:true});
+  openModal("Действия с предметом",'<div class="inventory-context">'+itemDossier(hit.row,true)+'</div>');
+}
+document.addEventListener("pointerover",showInventoryTip);
+document.addEventListener("focusin",showInventoryTip);
+document.addEventListener("pointerout",e => {
+  const slot = e.target.closest?.("[data-inventory-id]");
+  if (slot && !slot.contains(e.relatedTarget)) hideInventoryTip();
+});
+document.addEventListener("focusout",hideInventoryTip);
+document.addEventListener("pointerdown",hideInventoryTip,true);
+document.addEventListener("scroll",positionInventoryTip,true);
+document.addEventListener("contextmenu",inventoryContext);
+document.addEventListener("keydown",e => {
+  if (e.key==="Escape") hideInventoryTip();
+  if (e.key==="ContextMenu" || (e.shiftKey && e.key==="F10")) inventoryContext(e);
+});
+onRender.push(hideInventoryTip);
+
 function slotButton(x) {
   const quality = ITEM_QUAL.find((q) => q[0] === x.quality) || ITEM_QUAL[0];
   const catalog = S.engine.items.find((row) => row.id === x.item_id);
   const image = stackIconSrc(x,catalog);
-  const desc = x.desc || catalog?.desc, price = x.value_gp ?? catalog?.value_gp;
+  const desc = x.desc || x.description || catalog?.desc || catalog?.description, price = x.value_gp ?? catalog?.value_gp;
   return (
     '<button class="item-slot inventory-slot" data-row-key="' + esc(x.id) + '" data-inventory-id="' + esc(x.id) + '" style="--quality:' +
     quality[2] +
@@ -284,7 +357,7 @@ function slotButton(x) {
     jsid(x.id) +
     ')" aria-label="' +
     esc(x.name + " × " + x.qty) +
-    '" title="' +
+    '" aria-description="' +
     esc(
       x.name +
         " · " +
@@ -323,7 +396,7 @@ function inventoryCellPage(rows, owner, requestedPage, setPage) {
       if (cell === position) cells += slotButton(row);
       else cells += '<button class="inventory-continuation" data-row-key="part:'+esc(row.id)+':'+(cell-position)+
         '" data-inventory-id="'+esc(row.id)+'" aria-label="'+esc(row.name+" · ещё одна занятая ячейка")+
-        '" title="'+esc(row.name)+'" onclick="openItem('+jsid(row.id)+')">'+itemIcon(inventoryDefinition(S,row))+'<span aria-hidden="true">↳</span></button>';
+        '" onclick="openItem('+jsid(row.id)+')">'+itemIcon(inventoryDefinition(S,row))+'<span aria-hidden="true">↳</span></button>';
     }
     position += size;
     if (position >= end) break;
@@ -561,10 +634,8 @@ function itemSituationalEffects(item) {
       (conditions.length ? '<small>'+esc(conditions.join(" · "))+'</small>' : "")+'</li>';
   }).join("") + "</ul>" : "";
 }
-function itemDossier(x) {
-  const id = x.id;
-  const q = ITEM_QUAL.find((q) => q[0] === x.quality) || ITEM_QUAL[0],
-    catalog = S.engine.items.find((i) => i.id === x.item_id);
+function itemSpecs(x,catalog) {
+  const description = x.desc || x.description || catalog?.desc || catalog?.description;
   const properties = x.properties ?? catalog?.properties;
   const details =
     properties && typeof properties === "object"
@@ -579,6 +650,13 @@ function itemDossier(x) {
           )
           .join("")
       : "";
+  return (description ? '<p class="record-body">'+esc(description)+'</p>' : "")+
+    (details ? "<ul>"+details+"</ul>" : "") + equipmentDetails(x,catalog) + itemSituationalEffects(catalog);
+}
+function itemDossier(x,quick = false) {
+  const id = x.id;
+  const q = ITEM_QUAL.find((q) => q[0] === x.quality) || ITEM_QUAL[0],
+    catalog = S.engine.items.find((i) => i.id === x.item_id);
   const args = jsid(id);
   const admin = !player && inventoryAvailable(x)
     ? visualMenu(
@@ -596,7 +674,7 @@ function itemDossier(x) {
     : "";
   const hero = chosen();
   const sale = hero && owned(actor,hero) && tradeStock(S,x.item_id,"member:"+hero).includes(x) &&
-    localMarket(S,actor).some((offer) => offer.item_id === x.item_id) ?
+    panelVisible("craft.trade") && localMarket(S,actor).some((offer) => offer.item_id === x.item_id) ?
     visualAction("Продать","tradeDealForm("+jsid(x.item_id)+",'sell')") : "";
   return '<article class="reader item-dossier" style="--quality:'+q[2]+'"><div class="item-dossier-title">' +
       sectionArt("", "emblem", x.icon || "◆", "", stackIconSrc(x, catalog)) +
@@ -608,7 +686,7 @@ function itemDossier(x) {
       esc([q[1], x.category, ownerLabel(x.owner)].filter(Boolean).join(" · ")) +
       "</small></div>" +
       admin +
-      '</div><dl class="item-values"><div><dt>Количество</dt><dd>' +
+      '</div>' + (quick ? "" : '<dl class="item-values"><div><dt>Количество</dt><dd>' +
       esc(x.qty) +
       "</dd></div>" +
       "<div><dt>Цена за единицу</dt><dd>" +
@@ -616,14 +694,10 @@ function itemDossier(x) {
         ? esc(x.value_gp ?? catalog.value_gp) + " зм"
         : "Не указана") +
       "</dd></div></dl>" +
-      (x.desc || catalog?.desc
-        ? '<p class="record-body">' + esc(x.desc || catalog.desc) + "</p>"
-        : "") +
-      (details ? "<ul>" + details + "</ul>" : "") +
-      equipmentDetails(x, catalog) +
-      itemSituationalEffects(catalog) +
+      itemSpecs(x,catalog) + gearComparison(x)) +
       (progressionEnabled(S) ? "<p>"+esc(x.pending ? "Ожидает получения" : x.installed ? "Используется" : "")+"</p>" : "") +
       '<div class="actions">' +
+      (quick ? visualAction("Подробнее","openItem("+args+")") : "") +
       sale + uxFavButton("item", id) + (progressionEnabled(S) ? inventoryItemActions(x) : "") +
       (progressionEnabled(S) && !x.owner && inventoryAvailable(x) && catalog?.collective_use && sharedEquipmentManager(actor) ?
         visualAction("Использовать для компании","useCompanyItemDialog("+args+")") : "") +
@@ -640,7 +714,8 @@ function itemDossier(x) {
           )
         : "") +
       (x.qty > 0 && x.owner?.startsWith("member:") && owned(actor, x.owner.slice(7))
-        ? visualMenu("Действия с экипировкой", visualAction("Работа со снаряжением", "gearActions(" + args + ")")) : "") +
+        ? quick ? visualAction("Работа со снаряжением", "gearActions(" + args + ")") :
+          visualMenu("Действия с экипировкой", visualAction("Работа со снаряжением", "gearActions(" + args + ")")) : "") +
       (!x.owner && chosen() && owned(actor, chosen()) && sharedAccess(S, actor, chosen())
         ? visualAction("Получить из банка", "bankWithdrawal(" + args + ")") : "")) : "") +
       "</div></article>";

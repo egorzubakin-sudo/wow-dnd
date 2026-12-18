@@ -185,7 +185,7 @@ function renderBags() {
       if (old.getAttribute("style") !== fresh.getAttribute("style") ||
           !old.firstElementChild.isEqualNode(fresh.firstElementChild)) return false;
       refreshAtlasText(old.querySelector(".inventory-row-name"),fresh.querySelector(".inventory-row-name").textContent);
-      for (const attr of ["aria-label","title"]) if (old.getAttribute(attr) !== fresh.getAttribute(attr))
+      for (const attr of ["aria-label","aria-description"]) if (old.getAttribute(attr) !== fresh.getAttribute(attr))
         old.setAttribute(attr,fresh.getAttribute(attr));
       refreshAtlasText(old.lastElementChild,fresh.lastElementChild.textContent);
       return true;
