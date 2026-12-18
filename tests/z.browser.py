@@ -39,3 +39,16 @@ page.locator('#answerSearch').fill('капитана сыграть')
 assert page.locator('#answerRows .quest-conversation').count()==1
 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth && $('modalBody').scrollWidth <= $('modalBody').clientWidth")
 page.evaluate("closeModal();activateAccount(questGM);questFilter='all';switchTab('contracts')")
+
+# The journal prototype keeps the selected quest and the action bar usable on narrow screens.
+page.evaluate("activateAccount(questPlayer);questFilter='all';switchTab('contracts')")
+for width in (320,390,768,1280):
+    page.set_viewport_size({'width':width,'height':870})
+    page.locator('.kit-quest-line').filter(has_text='Отвлечь капитана').first.click()
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'),width
+    assert page.locator('#boardQuestDetail .quest-state').inner_text()=='Выполнено'
+    assert page.locator('#boardQuestDetail .quest-prize').is_visible()
+    if width<=1000:
+        page.locator('.quest-return').click()
+        assert page.evaluate('document.activeElement.matches(\'.kit-quest-line[aria-pressed=true]\')')
+page.evaluate("activateAccount(questGM);switchTab('contracts')")

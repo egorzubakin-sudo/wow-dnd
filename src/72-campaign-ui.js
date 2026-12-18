@@ -705,28 +705,49 @@ function questMenu(q) {
   );
 }
 let selectedBoardQuest = "";
+function questSeal(q,state) {
+  const mark = {pending:"…",locked:"–",done:"✓",failed:"×",active:"?"}[state.key] || questIcon(q);
+  return '<span class="quest-seal" aria-hidden="true">'+mark+'</span>';
+}
 function questOverview(q,state) {
-  const active = selectedBoardQuest === q.id;
-  return (
-    '<button type="button" class="kit-quest-line quest-' + esc(q.status) +
-    '" aria-pressed="' + active + '" onclick="selectBoardQuest(' + jsid(q.id) +
-    ')"><span class="quest-seal" aria-hidden="true">' + questIcon(q) +
-    '</span>' + questIllustration(q) + '<span class="kit-grow"><small>' +
-    esc([q.type === "local" ? "Поручение" : q.type === "delivery" ? "Поставка" : "Контракт", state.label, questPlace(q)].filter(Boolean).join(" · ")) +
-    '</small><strong>' + esc(q.title) + '</strong><small>' + esc(questGiver(q)) +
-    '</small></span><span aria-hidden="true">›</span></button>'
-  );
+  return '<button type="button" class="kit-quest-line quest-' + esc(state.key) +
+    '" aria-pressed="' + (selectedBoardQuest === q.id) + '" onclick="selectBoardQuest(' + jsid(q.id) +
+    ')">' + (questIllustration(q) || questSeal(q,state)) +
+    '<span class="kit-grow"><strong>' + esc(q.title) + '</strong><small>' +
+    esc([state.label,questPlace(q) || (q.giver || q.employer ? questGiver(q) : "")].filter(Boolean).join(" · ")) +
+    '</small></span><span aria-hidden="true">›</span></button>';
+}
+function questPrize(reward) {
+  const item = reward.type === "item" && S.engine.items.find(r => r.id === reward.item_id && (!player || !r.hidden));
+  const quality = ITEM_QUAL.find(([id]) => id === item?.quality)?.[0] || "common";
+  const icon = rewardItemIcon(reward) || libraryIcon(reward,
+    reward.type === "gold" ? iconDefaults.components.coins :
+      iconDefaults.nav[({rep:"factions",achievement:"achievements",contact:"people",discover:"map",profession:"craft"})[reward.type] || "contracts"]);
+  const label = icon + '<b>' + esc(rewardText(reward)) + '</b>';
+  const classes = 'quest-prize rarity-' + esc(quality);
+  if (!item) return '<span class="'+classes+'">'+label+'</span>';
+  return '<details class="'+classes+'"><summary>'+label+'</summary><div class="prize-tip">'+
+    '<strong>'+esc(item.name)+'</strong><small>'+esc([recipeQuality(item),item.category].filter(Boolean).join(" · "))+
+    '</small>'+esc(item.description || item.desc || "")+'</div></details>';
 }
 function questIllustration(q) {
   return q.badgeImage || q.iconId
     ? libraryIcon({ image: q.badgeImage, iconId: q.iconId }, iconDefaults.nav.contracts)
     : "";
 }
+function returnToQuestList() {
+  const list = document.querySelector(".kit-quest-list");
+  list?.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
+  list?.scrollIntoView({block:"start"});
+}
 function selectBoardQuest(id) {
+  const scroll = document.querySelector(".kit-quest-list")?.scrollTop || 0;
   selectedBoardQuest = id;
   renderContracts();
+  const list = document.querySelector(".kit-quest-list");
+  if (list) list.scrollTop = scroll;
   $("boardQuestDetail")?.focus({ preventScroll: true });
-  if (matchMedia("(max-width: 700px)").matches)
+  if (matchMedia("(max-width: 1000px)").matches)
     $("boardQuestDetail")?.scrollIntoView({ block: "start" });
 }
 renderContracts = function () {
@@ -741,7 +762,7 @@ renderContracts = function () {
         (questFaction === "none" ? !c.faction : c.faction === questFaction)),
   );
   const count = !player && pendingErrands(S).length;
-  const controls = visualAction(player ? "Мои ответы" : "Ответы игроков","questArchive()") +
+  const controls = visualAction(player ? "Мои ответы" : "Ответы игроков","questArchive()","quest-archive-btn") +
     (count ? visualAction("Поручения на рассмотрении · "+count,"errandRequestsPage()","primary") : "") +
     (!player ? visualAction("Быстрое задание","quickQuest()","primary") + visualMenu("Управление заданиями",
         visualAction("Новое задание", "editContract()") +
@@ -751,13 +772,13 @@ renderContracts = function () {
   const selected = rows.find((q) => q.id === selectedBoardQuest) || rows[0];
   selectedBoardQuest = selected?.id || "";
   $("main").innerHTML =
-    '<div class="screen visual-screen">' +
+    '<div class="screen visual-screen quest-journal">' +
     sectionHeader(
       "Журнал заданий",
       player && chosen() ? memberName(heroOf(S,chosen()))+" · "+rows.length+" из "+all.length : "Контракты компании и местные поручения.",
       controls,
     ) +
-    '<div class="visual-filters"><div class="actions game-tabs">' +
+    '<div class="visual-filters"><div class="actions game-tabs" aria-label="Статус задания">' +
     [["all", "Все задания"], ...(player ? [["available","Доступны здесь"],["active","В работе"],["pending","На рассмотрении"],["done","Завершены"],["failed","Не удались"],["locked","Недоступны"]] : CS)]
       .map(
         ([key, label]) =>
@@ -804,6 +825,10 @@ renderContracts = function () {
     questFaction = val("questFactionPicker");
     render();
   };
+  const strip = $("main").querySelector(".quest-journal .game-tabs");
+  const active = strip.querySelector('[aria-pressed="true"]');
+  if (active && strip.scrollWidth > strip.clientWidth)
+    strip.scrollLeft = active.offsetLeft - (strip.clientWidth-active.offsetWidth)/2;
   uxLinkify($("boardQuestDetail"));
 };
 openMapQuest = function (id) {
@@ -834,22 +859,16 @@ function questPaper(q, inline = false) {
   const state = questState(q);
   const answers = questRequests().filter(r => r.quest === id && (!player || r.hero === chosen()));
   const npc = S.portal.people.find(m => m.id === q.giver && (!player || seen("people",m)));
+  const portrait = questIllustration(q) || (safeImage(npc?.image) ? kitAvatar(npc) : questSeal(q,state));
+  const byline = [q.giver || q.employer ? questGiver(q) : "", place, region?.name, questFactionName(q)].filter(Boolean);
   return (
-    '<article class="quest-paper reader"><header><span class="quest-seal" aria-hidden="true">' +
-      questIcon(q) +
-      "</span>" + (questIllustration(q) || (safeImage(npc?.image) ? kitAvatar(npc) : "")) + "<div><small>" +
+    '<article class="quest-paper quest-scroll reader"><header>' + portrait +
+      '<div class="quest-byline"><small>' +
       esc(q.type === "local" ? "Местное поручение" : q.type === "delivery" ? "Поставка" : "Контракт") +
-      "</small><p>" +
-      esc(
-        [questGiver(q), place, region?.name, questFactionName(q)]
-          .filter(Boolean)
-          .join(" · "),
-      ) +
-      "</p></div>" +
-      questMenu(q) +
+      '</small>' + (byline.length ? '<p>'+esc(byline.join(" · "))+'</p>' : "") + '</div>' +
+      (player ? '<div class="quest-state" data-state="'+esc(state.key)+'">'+esc(state.label)+'</div>' : questMenu(q))+
       "</header>" +
       (inline ? "<h2>" + esc(q.title) + "</h2>" : "") +
-      (player ? '<div class="quest-state" data-state="'+esc(state.key)+'">'+esc(state.label)+'</div>' : "")+
       (answers.length ? '<div class="actions">'+visualAction("История ответов · "+answers.length,"questArchive("+jsid(id)+")")+'</div>' : "")+
       (safeImage(q.image) ? sectionArt(q.image, "cover", "") : "") +
       (q.desc
@@ -873,28 +892,14 @@ function questPaper(q, inline = false) {
         : "") +
       (q.type === "delivery" ? deliveryDetail(q) : visible.length && !q.reward && !q.rewardSecret ?
         '<h3>Награды</h3>' : questReward(q)) +
-      (visible.length
-        ? '<div class="structured-loot">' +
-          visible
-            .map(
-              (r) =>
-                "<span>" +
-                (rewardItemIcon(r) || gameIcon(
-                  r.type === "gold" ? "◉" : r.type === "rep" ? "⚑" : "◆",
-                  r.image,
-                )) +
-                esc(rewardText(r)) +
-                "</span>",
-            )
-            .join("") +
-          "</div>"
-        : "") +
+      (visible.length ? '<div class="structured-loot">'+visible.map(questPrize).join("")+'</div>' : "") +
       (!player && q.notes
         ? '<p class="notice record-body">' + esc(q.notes) + "</p>"
         : "") +
       relation +
-      '<div class="actions">' +
+      '<div class="actions quest-footer">' +
       questMainActions(q) +
+      (inline ? visualAction("К списку","returnToQuestList()","ghost quest-return") : "")+
       uxFavButton("contract", id) +
       (place && panelVisible("map")
         ? visualAction("На карте", "focusQuestMap(" + jsid(id) + ")")

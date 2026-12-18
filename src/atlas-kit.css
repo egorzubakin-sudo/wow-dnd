@@ -2544,3 +2544,194 @@ button[aria-busy="true"]::after { content: " …"; margin-inline-start: .2rem; }
 #answerRows { margin-top:12px }
 #quickRoll[hidden] { display:none!important }
 #localBoard .quest-card button { margin:5px 6px 3px 0 }
+
+/* 2.0.2 · Quest journal pilot. Keep the treatment local until visual review. */
+#main > .quest-journal {
+  --rim: #927044;
+  grid-template-columns: minmax(0,1fr);
+  gap: 16px;
+  max-width: 1370px;
+  padding-top: 20px;
+}
+.quest-journal > .section-cover.kit-portal-head {
+  min-height: 118px;
+  align-items: center;
+  padding: 18px 26px;
+  border: 1px solid var(--rim);
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 3px #0e0e0cb0, inset 0 0 0 4px #f4db9638, 0 4px 14px #0005;
+}
+.quest-journal > .section-cover:not(:has(> .has-art)) {
+  background: linear-gradient(90deg,#121618 3%,#15191cf0 30%,#171d2266 65%,#0d1016c9),
+    url("assets/ui-kit/news.webp") right 44% / 78% auto no-repeat, #17191c;
+}
+.quest-journal .section-cover-copy h2 { font-size:clamp(28px,3vw,42px); color:#ffe4a0; text-shadow:0 2px 3px #000 }
+.quest-journal .section-cover-copy p { margin-top:5px; color:#e2d7be }
+.quest-journal .section-cover-actions button { min-height:44px }
+.quest-journal .quest-archive-btn { display:flex; align-items:center; gap:9px; background:#161b20; border-color:#ac8b55; color:#ffe5ab }
+.quest-archive-btn::before { content:""; width:25px; height:25px; border:1px solid #977546; border-radius:4px; background:center/cover url("assets/icons/misc/Book_01.png") }
+.quest-journal .visual-filters { align-items:center; margin:0; gap:12px }
+.quest-journal .visual-filters .field { display:flex; flex-direction:row; align-items:center; gap:8px; max-width:235px }
+.quest-journal .visual-filters select { min-width:0; min-height:44px }
+.quest-journal .game-tabs {
+  flex:1 1 660px;
+  position:relative;
+  min-width:0;
+  flex-wrap:nowrap;
+  overflow:auto;
+  gap:0;
+  padding:3px;
+  border-bottom:1px solid #705834;
+  scrollbar-width:thin;
+}
+.atlas-kit-active #main .quest-journal .game-tabs > button {
+  flex:none;
+  padding:8px 13px;
+  background:none;
+  border:0;
+  border-radius:3px 3px 0 0;
+  box-shadow:none;
+  color:#d5cbb6;
+  font-size:15px;
+}
+.atlas-kit-active #main .quest-journal .game-tabs > button:is(:hover,[aria-pressed=true]) {
+  color:#ffdf92;
+  background:linear-gradient(transparent,#b97e2833);
+  box-shadow:inset 0 -2px #e6b964;
+}
+.quest-journal .kit-quest-layout { grid-template-columns:minmax(300px, .84fr) minmax(0,1.56fr); gap:18px }
+.quest-journal .kit-quest-list {
+  gap:0;
+  max-height:max(420px,65vh);
+  overflow:auto;
+  scrollbar-width:thin;
+  scrollbar-color:#8e754a #151719;
+  background:#141619;
+  border:1px solid #856a41;
+  border-radius:6px;
+  padding:5px;
+  box-shadow:inset 0 0 0 2px #0d0e10,0 6px 18px #0004;
+}
+.quest-journal .kit-quest-list h3 {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  padding:11px 14px;
+  margin:0;
+  background:linear-gradient(110deg,#3b3330,#22252a);
+  border-block:1px solid #82684780;
+  color:#ecca87;
+}
+.quest-journal .kit-quest-list h3::after { content:""; flex:1; height:1px; background:linear-gradient(90deg,#c59d5266,transparent) }
+.quest-journal .kit-quest-line {
+  background:linear-gradient(100deg,#22262b,#191c21);
+  border:1px solid transparent;
+  border-bottom-color:#3c3830;
+  border-radius:2px;
+  margin:0;
+  padding:13px;
+  overflow-wrap:anywhere;
+}
+.quest-journal .kit-quest-line small { display:block; margin-top:4px; color:#c0bba9; font-size:14px }
+.quest-journal .kit-quest-line strong { color:#eee0c2; font-size:19px }
+.quest-journal .kit-quest-line:hover { background:#313130; border-color:#967a50 }
+.quest-journal .kit-quest-line[aria-pressed=true] {
+  border-color:#c49c50;
+  background:linear-gradient(100deg,#594327,#302b24);
+  box-shadow:inset 3px 0 #f6c361,inset 0 0 12px #dca64220;
+}
+.quest-journal .kit-quest-line[aria-pressed=true] strong { color:#ffe3a2 }
+.quest-journal .kit-quest-line:focus-visible { outline-offset:-3px }
+:is(.quest-journal,.quest-scroll) .quest-seal {
+  display:grid;
+  place-items:center;
+  flex:none;
+  width:36px;
+  height:36px;
+  padding:0;
+  font:bold 27px/1 Georgia,serif;
+  color:#ffda61;
+  border:2px solid #bc9252;
+  border-radius:50%;
+  box-shadow:0 0 0 2px #171411,inset 0 0 0 2px #0006,0 2px 5px #0007;
+  background:radial-gradient(at 50% 20%,#644224,#271c15);
+  text-shadow:0 2px 2px #000;
+}
+.quest-journal .quest-locked .quest-seal { filter:grayscale(1); opacity:.72 }
+.quest-journal .quest-done .quest-seal { color:#afe782; border-color:#809864 }
+.quest-journal .quest-failed .quest-seal { color:#ffa994; border-color:#b66145 }
+:is(#boardQuestDetail,.modal) .quest-scroll {
+  --paper-rim:#ae7e42;
+  color:#382411;
+  border:3px double #855524;
+  outline:1px solid #d5ac6d;
+  outline-offset:2px;
+  border-radius:4px;
+  background:
+    radial-gradient(ellipse at 70% 14%,#fff5cd88,transparent 58%),
+    repeating-linear-gradient(3deg,#47270504 0 1px,transparent 1px 4px),
+    linear-gradient(106deg,#d9b677,#eed6a0 33%,#e7cb91 87%,#d1a96c);
+  box-shadow:inset 0 0 0 4px #efd499,inset 0 0 0 5px #94622b99,inset 0 0 38px #723d1273,0 6px 20px #0005;
+  padding:clamp(20px,2.1vw,32px);
+  overflow-wrap:anywhere;
+}
+.quest-scroll > header { align-items:center; margin:0 0 15px; padding-bottom:14px; border-bottom:1px solid #88582780 }
+.quest-scroll .quest-byline { min-width:0; flex:1 }
+.quest-scroll .quest-byline small { color:#6b411f; text-transform:uppercase; font-weight:700; font-size:12px; letter-spacing:1.4px }
+.quest-scroll .quest-byline p { margin:2px 0 0; color:#392712 }
+.quest-scroll .quest-state { padding:5px 10px; margin:0; max-width:44%; border:1px solid currentColor; border-radius:4px; background:#fff3cb45; font-size:14px }
+#boardQuestDetail .quest-scroll > h2 { margin:0 0 14px; font-size:clamp(27px,2.7vw,38px); color:#4c250f }
+.quest-scroll > section { margin:16px 0 }
+.quest-scroll :is(h3,h4) { margin:12px 0 6px; color:#63320f; font:600 19px/1.2 var(--kit-serif) }
+.quest-scroll > section > p { line-height:1.58; margin:5px 0 }
+.quest-scroll .quest-reward { padding:0; border:0; background:none }
+.quest-scroll .quest-footer { border-top:1px solid #86562788; padding-top:16px; margin-top:20px; gap:9px }
+.atlas-kit-active :is(#main,.modal) .quest-footer > button.primary:not(:disabled) {
+  color:#ffe098;
+  background:linear-gradient(#a63720,#762012 53%,#66190f);
+  border:1px solid #592614;
+  padding-inline:21px;
+  box-shadow:inset 0 0 0 2px #dcac5c,inset 0 0 7px 3px #450704a6,0 2px 4px #55320c55;
+  text-shadow:0 1px 2px #310a04;
+}
+.atlas-kit-active :is(#main,.modal) .quest-footer > button.primary:not(:disabled):hover { filter:brightness(1.18) }
+.atlas-kit-active #main .quest-footer > button:not(.primary),.quest-scroll .quest-footer > button:not(.primary) { background:#fae3b068; color:#442b14; border-color:#956734 }
+.quest-scroll :is(button,summary):focus-visible { outline:3px solid #6b2914; outline-offset:2px }
+.quest-scroll .structured-loot { align-items:flex-start }
+.quest-scroll .quest-prize {
+  max-width:100%;
+  margin:0;
+  padding:0;
+  border:1px solid #745126;
+  border-radius:5px;
+  box-shadow:0 1px 3px #482a1666;
+  background:linear-gradient(130deg,#31302e,#161b22);
+}
+.quest-scroll :is(span.quest-prize,.quest-prize summary) { display:flex; align-items:center; gap:9px; padding:5px 12px 5px 5px }
+.quest-scroll .quest-prize summary { color:inherit }
+.quest-scroll .quest-prize .kit-iconbox { width:35px; height:35px; border:1px solid currentColor }
+.quest-prize summary { cursor:pointer; list-style:none }
+.quest-prize summary::after { content:"⌄"; color:#deb86f }
+.quest-prize[open] summary::after { transform:rotate(180deg) }
+.quest-prize .prize-tip { max-width:30ch; padding:12px; border-top:1px solid #ad8e56; background:#121820; line-height:1.45 }
+.quest-prize .prize-tip small { display:block; color:#dbcca5; margin:4px 0 }
+.quest-scroll .ux-link.ghost { color:#4b2810; background:#fff1c551; border-color:#936335; overflow-wrap:anywhere }
+.quest-scroll .ux-link.ghost:hover { background:#fff1c5ab }
+.quest-scroll .quest-return { display:none }
+@media (max-width:1000px) {
+  .quest-scroll .quest-return { display:inline-flex; align-items:center }
+  .quest-journal .kit-quest-list { scroll-margin-top:155px }
+  .quest-journal .kit-quest-layout { grid-template-columns:minmax(0,1fr) }
+  .quest-journal .kit-quest-list { max-height:36vh }
+  .quest-journal .visual-filters .field { max-width:none }
+}
+@media (max-width:640px) {
+  #main > .quest-journal { padding:12px 12px 40px; gap:10px }
+  .quest-journal > .section-cover.kit-portal-head { padding:14px; gap:9px; background-size:cover }
+  .quest-journal .section-cover-copy .eyebrow { display:none }
+  .quest-journal .visual-filters { gap:6px }
+  .quest-journal .kit-quest-line { padding:10px }
+  .quest-scroll > header { flex-wrap:wrap }
+  .quest-scroll .quest-state { max-width:100% }
+  .quest-scroll .quest-footer > button.primary { width:100% }
+}
