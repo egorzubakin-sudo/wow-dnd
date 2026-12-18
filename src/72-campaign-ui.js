@@ -900,6 +900,7 @@ function questPaper(q, inline = false) {
       '<div class="actions quest-footer">' +
       questMainActions(q) +
       (inline ? visualAction("К списку","returnToQuestList()","ghost quest-return") : "")+
+      (!q.hidden ? pinGoalButton(id) : "") +
       uxFavButton("contract", id) +
       (place && panelVisible("map")
         ? visualAction("На карте", "focusQuestMap(" + jsid(id) + ")")

@@ -242,11 +242,26 @@ function staffWorkDialog() {
     }),
   );
 }
+function stayTimeBar(hero, stay) {
+  const hours = remaining(S, hero), total = stayBudget(stay,hero);
+  return (
+    '<div class="kit-time"><span class="muted">Свободное время</span><b>' +
+    atlasMeter(stay.id+":"+hero,hours,"time") +
+    " <small>/ " +
+    esc(timeLabel(total)) +
+    "</small></b></div>" +
+    '<div class="kit-progress" role="progressbar" aria-label="Свободное время" aria-valuenow="' +
+    hours +
+    '" aria-valuemax="' +
+    total +
+    '"><i style="width:' +
+    (total ? hours / total : 0) * 100 +
+    '%"></i></div>'
+  );
+}
 function kitStayHero(hero, stay) {
   if (!hero) return emptyScene("Ваш герой не назначен.");
-  const member = heroOf(S, hero),
-    hours = remaining(S, hero),
-    total = stayBudget(stay,hero);
+  const member = heroOf(S, hero);
   const p = profile(S, hero);
   const known = S.engine.professions
     .filter((profession) => p.professions.includes(profession.id))
@@ -262,18 +277,7 @@ function kitStayHero(hero, stay) {
     "</div>" +
     (known.length ? "<small>" + esc(known.join(" · ")) + "</small>" : "") +
     "</div></div>" +
-    '<div class="kit-time"><span class="muted">Свободное время</span><b>' +
-    atlasMeter(stay.id+":"+hero,hours,"time") +
-    " <small>/ " +
-    esc(timeLabel(total)) +
-    "</small></b></div>" +
-    '<div class="kit-progress" role="progressbar" aria-label="Свободное время" aria-valuenow="' +
-    hours +
-    '" aria-valuemax="' +
-    total +
-    '"><i style="width:' +
-    (hours / total) * 100 +
-    '%"></i></div>' +
+    stayTimeBar(hero,stay) +
     '<div class="kit-quick">' +
     kitLink("Сумки", "bagPage()", "bank") +
     kitLink("Ремесло", "openCraftTab('recipes')", "craft") +
@@ -315,6 +319,30 @@ function kitActivityCard({
     esc(reason || status) +
     "</span></div>";
   return card;
+}
+function stayGatheringOptions(hero,stay) {
+  const professions = S.engine.professions.filter(
+    (p) =>
+      !p.archived && (p.kind === "gathering" || gatheringRows(S,stay.region,p.id).length),
+  );
+  if (progressionEnabled(S)) {
+    professions.unshift(forageActivity);
+    if ((stay.carcasses || []).some((row) => !row.used)) professions.push(byId(rulebook.professions,"skinning"));
+  }
+  const order = [
+    "forage",
+    "mining",
+    "herbalism",
+    "hunt",
+    "fishing",
+    "archaeology",
+    "skinning",
+  ];
+  const rank = (id) =>
+    order.includes(id) ? order.indexOf(id) : order.length;
+  const activities = professions.map((profession) => [profession,activityState(hero,profession,stay)]);
+  activities.sort(([a,sa],[b,sb]) => Number(!!sa.reason)-Number(!!sb.reason) || rank(a.id)-rank(b.id));
+  return activities;
 }
 function renderStay() {
   const stay = currentStay(S),
@@ -405,27 +433,7 @@ function renderStay() {
     folded.hidden = false;
   }
   if (hero && owned(actor, hero)) {
-    const professions = S.engine.professions.filter(
-      (p) =>
-        !p.archived && (p.kind === "gathering" || gatheringRows(S,stay.region,p.id).length),
-    );
-    if (progressionEnabled(S)) {
-      professions.unshift(forageActivity);
-      if ((stay.carcasses || []).some((row) => !row.used)) professions.push(byId(rulebook.professions,"skinning"));
-    }
-    const order = [
-      "forage",
-      "mining",
-      "herbalism",
-      "hunt",
-      "fishing",
-      "archaeology",
-      "skinning",
-    ];
-    const rank = (id) =>
-      order.includes(id) ? order.indexOf(id) : order.length;
-    const activities = professions.map((profession) => [profession,activityState(hero,profession,stay)]);
-    activities.sort(([a,sa],[b,sb]) => Number(!!sa.reason)-Number(!!sb.reason) || rank(a.id)-rank(b.id));
+    const activities = stayGatheringOptions(hero,stay);
     for (const [profession,state] of activities) {
       if (!panelVisible(profession.id === "forage" ? "stay.common" : "stay.gathering")) continue;
       if (state.reason) {
