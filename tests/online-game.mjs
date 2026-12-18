@@ -516,3 +516,42 @@ assert.deepEqual([...new Uint8Array(await mediaResponse.arrayBuffer())],[7,8,9])
   assert.throws(()=>mutateGame(access(player,off),"companyLetter",args,"disabled"));
   console.log("Company correspondence permissions passed");
 }
+
+{
+  document=initializeGame(fixture);
+  const act=(name,args,user=player)=>call(user,command(name,{hero:"hero",...args},revision));
+  assert.equal((await act("rest",{hours:1,variant:"sleep"})).status,422);
+  assert.equal((await act("rest",{hours:2,variant:"table"})).status,200);
+  assert.equal((await act("personalActivity",{note:"  ",hours:1})).status,422);
+  assert.equal((await act("personalActivity",{note:"Проверка",hours:7})).status,422);
+  const payload={hero:"hero",note:"Узнать о лодке",hours:4};
+  const once=command("personalActivity",payload,revision);
+  assert.equal((await call(player,once)).status,200);
+  await call(player,once);
+  const stay=document.engine.stays[0];
+  assert.equal(stay.spent.hero,6);
+  assert.equal(stay.history.length,2);
+  assert.equal(stay.history[0].activity,"Отдых · За общим столом");
+  assert.equal(stay.history[1].note,payload.note);
+  assert.ok((await call(player,{action:"state"})).bodyText.includes(payload.note));
+  assert.ok(!JSON.stringify(gameView(document,{...access(player),actor:{...actors[player],heroes:["other"]}})).includes(payload.note));
+  document.worldBook={title:"Книга",chapters:[{uxid:"page",title:"PRIVATE_PAGE",text:"PRIVATE_CHAPTER",image:""}]};
+  document.portal.people=[{id:"npc",title:"PRIVATE_NPC"}];
+  document.portal.codex=[{id:"entry",title:"PRIVATE_ARTICLE"}];
+  document.factions=[{id:"guild",name:"PRIVATE_FACTION"}];
+  const changes=[{kind:"chapters",id:"page",title:"PRIVATE_PAGE",index:0},{kind:"people",id:"npc"},
+    {kind:"codex",id:"entry"},{kind:"achievements",id:"closed"},{kind:"factions",id:"guild"}]
+    .map(row=>({...row,hidden:true}));
+  const save=(user,changes)=>call(user,command("recordVisibility",{changes},revision));
+  assert.equal((await save(player,changes)).status,422);
+  assert.equal((await save(master,[...changes,{kind:"company",id:"hero",hidden:true}])).status,422);
+  assert.ok(!document.portal.people[0].hidden);
+  assert.equal((await save(master,changes)).status,200);
+  const hidden=await call(player,{action:"state"});
+  assert.ok(!hidden.bodyText.includes("PRIVATE_"));
+  assert.equal(hidden.data.document.settings.bookHidden,true);
+  assert.equal(hidden.data.document.portal.achievements.length,0);
+  assert.equal((await save(master,changes.map(row=>({...row,hidden:false})))).status,200);
+  assert.equal((await call(player,{action:"state"})).data.document.worldBook.chapters[0].text,"PRIVATE_CHAPTER");
+  console.log("Rest, personal activity and master record visibility passed");
+}

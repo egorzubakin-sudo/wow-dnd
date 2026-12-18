@@ -3059,3 +3059,22 @@ body:has(.map-wide) > :is(.header,#nav,footer) { display:none }
 .interaction-map .sidebar .home-activities button {
   grid-template-columns:auto 1fr auto; align-items:center; justify-items:start; gap:9px; padding:8px 10px;
 }
+
+/* Стоянка и доступ к записям мира */
+#stayDailyActions { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr)); gap:8px }
+#stayDailyActions .kit-listrow { margin:0; width:100% }
+.downtime-options { border:none; padding:0; margin:0; min-width:0 }
+.downtime-options legend { color:var(--kit-gold); margin-bottom:6px }
+#visibilityRows { max-height:45dvh; overflow:auto }
+.atlas-kit-active :is(.downtime-options,#visibilityRows) label {
+  display:flex; align-items:center; gap:10px; padding:10px; min-height:44px;
+  background:#0b1825; border:1px solid var(--kit-line); border-radius:7px; cursor:pointer;
+  margin:4px 0; overflow-wrap:anywhere; color:#e4edf1;
+}
+.atlas-kit-active :is(.downtime-options,#visibilityRows) input { width:20px; height:20px; flex:none; accent-color:#edc580 }
+.atlas-kit-active .downtime-options label:has(:checked) { border-color:#edc580; background:#243647 }
+.atlas-kit-active .downtime-options label:has(:disabled) { opacity:.58; cursor:not-allowed }
+.downtime-options strong { margin-left:auto; color:var(--kit-ice); white-space:nowrap }
+.downtime-options small { display:block; font-size:14px; color:var(--kit-muted) }
+#visibilityRows label:not(:has(:checked)) { color:#b0bbca; background:#070e14 }
+.personal-log p, #scheduleBox p { overflow-wrap:anywhere; white-space:pre-wrap }

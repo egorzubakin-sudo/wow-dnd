@@ -162,7 +162,7 @@ function gameView(state, access) {
     rentals: Object.fromEntries(Object.entries(t.rentals || {}).filter(([id,row]) =>
       productionServices.includes(id) && row.node_id === t.location).map(([id,row]) => [id,projectFields(row,"node_id tier")])),
     history: (t.history || []).filter((row) => mine.has(row.hero)).slice(-160)
-      .map((row) => ({...projectFields(row, "hero hours activity qty day gatherDay result"),
+      .map((row) => ({...projectFields(row, "hero hours activity note qty day gatherDay result"),
         ...(visibleItem.has(row.item_id) ? {item_id:row.item_id} : {}),
         ...(row.loot ? {loot:row.loot.filter((line) => visibleItem.has(line.item_id))
           .map((line) => projectFields(line,"item_id qty rare"))} : {}),
@@ -210,6 +210,7 @@ function gameView(state, access) {
       chapters: publicRows(state.worldBook.chapters).map((row) => ({ ...projectFields(row, "uxid title text"), image: "" })),
     } : undefined,
     settings: { achievementBookInstalled: true,
+      ...(state.worldBook?.chapters?.length && !publicRows(state.worldBook.chapters).length ? {bookHidden:true} : {}),
       ...(state.settings?.playerLayout ? {playerLayout:playerLayout(state.settings.playerLayout)} : {}) },
     portal,
     contracts: contracts.map((row) => ({
@@ -349,7 +350,7 @@ function initializeGame(document) {
   refreshStayRegion(state);
   return state;
 }
-const heroCommands = new Set("companyLetter profile roll rest schedule resolvePlan transfer withdraw merge gather project craft work cancelProject train studyProfession disenchant enchant assemble quest tradeDeal tradeDonation deliverGoods companionRequest learnBlueprint inventoryBatch campWork campMaterials studyRecipe".split(" "));
+const heroCommands = new Set("companyLetter profile roll rest personalActivity schedule resolvePlan transfer withdraw merge gather project craft work cancelProject train studyProfession disenchant enchant assemble quest tradeDeal tradeDonation deliverGoods companionRequest learnBlueprint inventoryBatch campWork campMaterials studyRecipe".split(" "));
 function authorizeGameCommand(state, access, name, args) {
   const a = access.actor;
   if (a.role === "master") return;
@@ -393,7 +394,7 @@ function authorizeGameCommand(state, access, name, args) {
   if (name === "deliverGoods") assertVisible(state.contracts,args.id);
   if (name === "gather" && currentStay(state)?.region)
     assertVisible(state.engine.regions,currentStay(state).region);
-  if (["rest","gather","craft","project","work","schedule","resolvePlan","disenchant","train","studyProfession","enchant","assemble","campWork","campMaterials","campFund","campStart","studyRecipe"].includes(name) || name === "quest" && (byId(state.contracts,args.quest).type === "local" || currentStay(state))) {
+  if (["rest","personalActivity","gather","craft","project","work","schedule","resolvePlan","disenchant","train","studyProfession","enchant","assemble","campWork","campMaterials","campFund","campStart","studyRecipe"].includes(name) || name === "quest" && (byId(state.contracts,args.quest).type === "local" || currentStay(state))) {
     const t = currentStay(state);
     requireThat(t && !state.nodes.find((row) => row.id === t.location)?.hidden &&
       state.nodes.find((row) => row.id === t.location)?.visibility === "known", "Стоянка недоступна");

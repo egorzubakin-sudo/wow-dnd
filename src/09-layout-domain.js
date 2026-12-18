@@ -41,3 +41,27 @@ register("playerLayout","master",(s,p) => {
     s.settings.playerLayout = layout;
   }
 });
+
+// A record's hidden flag is separate from the layout of the player's tabs.
+const visibilitySections = {
+  people:["people"], factions:["factions"], codex:["codex"], news:["news","rumors"],
+  chronicle:["chronicle"], worldbook:["chapters"], achievements:["achievements"],
+  personalAchievements:["achievements"],
+};
+function visibilityRows(s,kind) {
+  if (kind === "chapters") return s.worldBook?.chapters || [];
+  return kind === "factions" ? s.factions : s.portal?.[kind] || [];
+}
+register("recordVisibility","master",(s,p) => {
+  requireThat(Array.isArray(p.changes) && p.changes.length,"Выберите записи");
+  for (const change of p.changes) {
+    const {kind,id,hidden,index,title} = change;
+    requireThat(Object.values(visibilitySections).some(keys => keys.includes(kind)) &&
+      typeof hidden === "boolean" && typeof id === "string" && id,"Проверьте видимость записи");
+    const rows = visibilityRows(s,kind);
+    const row = kind === "chapters" ? rows[integer(index)] : rows.find(x => x.id === id);
+    requireThat(row && !row.archived && (kind !== "chapters" ||
+      (row.title === title && (!row.uxid || row.uxid === id))),"Запись изменилась. Откройте список заново");
+    row.hidden = hidden;
+  }
+});
