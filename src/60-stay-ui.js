@@ -132,29 +132,85 @@ function activityLoot(rows) {
     .map((id) => S.engine.items.find((i) => i.id === id))
     .filter((item) => item && (!player || !item.hidden));
 }
+function outingHeader(hero, profession, stay, details) {
+  const attempts = details.attempts;
+  const budget = attempts ? "Использовано попыток · "+attempts.used+
+    (attempts.limit == null ? " · Без лимита" : " · Осталось по лимиту · "+attempts.available) : "";
+  return '<div class="outing-banner"><img src="'+esc(kitActivityPicture(profession.id))+'" alt="">'+
+    '<div>'+professionIcon(profession)+'<span><strong>'+esc(memberName(heroOf(S,hero)))+'</strong><small>'+
+    esc(stay.name || locLabel(stay.location) || "Стоянка")+'</small></span></div></div>'+
+    '<div class="outing-budget">'+stayTimeBar(hero,stay)+
+    (budget ? '<small>'+esc(budget)+'</small>' : '')+'</div>';
+}
+
+async function makeOuting(hero, profession, stay, key, companion, carcass) {
+  requireThat(currentStay(S)?.id === stay.id && chosen() === hero, "Стоянка или герой изменились. Откройте занятие заново.");
+  await execute("gather",{hero,profession:profession.id,carcass,companion},key);
+  const current = currentStay(S);
+  if (!current || current.id !== stay.id) return;
+  const result = current.history.findLast(row => row.hero === hero && row.activity === profession.id);
+  const roll = S.engine.rolls.find(row => row.hero === hero && row.label === profession.name);
+  const next = activityState(hero,profession,current);
+  const loot = gatheredResources(result).map((row) => {
+    const item = S.engine.items.find((item) => item.id === row.item_id);
+    const quality = ITEM_QUAL.find(([id]) => id === item?.quality) || ITEM_QUAL[0];
+    return item ? '<li class="'+(row.rare || ["rare","epic","legendary"].includes(item.quality) ? 'atlas-rare-reward ' : '')+
+      'loot-result" style="--quality:'+quality[2]+'">'+itemIcon(item)+'<span><b>'+esc(item.name)+
+      '</b><small>'+esc(row.rare ? "Редкая находка" : quality[1])+'</small></span><strong>×'+esc(row.qty)+'</strong></li>' : "";
+  }).join("");
+  const day = result?.gatherDay == null ? null : result.gatherDay - (current.start || S.company.day) + 1;
+  openModal(profession.name, outingHeader(hero,profession,current,next.details)+
+    '<div class="outing-outcome" role="status">'+rollCard(roll,true)+
+    (loot ? '<h4>Добыча в сумках</h4><ul class="atlas-gather-loot">'+loot+"</ul>" :
+      "<p>"+esc(result?.result || "Добычи не оказалось.")+"</p>")+
+    '<p class="muted">Потрачено '+timeLabel(result?.hours)+(day != null ? " · День "+esc(day)+" из "+current.days : "")+"</p></div>"+
+    (next.reason ? '<p class="kit-notice">'+esc(next.reason)+'</p>' : "")+
+    '<div class="actions atlas-gather-actions" id="outingActions"></div>');
+  const actions = $("outingActions");
+  // Each confirmed result offers a new command. Reuse its key on transport failure.
+  if (!companion && !next.reason && panelVisible(profession.id==="forage" ? "stay.common" : "stay.gathering")) {
+    const nextKey = crypto.randomUUID();
+    const choose = next.details.carcasses;
+    const repeat = button(choose ? "Выбрать тушу" : "Ещё раз · "+timeLabel(next.details.hours),async () => {
+      if (choose) return activityDialog(hero,profession,current);
+      repeat.disabled = true;
+      repeat.setAttribute("aria-busy","true");
+      try {
+        await makeOuting(hero,profession,current,nextKey);
+      } finally {
+        repeat.disabled = false;
+        repeat.removeAttribute("aria-busy");
+      }
+    });
+    repeat.className = "primary";
+    repeat.addEventListener("click",event => {
+      if (event.detail > 1 || !repeat.isConnected) event.stopImmediatePropagation();
+    },true);
+    actions.append(repeat);
+  }
+  if (panelVisible("bags")) actions.append(button("Открыть сумки",bagPage));
+  actions.append(button("К занятиям",() => {
+    closeModal();
+    if (tab==="home" && panelVisible("stay")) switchTab("stay");
+  }));
+  actions.closest(".modal").scrollTop = 0;
+  atlasActionFeedback("gather");
+}
+
 function activityDialog(hero, profession, stay, companion = null, terms = "") {
-  const state = activityState(hero, profession, stay);
-  const { payload, details, reason } = state;
-  const ids = details.rows || gatheringRows(S,stay.region,profession.id);
-  const loot = activityLoot(ids)
-    .map((item) => itemIcon(item) + " " + esc(item.name))
-    .join(" · ");
-  const body =
-    '<img class="kit-modal-cover" src="' +
-    esc(kitActivityPicture(profession.id)) +
-    '" alt=""><p>' +
-    esc(
-      profession.description ||
-        profession.summary ||
-        "Проведите разведку по месту стоянки.",
-    ) +
-    "</p>" +
-    '<p class="muted">' +
-    esc(professionRequirements(profession)) +
-    "</p>" +
-    (details.time != null ? '<p class="activity-budget">' + esc(activityBudgetText(details,stay)) + "</p>" : "") +
-    (!player && details.mixed ? '<p class="kit-notice">У строк добычи разные часы или лимиты. Действуют наибольшее время и наименьший дневной лимит среди подходящих строк.</p>' : "") +
-    (loot ? "<p>Возможная добыча · " + loot + "</p>" : "");
+  const {payload,details,reason} = activityState(hero,profession,stay);
+  const loot = activityLoot(details.rows || gatheringRows(S,stay.region,profession.id));
+  const attempts = details.attempts;
+  const body = outingHeader(hero,profession,stay,details)+
+    '<div class="outing-info"><p>'+esc(profession.summary || profession.description || "Проведите разведку по месту стоянки.")+'</p>'+
+    '<small>'+esc(professionRequirements(profession))+'</small>'+
+    (attempts?.limit != null && attempts.day != null ? '<small>День стоянки '+(attempts.day-(stay.start || S.company.day)+1)+
+      ' из '+stay.days+' · Попыток на день осталось '+(attempts.limit-attempts.dayUsed)+' из '+attempts.limit+'</small>' : "")+
+    (!player && details.mixed ? '<p class="kit-notice">У строк добычи разные часы или лимиты. Действуют наибольшее время и наименьший дневной лимит среди подходящих строк.</p>' : "")+
+    (loot.length ? '<details><summary>Возможная добыча · '+loot.length+
+      '<span class="outing-samples" aria-hidden="true">'+loot.slice(0,3).map(item => itemIcon(item)).join("")+
+      '</span></summary><div class="outing-pool">'+
+      loot.map(item => '<span>'+itemIcon(item)+esc(item.name)+'</span>').join("")+'</div></details>' : "")+'</div>';
   if (reason) {
     openModal(
       profession.name,
@@ -169,35 +225,7 @@ function activityDialog(hero, profession, stay, companion = null, terms = "") {
     body + terms +
       (choice ? pick("Туша", "activityCarcass", choice, payload.carcass) : "") +
       '<div id="activityCheck"></div>',
-    async () => {
-      await execute(
-        "gather",
-        {
-          hero,
-          profession: profession.id,
-          carcass: $("activityCarcass")?.value,
-          companion,
-        },
-        key,
-      );
-      const result = currentStay(S).history.filter((row) => row.hero === hero && row.activity === profession.id).at(-1);
-      const roll = S.engine.rolls.find((row) => row.hero === hero && row.label === profession.name);
-      const loot = gatheredResources(result).map((row) => {
-        const item = S.engine.items.find((item) => item.id === row.item_id);
-        const quality = ITEM_QUAL.find(([id]) => id === item?.quality) || ITEM_QUAL[0];
-        return item ? '<li class="'+(row.rare || ["rare","epic","legendary"].includes(item.quality) ? 'atlas-rare-reward ' : '')+
-          'loot-result" style="--quality:'+quality[2]+'">'+itemIcon(item)+'<span><b>'+esc(item.name)+
-          '</b><small>'+esc(row.rare ? "Редкая находка" : quality[1])+'</small></span><strong>×'+esc(row.qty)+'</strong></li>' : "";
-      }).join("");
-      openModal(profession.name,rollCard(roll,true) +
-        (loot ? '<ul class="atlas-gather-loot">'+loot+"</ul>" : "<p>"+esc(result?.result || "Добычи не оказалось.")+"</p>")+
-        "<p>Потрачено "+timeLabel(result?.hours)+(result?.gatherDay != null ? " · День "+esc(result.gatherDay) : "")+"</p>");
-      const actions = document.createElement("div");
-      actions.className = "actions atlas-gather-actions";
-      actions.append(button("Открыть сумки",bagPage),button("К занятиям",closeModal));
-      $("modalBody").append(actions);
-      atlasActionFeedback("gather");
-    },
+    () => makeOuting(hero,profession,stay,key,companion,$("activityCarcass")?.value),
     "Отправиться на вылазку",
   );
   const show = () => {
@@ -217,6 +245,7 @@ function activityDialog(hero, profession, stay, companion = null, terms = "") {
       (!player || stay.showDC !== false ? " · Сл " + esc(info.dc) : "") +
       "</small></div></div>";
   };
+  $("activityCheck").closest(".modal").scrollTop = 0;
   if (choice) $("activityCarcass").onchange = show;
   show();
 }

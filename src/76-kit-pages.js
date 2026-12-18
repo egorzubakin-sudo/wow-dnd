@@ -234,7 +234,6 @@ function openHomeActivity(id) {
   const option = stayGatheringOptions(hero,stay).find(([p,state]) => p.id===id && !state.reason);
   if (!option) return;
   const [profession] = option;
-  switchTab("stay");
   activityDialog(hero, profession, stay);
 }
 onRender.push(() => {

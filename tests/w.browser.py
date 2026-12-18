@@ -32,6 +32,12 @@ btn('Отправиться на вылазку')
 page.wait_for_function("currentStay(S).history.some(row=>row.activity==='forage')")
 assert page.locator('#modalTitle').inner_text() == 'Собирательство'
 assert 'День 1' in page.locator('#modalBody').inner_text()
+# One deliberate repeat spends one more attempt. Duplicate clicks cannot issue two commands.
+page.locator('#outingActions .primary').evaluate('(button)=>{button.click();button.click()}')
+page.wait_for_function("!busy && currentStay(S).history.filter(row=>row.activity==='forage').length===2")
+assert page.evaluate("remaining(S,chosen())===4")
+assert not page.locator('#outingActions .primary').count()
+assert 'Осталось по лимиту · 0' in page.locator('.outing-budget').inner_text()
 page.evaluate("""async () => {
   closeModal();
   await execute('grantCatalogItem',{hero:chosen(),item:'demo-prog-satchel',qty:1});
